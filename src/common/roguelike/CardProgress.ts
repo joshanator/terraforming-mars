@@ -16,6 +16,8 @@ export interface CardProgress {
   upgrades: Record<string, number>;
   /** Cached: total M€ cost reduction from purchased upgrades */
   costReduction: number;
+  /** Cached: bonus starting M€ when playing this corporation */
+  startingMegaCreditsBonus: number;
   /** Cached: bonus multiplier for card effects (reserved; 1.0 = none) */
   bonusMultiplier: number;
   /**
@@ -28,6 +30,8 @@ export interface CardProgress {
   deckPositionBonus: number;
   /** Cached: guaranteed to appear in starting project cards */
   mastered: boolean;
+  /** Cached: free to keep when buying starting project cards */
+  freeDeckPurchase: boolean;
 }
 
 /**
@@ -58,10 +62,12 @@ export function createCardProgress(): CardProgress {
     level: 0,
     upgrades: {},
     costReduction: 0,
+    startingMegaCreditsBonus: 0,
     bonusMultiplier: 1.0,
     canBan: false,
     deckPositionBonus: 0,
     mastered: false,
+    freeDeckPurchase: false,
   };
 }
 
@@ -95,6 +101,21 @@ export function applyCardProgressMultiplier(plays: number, multiplier: number): 
     return plays;
   }
   return Math.max(plays, Math.round(plays * multiplier));
+}
+
+/** Grant extra card levels without requiring additional plays. */
+export function grantCardLevels(progress: CardProgress, levelsToGrant: number): CardProgress {
+  if (levelsToGrant <= 0) {
+    return progress;
+  }
+  const targetLevel = Math.min(MAX_CARD_LEVEL, progress.level + levelsToGrant);
+  const timesPlayed = Math.max(progress.timesPlayed, CARD_LEVEL_PLAY_THRESHOLDS[targetLevel]);
+  return {
+    ...progress,
+    timesPlayed,
+    level: targetLevel,
+    upgrades: progress.upgrades ?? {},
+  };
 }
 
 /**

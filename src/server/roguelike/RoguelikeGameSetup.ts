@@ -1,9 +1,11 @@
 import {IPlayer} from '../IPlayer';
 import {GameOptions} from '../game/GameOptions';
+import {BoardName} from '../../common/boards/BoardName';
 import {CardName} from '../../common/cards/CardName';
+import {Random} from '../../common/utils/Random';
 import {ProfileManager} from './ProfileManager';
 import {calculateUpgradeBonuses, ComputedUpgradeBonuses} from '../../common/roguelike/UpgradeTreeState';
-import {AscensionEffects, computeAscensionEffects, getAscensionCardProgressMultiplier} from '../../common/roguelike/AscensionTree';
+import {AscensionEffects, computeAscensionEffects, getAscensionCardProgressMultiplier, getAscensionCardLevelGrants} from '../../common/roguelike/AscensionTree';
 import {ROGUELIKE_BASE_TR, ROGUELIKE_BASE_STARTING_CARDS, ROGUELIKE_MAX_UPGRADE_PRELUDE_CHOICES} from '../../common/roguelike/constants';
 import * as constants from '../../common/constants';
 
@@ -44,12 +46,14 @@ export interface RoguelikeGameSettings {
   corporationChoices: number;
   /** Card cost increase from ascension */
   cardCostIncrease: number;
-  /** Net generation adjustment from ascension (negative = shorter run) */
-  generationPenalty: number;
   /** Total number of generations the run will last */
   totalGenerations: number;
   /** Multiplier applied to card play progress after each run */
   cardProgressMultiplier: number;
+  /** Starting upgrade points granted at the beginning of each ascension cycle */
+  startingUpgradePoints: number;
+  /** Card levels granted to one chosen card on the next ascension */
+  ascensionCardLevelGrants: number;
 }
 
 /** Base number of generations for a solo roguelike run before upgrades and ascension penalties. */
@@ -57,6 +61,14 @@ export const ROGUELIKE_BASE_GENERATIONS = 8;
 
 /** A run can never be shortened below this many generations by ascension penalties. */
 export const ROGUELIKE_MIN_GENERATIONS = 4;
+
+/** All boards eligible for roguelike runs (official and fan-made). */
+export const ROGUELIKE_BOARD_POOL: ReadonlyArray<BoardName> = Object.values(BoardName);
+
+/** Pick a random board for a new roguelike run. */
+export function pickRandomRoguelikeBoard(rng: Random): BoardName {
+  return ROGUELIKE_BOARD_POOL[rng.nextInt(ROGUELIKE_BOARD_POOL.length)];
+}
 
 /**
  * Get roguelike settings for a game based on the profile.
@@ -83,17 +95,19 @@ export function getRoguelikeSettings(profileId: string): RoguelikeGameSettings |
     netTRBonus: upgradeBonuses.startingTRBonus + effects.trBonus,
     netMCBonus: upgradeBonuses.startingMCBonus + effects.mcBonus,
     netCardDrawBonus: upgradeBonuses.extraCardDraw + effects.cardDrawBonus,
-    preludeSlots: upgradeBonuses.preludeSlots,
+    preludeSlots: upgradeBonuses.preludeSlots + effects.preludeSlotsBonus,
     preludeChoices: Math.min(ROGUELIKE_MAX_UPGRADE_PRELUDE_CHOICES, upgradeBonuses.preludeChoices) +
       effects.preludeChoicesBonus,
-    corporationChoices: constants.CORPORATION_CARDS_DEALT_PER_PLAYER + upgradeBonuses.corporationChoices,
+    corporationChoices: constants.CORPORATION_CARDS_DEALT_PER_PLAYER + upgradeBonuses.corporationChoices +
+      effects.corporationChoicesBonus,
     cardCostIncrease: effects.cardCostIncrease,
-    generationPenalty: effects.generationBonus,
     totalGenerations: Math.max(
       ROGUELIKE_MIN_GENERATIONS,
-      ROGUELIKE_BASE_GENERATIONS + upgradeBonuses.generationBonus + effects.generationBonus,
+      ROGUELIKE_BASE_GENERATIONS + upgradeBonuses.generationBonus,
     ),
     cardProgressMultiplier: getAscensionCardProgressMultiplier(profile.ascensionTree?.unlockedNodes ?? []),
+    startingUpgradePoints: effects.upgradePointsBonus,
+    ascensionCardLevelGrants: getAscensionCardLevelGrants(profile.ascensionTree?.unlockedNodes ?? []),
   };
 }
 
@@ -123,6 +137,7 @@ export function applyRoguelikeStartingBonuses(
   (player as any).roguelikeStartingMCBonus = settings.netMCBonus;
   (player as any).roguelikeStartingSteelBonus = settings.upgradeBonuses.startingSteelBonus;
   (player as any).roguelikeStartingTitaniumBonus = settings.upgradeBonuses.startingTitaniumBonus;
+  (player as any).roguelikeStartingPlantsBonus = settings.upgradeBonuses.startingPlantsBonus;
   (player as any).roguelikeCardCostIncrease = settings.cardCostIncrease;
 
   console.log(`Applied roguelike bonuses: TR ${settings.netTRBonus >= 0 ? '+' : ''}${settings.netTRBonus}, MC ${settings.netMCBonus >= 0 ? '+' : ''}${settings.netMCBonus}`);
@@ -221,19 +236,17 @@ export function getRoguelikePreludeConfig(gameOptions: GameOptions): {
 /**
  * Get the last generation for a roguelike solo game.
  *
- * In roguelike mode the run length is fully determined by the roguelike base, the
- * player's upgrade tree, and their ascension penalty (not the vanilla solo length),
- * so the passed-in base generation is only used as a fallback when no roguelike
- * settings are available.
+ * Run length comes only from the roguelike base and upgrade-tree generation
+ * bonuses, not vanilla game options (prelude, moon, etc.) or ascension effects.
  */
-export function getRoguelikeLastGeneration(baseLastGeneration: number, gameOptions: GameOptions): number {
+export function getRoguelikeLastGeneration(gameOptions: GameOptions): number {
   if (!gameOptions.roguelikeProfileId) {
-    return baseLastGeneration;
+    return ROGUELIKE_BASE_GENERATIONS;
   }
 
   const settings = getRoguelikeSettings(gameOptions.roguelikeProfileId);
   if (!settings) {
-    return baseLastGeneration;
+    return ROGUELIKE_BASE_GENERATIONS;
   }
 
   return settings.totalGenerations;

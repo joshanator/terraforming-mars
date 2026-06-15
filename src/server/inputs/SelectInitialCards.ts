@@ -10,6 +10,7 @@ import {OptionsInput} from './OptionsPlayerInput';
 import {InputResponse, isSelectInitialCardsResponse} from '../../common/inputs/InputResponse';
 import {PlayerInput} from '../PlayerInput';
 import {getRoguelikePreludeConfig} from '../roguelike/RoguelikeGameSetup';
+import {ProfileManager} from '../roguelike/ProfileManager';
 
 type Inputs = {
   corp: PlayerInput | undefined,
@@ -86,7 +87,7 @@ export class SelectInitialCards extends OptionsInput<undefined> {
     }
 
     this.push('project',
-      new SelectCard(titles.SELECT_PROJECTS_TITLE, undefined, player.dealtProjectCards, {min: 0, max: 10})
+      new SelectCard(titles.SELECT_PROJECTS_TITLE, undefined, player.dealtProjectCards, {min: 0, max: 10, played: false})
         .andThen((cards) => {
           player.cardsInHand.push(...cards);
           return undefined;
@@ -105,7 +106,8 @@ export class SelectInitialCards extends OptionsInput<undefined> {
     const game = player.game;
     // Check for negative M€
     const cardCost = corporation.cardCost !== undefined ? corporation.cardCost : player.cardCost;
-    if (corporation.name !== CardName.BEGINNER_CORPORATION && player.cardsInHand.length * cardCost > corporation.startingMegaCredits) {
+    const paidCardCount = this.countPaidStartingCards(player);
+    if (corporation.name !== CardName.BEGINNER_CORPORATION && paidCardCount * cardCost > corporation.startingMegaCredits) {
       player.cardsInHand = [];
       player.preludeCardsInHand = [];
       throw new InputError('Too many cards selected');
@@ -134,6 +136,16 @@ export class SelectInitialCards extends OptionsInput<undefined> {
         game.ceoDeck.discard(card);
       }
     }
+  }
+
+  private countPaidStartingCards(player: IPlayer): number {
+    const profileId = player.game.gameOptions.roguelikeProfileId;
+    if (!profileId) {
+      return player.cardsInHand.length;
+    }
+    return player.cardsInHand.filter((card) =>
+      !ProfileManager.getInstance().getCardFreeDeckPurchase(profileId, card.name),
+    ).length;
   }
 
   public toModel(player: IPlayer): SelectInitialCardsModel {

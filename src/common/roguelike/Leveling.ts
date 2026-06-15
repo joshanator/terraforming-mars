@@ -11,7 +11,7 @@
 /** Tunable constants for the leveling curve. */
 export const LEVELING = {
   /** XP required to advance from level 0 to level 1. */
-  BASE_LEVEL_COST: 100,
+  BASE_LEVEL_COST: 50,
   /** Additional XP required for each subsequent level (linear progression). */
   LEVEL_COST_INCREMENT: 50,
   /** Upgrade points granted per level gained. */
@@ -76,4 +76,9 @@ export function getLevelProgress(totalXP: number): LevelProgress {
 /** Total upgrade points earned across all levels for the given XP. */
 export function getTotalUpgradePoints(totalXP: number): number {
   return getLevel(totalXP) * LEVELING.UPGRADE_POINTS_PER_LEVEL;
+}
+
+/** XP total that corresponds to a number of upgrade points at cycle start. */
+export function getXPForUpgradePoints(upgradePoints: number): number {
+  return cumulativeXPForLevel(Math.max(0, upgradePoints));
 }

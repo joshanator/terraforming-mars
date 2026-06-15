@@ -9,6 +9,8 @@ import {generateRandomId} from '../utils/server-ids';
 import {Request} from '../Request';
 import {Response} from '../Response';
 import {ProfileManager} from '../roguelike/ProfileManager';
+import {pickRandomRoguelikeBoard} from '../roguelike/RoguelikeGameSetup';
+import {SeededRandom} from '../../common/utils/Random';
 
 export class ApiRoguelikeStart extends Handler {
   public static readonly INSTANCE = new ApiRoguelikeStart();
@@ -42,8 +44,12 @@ export class ApiRoguelikeStart extends Handler {
             playerId,
           );
 
+          const seed = Math.random();
+          const boardName = pickRandomRoguelikeBoard(new SeededRandom(seed));
+
           const gameOptions: GameOptions = {
             ...DEFAULT_GAME_OPTIONS,
+            boardName,
             roguelikeProfileId: profileId,
             // Solo mode settings
             soloTR: true,
@@ -60,7 +66,6 @@ export class ApiRoguelikeStart extends Handler {
             showTimers: false,
           };
 
-          const seed = Math.random();
           const game = Game.newInstance(gameId, [player], player, spectatorId, gameOptions, seed);
           ctx.gameLoader.add(game);
           

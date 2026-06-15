@@ -86,6 +86,7 @@ export class Server {
       turmoil: turmoil,
       undoCount: game.undoCount,
       venusScaleLevel: game.getVenusScaleLevel(),
+      roguelikeProfileId: game.gameOptions.roguelikeProfileId,
       roguelikeXPSummary: game.roguelikeXPSummary,
       roguelikeBonuses: this.getRoguelikeBonuses(game),
       roguelikeCardInfo: this.getRoguelikeCardInfo(game),
@@ -107,6 +108,7 @@ export class Server {
         level: entry.progress.level,
         timesPlayed: entry.progress.timesPlayed,
         mastered: entry.progress.mastered,
+        freeDeckPurchase: entry.progress.freeDeckPurchase ?? false,
       };
     }
     return result;
@@ -130,11 +132,11 @@ export class Server {
       netMCBonus: settings.netMCBonus,
       startingSteelBonus: settings.upgradeBonuses.startingSteelBonus,
       startingTitaniumBonus: settings.upgradeBonuses.startingTitaniumBonus,
+      startingPlantsBonus: settings.upgradeBonuses.startingPlantsBonus,
       netCardDrawBonus: settings.netCardDrawBonus,
       preludeSlots: settings.preludeSlots,
       corporationChoices: settings.corporationChoices,
       cardCostIncrease: settings.cardCostIncrease,
-      generationPenalty: settings.generationPenalty,
       totalGenerations: settings.totalGenerations,
       xpMultiplier: settings.ascension.xpMultiplier,
       masteredCount: getMasteredCards(profileId).size,

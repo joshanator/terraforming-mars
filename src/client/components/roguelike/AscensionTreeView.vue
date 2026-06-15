@@ -65,8 +65,8 @@ export default defineComponent({
   name: 'AscensionTreeView',
   components: {AscensionTreeNode},
   props: {
-    unlockedNodes: {
-      type: Object as PropType<Set<AscensionNodeId>>,
+    unlockedNodeIds: {
+      type: Array as PropType<ReadonlyArray<AscensionNodeId>>,
       required: true,
     },
     availablePoints: {
@@ -86,7 +86,7 @@ export default defineComponent({
   },
   computed: {
     flowGraph(): ReturnType<typeof buildAscensionFlowGraph> {
-      return buildAscensionFlowGraph(undefined, this.unlockedNodes, this.availablePoints);
+      return buildAscensionFlowGraph(undefined, this.unlockedNodeIds, this.availablePoints);
     },
     flowNodes(): ReadonlyArray<AscensionFlowNode> {
       return this.flowGraph.nodes;

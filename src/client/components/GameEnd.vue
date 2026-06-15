@@ -65,7 +65,7 @@
           
           <div class="game_end_navigation">
             <div>
-              <a v-if="game.roguelikeXPSummary" href="/">
+              <a v-if="game.roguelikeXPSummary" :href="backToProfileUrl">
                   <AppButton size="big" type="back" />
                   <span>Back to Profile</span>
               </a>
@@ -387,6 +387,13 @@ export default defineComponent({
         dataset.push({label: $t('L. Logistic'), color: 'purple', data: getValues(GlobalParameter.MOON_LOGISTIC_RATE, 0, 8)});
       }
       return dataset;
+    },
+    backToProfileUrl(): string {
+      const profileId = this.game.roguelikeProfileId;
+      if (profileId) {
+        return `${paths.ROGUELIKE}?id=${encodeURIComponent(profileId)}`;
+      }
+      return paths.ROGUELIKE;
     },
     playerContributionsData(): Array<{player: string, color: Color, temp: number, oxygen: number, oceans: number, venus?: number, moonHabitat?: number, moonMining?: number, moonLogistic?: number, total: number}> {
       return this.players.map((player) => {

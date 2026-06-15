@@ -663,8 +663,12 @@ export class Game implements IGame, Logger {
   }
 
   public lastSoloGeneration(): number {
-    let lastGeneration = 14;
     const options = this.gameOptions;
+    if (options.roguelikeProfileId) {
+      return getRoguelikeLastGeneration(options);
+    }
+
+    let lastGeneration = 14;
     if (options.preludeExtension) {
       lastGeneration -= 2;
     }
@@ -677,11 +681,6 @@ export class Game implements IGame, Logger {
       if (!options.soloTR && options.requiresMoonTrackCompletion) {
         lastGeneration += 2;
       }
-    }
-
-    // Apply roguelike ascension generation penalty
-    if (options.roguelikeProfileId) {
-      lastGeneration = getRoguelikeLastGeneration(lastGeneration, options);
     }
 
     return lastGeneration;

@@ -10,7 +10,6 @@ import {
   getAscensionTileEdges,
   getAscensionTreeLayout,
   getAscensionTileEdgeLine,
-  getAscensionTileEdgePath,
   isAscensionTileEdgeActive,
   isAscensionBackwardEdge,
   getAscensionTileNodeState,
@@ -25,11 +24,27 @@ describe('AscensionTreeDisplay', () => {
     expect(thinAtmosphere!.levels).to.have.length(2);
   });
 
+  it('merges budget cuts into a leveled tile', () => {
+    const tiles = getAscensionDisplayTiles();
+    const budgetCuts = tiles.find((tile) => tile.id === 'asc_mc');
+    expect(budgetCuts).is.not.undefined;
+    expect(budgetCuts!.name).eq('Budget Cuts');
+    expect(budgetCuts!.levels).to.have.length(2);
+  });
+
+  it('merges mentorship into a five-level chain', () => {
+    const tiles = getAscensionDisplayTiles();
+    const mentorship = tiles.find((tile) => tile.id === 'asc_mentor');
+    expect(mentorship).is.not.undefined;
+    expect(mentorship!.levels).to.have.length(5);
+    expect(mentorship!.levels[4].effects.cardProgressMultiplierBonus).eq(0.40);
+  });
+
   it('keeps standalone ascension nodes as single-level tiles', () => {
     const tiles = getAscensionDisplayTiles();
-    const budgetCuts = tiles.find((tile) => tile.id === 'asc_mc_1');
-    expect(budgetCuts).is.not.undefined;
-    expect(budgetCuts!.levels).to.have.length(1);
+    const inflation = tiles.find((tile) => tile.id === 'asc_cost_1');
+    expect(inflation).is.not.undefined;
+    expect(inflation!.levels).to.have.length(1);
   });
 
   it('tracks level, current bonus, and next tier', () => {
@@ -39,7 +54,7 @@ describe('AscensionTreeDisplay', () => {
     expect(getAscensionTileUnlockedLevel(tile, unlocked)).eq(1);
     expect(getAscensionTileCurrentBonusText(tile, unlocked)).eq('-1 Starting TR · +0.2 XP multiplier');
     expect(getAscensionTileNextLevel(tile, unlocked)?.id).eq('asc_tr_2');
-    expect(canUnlockAscensionTileNextLevel(tile, unlocked, 3)).eq(false);
+    expect(canUnlockAscensionTileNextLevel(tile, unlocked, [], 2)).eq(false);
     expect(isAscensionTileMaxed(tile, unlocked)).eq(false);
   });
 
@@ -51,17 +66,26 @@ describe('AscensionTreeDisplay', () => {
       generationBonus: 0,
       cardCostIncrease: 0,
       xpMultiplierBonus: 0.6,
+      preludeChoicesBonus: 0,
+      cardProgressMultiplierBonus: 0,
+      upgradePointsBonus: 0,
+      preludeSlotsBonus: 0,
+      corporationChoicesBonus: 0,
+      ascensionCardLevelGrants: 0,
     });
     expect(summary).eq('-2 Starting TR · +0.6 XP multiplier');
   });
 
-  it('builds cross-tile prerequisite edges', () => {
+  it('builds cross-tile prerequisite edges for branch forks and capstones', () => {
     const edges = getAscensionTileEdges();
-    expect(edges.some((edge) => edge.fromTileId === 'asc_mc_1' && edge.toTileId === 'asc_buff_mc')).eq(true);
-    expect(edges.some((edge) => edge.fromTileId === 'asc_tr' && edge.toTileId === 'asc_buff_card')).eq(true);
-    expect(edges.some((edge) => edge.fromTileId === 'asc_gen_1' && edge.toTileId === 'asc_cost_1')).eq(true);
-    expect(edges.some((edge) => edge.fromTileId === 'asc_cost_1' && edge.toTileId === 'asc_tr')).eq(true);
-    expect(edges.some((edge) => edge.fromTileId === 'asc_tr' && edge.toTileId === 'asc_gen_1')).eq(true);
+    expect(edges.some((edge) => edge.fromTileId === 'asc_gen' && edge.toTileId === 'asc_cost_1')).eq(true);
+    expect(edges.some((edge) => edge.fromTileId === 'asc_gen' && edge.toTileId === 'asc_draw_penalty')).eq(true);
+    expect(edges.some((edge) => edge.fromTileId === 'asc_gen' && edge.toTileId === 'asc_buff_gen')).eq(true);
+    expect(edges.some((edge) => edge.fromTileId === 'asc_progress' && edge.toTileId === 'asc_archivist')).eq(true);
+    expect(edges.some((edge) => edge.fromTileId === 'asc_archivist' && edge.toTileId === 'asc_blueprint')).eq(true);
+    expect(edges.some((edge) => edge.fromTileId === 'asc_cycle_funding' && edge.toTileId === 'asc_blueprint')).eq(true);
+    expect(edges.some((edge) => edge.fromTileId === 'asc_tr' && edge.toTileId === 'asc_field_research')).eq(false);
+    expect(edges.some((edge) => edge.fromTileId === 'asc_mc' && edge.toTileId === 'asc_stipend')).eq(false);
   });
 
   it('lays out tiles on a grid from tree coordinates', () => {
@@ -80,7 +104,7 @@ describe('AscensionTreeDisplay', () => {
     const tiles = getAscensionDisplayTiles();
     const layout = getAscensionTreeLayout(tiles);
     const edge = getAscensionTileEdges(tiles).find((entry) =>
-      entry.fromTileId === 'asc_gen_1' && entry.toTileId === 'asc_cost_1')!;
+      entry.fromTileId === 'asc_gen' && entry.toTileId === 'asc_cost_1')!;
     const line = getAscensionTileEdgeLine(edge, layout);
     expect(line).is.not.undefined;
     expect(line!.y2).gt(line!.y1);
@@ -88,20 +112,20 @@ describe('AscensionTreeDisplay', () => {
 
   it('marks edges active when prerequisites are unlocked', () => {
     const edge = getAscensionTileEdges().find((entry) =>
-      entry.fromTileId === 'asc_tr' && entry.toTileId === 'asc_buff_card')!;
+      entry.fromTileId === 'asc_gen' && entry.toTileId === 'asc_cost_1')!;
     expect(isAscensionTileEdgeActive(edge, new Set())).eq(false);
-    expect(isAscensionTileEdgeActive(edge, new Set(['asc_tr_1']))).eq(true);
+    expect(isAscensionTileEdgeActive(edge, new Set(['asc_gen_1']))).eq(true);
   });
 
-  it('detects backward prerequisite edges', () => {
+  it('treats capstone edges as forward connections', () => {
     const edge = getAscensionTileEdges().find((entry) =>
-      entry.fromTileId === 'asc_cost_1' && entry.toTileId === 'asc_tr')!;
-    expect(isAscensionBackwardEdge(edge)).eq(true);
+      entry.fromTileId === 'asc_cycle_funding' && entry.toTileId === 'asc_blueprint')!;
+    expect(isAscensionBackwardEdge(edge)).eq(false);
   });
 
   it('computes tile node state for the flow UI', () => {
     const tile = getAscensionDisplayTiles().find((entry) => entry.id === 'asc_tr')!;
-    const state = getAscensionTileNodeState(tile, new Set(['asc_tr_1']), 3);
+    const state = getAscensionTileNodeState(tile, new Set(['asc_tr_1']), ['asc_tr_1'], 2);
     expect(state.level).eq(1);
     expect(state.nextNodeId).eq('asc_tr_2');
     expect(state.canUnlock).eq(false);
@@ -117,7 +141,29 @@ describe('AscensionTreeDisplay', () => {
       xpMultiplierBonus: 0,
       preludeChoicesBonus: 0,
       cardProgressMultiplierBonus: 0.5,
+      upgradePointsBonus: 0,
+      preludeSlotsBonus: 0,
+      corporationChoicesBonus: 0,
+      ascensionCardLevelGrants: 0,
     });
     expect(summary).eq('+50% card progress');
+  });
+
+  it('formats starting bonuses and ascension card grants', () => {
+    const summary = formatAscensionEffectsSummary({
+      trBonus: 0,
+      mcBonus: 0,
+      cardDrawBonus: 0,
+      generationBonus: 0,
+      cardCostIncrease: 0,
+      xpMultiplierBonus: 0,
+      preludeChoicesBonus: 0,
+      cardProgressMultiplierBonus: 0,
+      upgradePointsBonus: 2,
+      preludeSlotsBonus: 1,
+      corporationChoicesBonus: 1,
+      ascensionCardLevelGrants: 2,
+    });
+    expect(summary).eq('+2 starting upgrade points · +1 Prelude slot · +1 corporation option · +2 card levels when ascending');
   });
 });

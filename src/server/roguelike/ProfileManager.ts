@@ -23,6 +23,7 @@ import {
   createCardProgress,
   recordCardPlays,
   applyCardProgressMultiplier,
+  grantCardLevels,
 } from '../../common/roguelike/CardProgress';
 import {
   purchaseCardUpgrade as purchaseCardUpgradeOnProgress,
@@ -43,9 +44,15 @@ import {
   canUnlockAscensionNode,
   createAscensionTreeState,
   getAscensionCardProgressMultiplier,
+  computeAscensionEffects,
+  getAscensionUnlockCost,
+  getSpentAscensionPointsFromUnlocks,
 } from '../../common/roguelike/AscensionTree';
+import {getXPForUpgradePoints} from '../../common/roguelike/Leveling';
 import {RunXPSummary} from '../../common/roguelike/XPReward';
 import {CardName} from '../../common/cards/CardName';
+import {CardType} from '../../common/cards/CardType';
+import {newCard} from '../createCard';
 
 const defaultProfilesFolder = path.resolve(process.cwd(), './db/roguelike-profiles');
 
@@ -135,33 +142,117 @@ export class ProfileManager {
   private migrateProfile(profile: RoguelikeProfile): RoguelikeProfile {
     if (profile.version === PROFILE_VERSION &&
         profile.ascensionTree !== undefined &&
-        profile.ascensionStats !== undefined) {
+        profile.ascensionStats !== undefined &&
+        profile.ascensionCycleStartXP !== undefined) {
       return profile;
     }
 
-    // v1 -> v2: ascension became an upgrade tree. Add an empty ascension tree
-    // for profiles that predate it.
-    const ascensionTree = profile.ascensionTree ?? createAscensionTreeState();
+    let migrated = profile;
 
-    // v2 -> v3: ascension points became an explicit, persisted currency earned
-    // by ascending (rather than being derived from totalXP). Grandfather
-    // existing players by crediting them the points their current XP had
-    // earned, so previously-spent ascension nodes stay paid for. Also seed the
-    // current-ascension stats from their lifetime stats (they're still on their
-    // first ascension cycle).
-    const migratedAscensionPoints = Math.max(
-      profile.ascensionPoints ?? 0,
-      getEarnedAscensionPoints(profile.totalXP),
-    );
+    if (migrated.version < 3 ||
+        migrated.ascensionTree === undefined ||
+        migrated.ascensionStats === undefined) {
+      // v1 -> v2: ascension became an upgrade tree. Add an empty ascension tree
+      // for profiles that predate it.
+      const ascensionTree = migrated.ascensionTree ?? createAscensionTreeState();
 
-    return {
-      ...profile,
-      ascensionTree,
-      ascensionCount: profile.ascensionCount ?? 0,
-      ascensionPoints: migratedAscensionPoints,
-      ascensionStats: profile.ascensionStats ?? {...profile.stats},
-      version: PROFILE_VERSION,
-    };
+      // v2 -> v3: ascension points became an explicit, persisted currency earned
+      // by ascending (rather than being derived from totalXP). Grandfather
+      // existing players by crediting them the points their current XP had
+      // earned, so previously-spent ascension nodes stay paid for. Also seed the
+      // current-ascension stats from their lifetime stats (they're still on their
+      // first ascension cycle).
+      const migratedAscensionPoints = Math.max(
+        migrated.ascensionPoints ?? 0,
+        getEarnedAscensionPoints(migrated.totalXP),
+      );
+
+      migrated = {
+        ...migrated,
+        ascensionTree,
+        ascensionCount: migrated.ascensionCount ?? 0,
+        ascensionPoints: migratedAscensionPoints,
+        ascensionStats: migrated.ascensionStats ?? {...migrated.stats},
+        version: 3,
+      };
+    }
+
+    if (migrated.version < 4) {
+      // v3 -> v4: steel/titanium became 3-level chains (+1 per level instead of
+      // +2 in one tier). Grandfather existing unlocks so players keep their +2.
+      const unlocked = new Set(migrated.upgradeTree.unlockedNodes);
+      if (unlocked.has('steel_1') && !unlocked.has('steel_2')) {
+        unlocked.add('steel_2');
+      }
+      if (unlocked.has('titanium_1') && !unlocked.has('titanium_2')) {
+        unlocked.add('titanium_2');
+      }
+      migrated = {
+        ...migrated,
+        upgradeTree: {
+          ...migrated.upgradeTree,
+          unlockedNodes: [...unlocked],
+        },
+        version: 4,
+      };
+    }
+
+    if (migrated.version < 5) {
+      // v4 -> v5: ascension points are computed from XP earned this cycle only.
+      const ascensionEffects = computeAscensionEffects(migrated.ascensionTree?.unlockedNodes ?? []);
+      const cycleStartXP = (migrated.ascensionCount ?? 0) > 0
+        ? getXPForUpgradePoints(ascensionEffects.upgradePointsBonus)
+        : 0;
+      migrated = {
+        ...migrated,
+        ascensionCycleStartXP: migrated.ascensionCycleStartXP ?? cycleStartXP,
+        version: 5,
+      };
+    }
+
+    if (migrated.version < 6) {
+      // v5 -> v6: prelude choices now grant +1 per level (was +2). Grandfather
+      // extra free tiers so existing players keep their total bonus.
+      const PRELUDE_CHOICE_IDS = [
+        'prelude_choices',
+        'prelude_choices_2',
+        'prelude_choices_3',
+        'prelude_choices_4',
+        'prelude_choices_5',
+        'prelude_choices_6',
+      ];
+      const unlocked = new Set(migrated.upgradeTree.unlockedNodes);
+      const ownedCount = PRELUDE_CHOICE_IDS.filter((id) => unlocked.has(id)).length;
+      if (ownedCount > 0) {
+        const oldBonus = ownedCount * 2;
+        let newBonus = ownedCount;
+        for (let i = ownedCount; newBonus < oldBonus && i < PRELUDE_CHOICE_IDS.length; i++) {
+          unlocked.add(PRELUDE_CHOICE_IDS[i]);
+          newBonus++;
+        }
+      }
+      migrated = {
+        ...migrated,
+        upgradeTree: {
+          ...migrated.upgradeTree,
+          unlockedNodes: [...unlocked],
+        },
+        version: 6,
+      };
+    }
+
+    if (migrated.version < 7) {
+      // v6 -> v7: ascension points use a flat cycle XP rate; upgrade costs scale
+      // with prior unlocks. Grandfather earned points so available never goes negative.
+      const spent = getSpentAscensionPointsFromUnlocks(migrated.ascensionTree?.unlockedNodes ?? []);
+      migrated = {
+        ...migrated,
+        ascensionPoints: Math.max(migrated.ascensionPoints ?? 0, spent),
+        version: PROFILE_VERSION,
+      };
+    }
+
+    return migrated;
   }
 
   /** Get filename for a profile */
@@ -251,7 +342,7 @@ export class ProfileManager {
       const effectivePlays = applyCardProgressMultiplier(plays, cardProgressMultiplier);
       progress = recordCardPlays(progress, effectivePlays);
       // Keep cached bonuses consistent (e.g. after migrating older saves).
-      recomputeCardBonuses(progress);
+      recomputeCardBonuses(progress, newCard(cardName as CardName).type);
       setCardProgress(profile, cardName, progress);
     }
 
@@ -324,7 +415,7 @@ export class ProfileManager {
       progress = createCardProgress();
     }
 
-    const result = purchaseCardUpgradeOnProgress(progress, upgradeId);
+    const result = purchaseCardUpgradeOnProgress(progress, upgradeId, newCard(cardName).type);
     if (!result.ok) {
       return {success: false, error: result.reason ?? 'Cannot purchase upgrade'};
     }
@@ -458,8 +549,9 @@ export class ProfileManager {
     }
 
     const available = getAvailableAscensionPoints(profile);
-    if (available < node.cost) {
-      return {success: false, error: `Not enough ascension points (need ${node.cost}, have ${available})`};
+    const cost = getAscensionUnlockCost(node, profile.ascensionTree.unlockedNodes);
+    if (available < cost) {
+      return {success: false, error: `Not enough ascension points (need ${cost}, have ${available})`};
     }
 
     profile.ascensionTree.unlockedNodes.push(nodeId);
@@ -475,7 +567,10 @@ export class ProfileManager {
    * card progress, and the current-ascension stats. The ascension tree and
    * lifetime stats are preserved.
    */
-  public ascend(profileId: string): {success: boolean; error?: string; pointsEarned?: number; profile?: RoguelikeProfile} {
+  public ascend(
+    profileId: string,
+    boostCardName?: CardName,
+  ): {success: boolean; error?: string; pointsEarned?: number; profile?: RoguelikeProfile} {
     const profile = this.profiles.get(profileId);
     if (!profile) {
       return {success: false, error: 'Profile not found'};
@@ -490,15 +585,30 @@ export class ProfileManager {
       return {success: false, error: 'Not enough XP earned this ascension to gain an ascension point.'};
     }
 
+    const ascensionEffects = computeAscensionEffects(profile.ascensionTree?.unlockedNodes ?? []);
+    const cardLevelGrants = ascensionEffects.ascensionCardLevelGrants;
+    if (cardLevelGrants > 0 && !boostCardName) {
+      return {success: false, error: 'Choose a card to receive your ascension level boost.'};
+    }
+
     // Grant permanent ascension points and advance the ascension level.
     profile.ascensionPoints = (profile.ascensionPoints ?? 0) + pointsEarned;
     profile.ascensionCount = (profile.ascensionCount ?? 0) + 1;
 
     // Reset everything that is not the ascension tree or lifetime stats.
-    profile.totalXP = 0;
+    const cycleStartXP = getXPForUpgradePoints(ascensionEffects.upgradePointsBonus);
+    profile.totalXP = cycleStartXP;
+    profile.ascensionCycleStartXP = cycleStartXP;
     profile.upgradeTree = createUpgradeTreeState();
     profile.cardProgress = [];
     profile.ascensionStats = createProfileStats();
+
+    if (cardLevelGrants > 0 && boostCardName) {
+      let progress = createCardProgress();
+      progress = grantCardLevels(progress, cardLevelGrants);
+      recomputeCardBonuses(progress, newCard(boostCardName).type);
+      setCardProgress(profile, boostCardName, progress);
+    }
 
     this.saveProfile(profile);
     return {success: true, pointsEarned, profile};
@@ -549,7 +659,52 @@ export class ProfileManager {
       return 0;
     }
 
+    if (newCard(cardName).type === CardType.CORPORATION) {
+      return 0;
+    }
+
     const progress = getCardProgress(profile, cardName);
     return progress?.costReduction ?? 0;
+  }
+
+  /** Get bonus starting M€ when playing a corporation card */
+  public getCardStartingMegaCreditsBonus(profileId: string, cardName: CardName): number {
+    const profile = this.profiles.get(profileId);
+    if (!profile) {
+      return 0;
+    }
+
+    const progress = getCardProgress(profile, cardName);
+    if (!progress) {
+      return 0;
+    }
+
+    if (newCard(cardName).type !== CardType.CORPORATION) {
+      return 0;
+    }
+
+    recomputeCardBonuses(progress, CardType.CORPORATION);
+    return progress.startingMegaCreditsBonus ?? 0;
+  }
+
+  /** Whether a project card is free when bought into the starting hand */
+  public getCardFreeDeckPurchase(profileId: string, cardName: CardName): boolean {
+    const profile = this.profiles.get(profileId);
+    if (!profile) {
+      return false;
+    }
+
+    const cardType = newCard(cardName).type;
+    if (cardType !== CardType.EVENT && cardType !== CardType.ACTIVE && cardType !== CardType.AUTOMATED) {
+      return false;
+    }
+
+    const progress = getCardProgress(profile, cardName);
+    if (!progress) {
+      return false;
+    }
+
+    recomputeCardBonuses(progress, cardType);
+    return progress.freeDeckPurchase ?? false;
   }
 }

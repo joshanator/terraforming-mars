@@ -4,6 +4,7 @@ import {
   UpgradeNode,
   UpgradeNodeId,
   UPGRADE_TREE,
+  getUpgradeNode,
 } from './UpgradeNode';
 
 /** A single tile in the upgrade tree UI. Leveled upgrades share one tile. */
@@ -15,9 +16,9 @@ export interface UpgradeDisplayTile {
   levels: ReadonlyArray<UpgradeNode>;
 }
 
-/** Strip trailing level suffixes such as " I", " II", " IV". */
+/** Strip trailing Roman-numeral level suffixes such as " I", " IV", " VI". */
 export function stripUpgradeLevelSuffix(name: string): string {
-  return name.replace(/\s+(I{1,3}|IV)$/u, '');
+  return name.replace(/\s+(X|IX|VIII|VII|VI|V|IV|III|II|I)$/u, '');
 }
 
 /** Build UI tiles from raw upgrade nodes, merging leveled chains. */
@@ -136,14 +137,40 @@ export function canUnlockTileNextLevel(
   unlockedNodes: Set<UpgradeNodeId>,
   availablePoints: number,
 ): boolean {
+  return getTileLockReason(tile, unlockedNodes, availablePoints) === undefined;
+}
+
+/** Display name for a prerequisite node in lock messages. */
+export function getUpgradeNodeDisplayName(nodeId: UpgradeNodeId): string {
+  const node = getUpgradeNode(nodeId);
+  if (!node) {
+    return nodeId;
+  }
+  return node.displayName ?? stripUpgradeLevelSuffix(node.name);
+}
+
+/** Why the next tier cannot be purchased yet, or undefined if it can be. */
+export function getTileLockReason(
+  tile: UpgradeDisplayTile,
+  unlockedNodes: Set<UpgradeNodeId>,
+  availablePoints: number,
+): string | undefined {
   const next = getTileNextLevel(tile, unlockedNodes);
   if (!next) {
-    return false;
+    return undefined;
   }
+
+  const missingPrereqs = next.prerequisites.filter((prereq) => !unlockedNodes.has(prereq));
+  if (missingPrereqs.length > 0) {
+    const names = missingPrereqs.map(getUpgradeNodeDisplayName);
+    return `Requires ${names.join(', ')}`;
+  }
+
   if (next.cost > availablePoints) {
-    return false;
+    return `Need ${next.cost} upgrade pt${next.cost === 1 ? '' : 's'} (have ${availablePoints})`;
   }
-  return next.prerequisites.every((prereq) => unlockedNodes.has(prereq));
+
+  return undefined;
 }
 
 /** Whether every tier in this tile is unlocked. */

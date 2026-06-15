@@ -5,6 +5,8 @@ import {
   AscensionNodeType,
   ASCENSION_TREE,
   emptyAscensionEffects,
+  getAscensionUnlockCost,
+  getAscensionNode,
 } from './AscensionTree';
 import {stripUpgradeLevelSuffix} from './UpgradeTreeDisplay';
 
@@ -93,6 +95,10 @@ export function getAscensionTileCurrentEffects(
     totals.xpMultiplierBonus += node.effects.xpMultiplierBonus ?? 0;
     totals.preludeChoicesBonus += node.effects.preludeChoicesBonus ?? 0;
     totals.cardProgressMultiplierBonus += node.effects.cardProgressMultiplierBonus ?? 0;
+    totals.upgradePointsBonus += node.effects.upgradePointsBonus ?? 0;
+    totals.preludeSlotsBonus += node.effects.preludeSlotsBonus ?? 0;
+    totals.corporationChoicesBonus += node.effects.corporationChoicesBonus ?? 0;
+    totals.ascensionCardLevelGrants += node.effects.ascensionCardLevelGrants ?? 0;
   }
   return totals;
 }
@@ -130,6 +136,18 @@ export function formatAscensionEffectsSummary(effects: AscensionEffects): string
     const pct = Math.round(effects.cardProgressMultiplierBonus * 100);
     parts.push(`+${pct}% card progress`);
   }
+  if ((effects.upgradePointsBonus ?? 0) !== 0) {
+    parts.push(`+${effects.upgradePointsBonus} starting upgrade point${effects.upgradePointsBonus === 1 ? '' : 's'}`);
+  }
+  if ((effects.preludeSlotsBonus ?? 0) !== 0) {
+    parts.push(`+${effects.preludeSlotsBonus} Prelude slot${effects.preludeSlotsBonus === 1 ? '' : 's'}`);
+  }
+  if ((effects.corporationChoicesBonus ?? 0) !== 0) {
+    parts.push(`+${effects.corporationChoicesBonus} corporation option${effects.corporationChoicesBonus === 1 ? '' : 's'}`);
+  }
+  if ((effects.ascensionCardLevelGrants ?? 0) !== 0) {
+    parts.push(`+${effects.ascensionCardLevelGrants} card level${effects.ascensionCardLevelGrants === 1 ? '' : 's'} when ascending`);
+  }
   return parts.join(' · ');
 }
 
@@ -148,16 +166,45 @@ export function getAscensionTileCurrentBonusText(
 export function canUnlockAscensionTileNextLevel(
   tile: AscensionDisplayTile,
   unlockedNodes: Set<AscensionNodeId>,
+  unlockedNodeIds: ReadonlyArray<AscensionNodeId>,
   availablePoints: number,
 ): boolean {
+  return getAscensionTileLockReason(tile, unlockedNodes, unlockedNodeIds, availablePoints) === undefined;
+}
+
+/** Display name for a prerequisite ascension node in lock messages. */
+export function getAscensionNodeDisplayName(nodeId: AscensionNodeId): string {
+  const node = getAscensionNode(nodeId);
+  if (!node) {
+    return nodeId;
+  }
+  return node.displayName ?? stripUpgradeLevelSuffix(node.name);
+}
+
+/** Why the next ascension tier cannot be purchased yet, or undefined if it can be. */
+export function getAscensionTileLockReason(
+  tile: AscensionDisplayTile,
+  unlockedNodes: Set<AscensionNodeId>,
+  unlockedNodeIds: ReadonlyArray<AscensionNodeId>,
+  availablePoints: number,
+): string | undefined {
   const next = getAscensionTileNextLevel(tile, unlockedNodes);
   if (!next) {
-    return false;
+    return undefined;
   }
-  if (next.cost > availablePoints) {
-    return false;
+
+  const missingPrereqs = next.prerequisites.filter((prereq) => !unlockedNodes.has(prereq));
+  if (missingPrereqs.length > 0) {
+    const names = missingPrereqs.map(getAscensionNodeDisplayName);
+    return `Requires ${names.join(', ')}`;
   }
-  return next.prerequisites.every((prereq) => unlockedNodes.has(prereq));
+
+  const cost = getAscensionUnlockCost(next, unlockedNodeIds);
+  if (cost > availablePoints) {
+    return `Need ${cost} ascension pt${cost === 1 ? '' : 's'} (have ${availablePoints})`;
+  }
+
+  return undefined;
 }
 
 /** Whether every tier in this tile is unlocked. */
@@ -343,12 +390,14 @@ export interface AscensionTileNodeState {
   nextNodeId?: AscensionNodeId;
   canUnlock: boolean;
   isMaxed: boolean;
+  lockReason?: string;
 }
 
 /** Compute display state for an ascension tile. */
 export function getAscensionTileNodeState(
   tile: AscensionDisplayTile,
   unlockedNodes: Set<AscensionNodeId>,
+  unlockedNodeIds: ReadonlyArray<AscensionNodeId>,
   availablePoints: number,
 ): AscensionTileNodeState {
   const level = getAscensionTileUnlockedLevel(tile, unlockedNodes);
@@ -358,10 +407,11 @@ export function getAscensionTileNodeState(
     maxLevel: tile.levels.length,
     currentBonus: getAscensionTileCurrentBonusText(tile, unlockedNodes),
     nextDescription: next?.description ?? (level === 0 ? tile.levels[0].description : undefined),
-    nextCost: next?.cost,
+    nextCost: next ? getAscensionUnlockCost(next, unlockedNodeIds) : undefined,
     nextNodeId: next?.id,
-    canUnlock: canUnlockAscensionTileNextLevel(tile, unlockedNodes, availablePoints),
+    canUnlock: canUnlockAscensionTileNextLevel(tile, unlockedNodes, unlockedNodeIds, availablePoints),
     isMaxed: isAscensionTileMaxed(tile, unlockedNodes),
+    lockReason: getAscensionTileLockReason(tile, unlockedNodes, unlockedNodeIds, availablePoints),
   };
 }
 

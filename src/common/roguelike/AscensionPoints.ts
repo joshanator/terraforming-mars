@@ -1,72 +1,55 @@
 /**
  * Ascension-point progression for the roguelike system.
  *
- * Ascension points are earned through accumulated XP on a progressive curve
- * that is intentionally steeper than the account-leveling curve: each
- * successive ascension point requires more XP than the one before it, so
- * later ascensions take more progress to reach. Points are always derived
- * from `totalXP`; nothing extra is persisted.
+ * Ascension points are earned from XP accumulated during the *current ascension
+ * cycle* (totalXP minus the cycle's starting XP baseline). The conversion rate is
+ * flat and identical every cycle: cycle XP / XP_PER_POINT.
  *
- * There is no maximum number of ascension points.
+ * Upgrade costs scale separately based on how many ascension nodes are already
+ * unlocked (see AscensionTree.ts).
  */
 
-/** Tunable constants for the ascension-point curve. */
+/** Tunable constants for ascension-point earning. */
 export const ASCENSION_POINTS = {
-  /** XP required to earn the first ascension point. */
-  BASE_COST: 1000,
-  /** Additional XP required for each subsequent ascension point (linear progression). */
-  COST_INCREMENT: 500,
+  /** Cycle XP required for each ascension point (same every ascension). */
+  XP_PER_POINT: 1000,
 } as const;
 
-/** XP needed to earn the next ascension point when you currently have `points`. */
-export function xpToEarnAscensionPoint(points: number): number {
-  return ASCENSION_POINTS.BASE_COST + Math.max(0, points) * ASCENSION_POINTS.COST_INCREMENT;
-}
-
-/** Total cumulative XP required to have earned `points` ascension points. */
-export function cumulativeXPForAscensionPoints(points: number): number {
-  if (points <= 0) {
+/** Total ascension points earned for cycle XP accumulated this ascension. */
+export function getEarnedAscensionPoints(cycleXP: number): number {
+  if (cycleXP <= 0) {
     return 0;
   }
-  // Arithmetic series: BASE*points + INCREMENT * (0 + 1 + ... + points-1)
-  return ASCENSION_POINTS.BASE_COST * points + ASCENSION_POINTS.COST_INCREMENT * (points * (points - 1)) / 2;
+  return Math.floor(cycleXP / ASCENSION_POINTS.XP_PER_POINT);
 }
 
-/** Total ascension points earned for a given amount of accumulated XP. */
-export function getEarnedAscensionPoints(totalXP: number): number {
-  if (totalXP <= 0) {
-    return 0;
-  }
-  let points = 0;
-  while (totalXP >= cumulativeXPForAscensionPoints(points + 1)) {
-    points++;
-  }
-  return points;
+/** XP accumulated during the current ascension cycle (excludes the cycle baseline). */
+export function getAscensionCycleXP(totalXP: number, cycleStartXP: number = 0): number {
+  return Math.max(0, totalXP - cycleStartXP);
 }
 
 /** Progress toward the next ascension point, for display. */
 export interface AscensionPointProgress {
-  /** Total ascension points earned so far. */
+  /** Ascension points earned so far this cycle. */
   earned: number;
-  /** Total XP accumulated. */
+  /** Cycle XP accumulated. */
   totalXP: number;
-  /** XP earned since the last ascension point. */
+  /** Cycle XP earned toward the next point. */
   xpIntoCurrent: number;
-  /** XP required to earn the next ascension point. */
+  /** Cycle XP required for each ascension point. */
   xpForNext: number;
-  /** XP still needed to earn the next ascension point. */
+  /** Cycle XP still needed to earn the next point. */
   xpToNext: number;
 }
 
-/** Compute ascension-point progress details from accumulated XP. */
-export function getAscensionPointProgress(totalXP: number): AscensionPointProgress {
-  const earned = getEarnedAscensionPoints(totalXP);
-  const currentBase = cumulativeXPForAscensionPoints(earned);
-  const xpForNext = xpToEarnAscensionPoint(earned);
-  const xpIntoCurrent = totalXP - currentBase;
+/** Compute ascension-point progress details from cycle XP. */
+export function getAscensionPointProgress(cycleXP: number): AscensionPointProgress {
+  const earned = getEarnedAscensionPoints(cycleXP);
+  const xpIntoCurrent = cycleXP % ASCENSION_POINTS.XP_PER_POINT;
+  const xpForNext = ASCENSION_POINTS.XP_PER_POINT;
   return {
     earned,
-    totalXP,
+    totalXP: cycleXP,
     xpIntoCurrent,
     xpForNext,
     xpToNext: xpForNext - xpIntoCurrent,

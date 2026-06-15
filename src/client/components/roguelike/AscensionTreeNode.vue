@@ -33,7 +33,7 @@
         {{ state.level > 0 ? 'Upgrade' : 'Unlock' }}
       </button>
       <span v-else-if="state.isMaxed" class="ascension-node__status ascension-node__status--maxed">Maxed</span>
-      <span v-else class="ascension-node__status">Locked</span>
+      <span v-else class="ascension-node__status ascension-node__status--locked">{{ state.lockReason ?? 'Locked' }}</span>
     </div>
   </div>
 </template>
@@ -216,6 +216,13 @@ export default defineComponent({
   color: #66758a;
   font-size: 12px;
   font-weight: 600;
+}
+
+.ascension-node__status--locked {
+  color: #c88;
+  max-width: 120px;
+  text-align: right;
+  line-height: 1.25;
 }
 
 .ascension-node__status--maxed {

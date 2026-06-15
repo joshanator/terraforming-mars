@@ -44,6 +44,7 @@ import {getPreferences, Preferences, PreferencesManager} from '@/client/utils/Pr
 import {Tag} from '@/common/cards/Tag';
 import {SelectInitialCardsResponse} from '@/common/inputs/InputResponse';
 import {CardType} from '@/common/cards/CardType';
+import {setRoguelikeCardInfo, getRoguelikeCardInfo} from '@/client/utils/RoguelikeCardInfo';
 import Colony from '@/client/components/colonies/Colony.vue';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {ColonyModel, simpleColonyModel} from '@/common/models/ColonyModel';
@@ -205,7 +206,8 @@ export default defineComponent({
 
       let starting = corporation.startingMegaCredits ?? 0;
       const cardCost = corporation.cardCost === undefined ? constants.CARD_COST : corporation.cardCost;
-      starting -= this.selectedCards.length * cardCost;
+      const paidCards = this.selectedCards.filter((name) => !this.isFreeDeckPurchase(name));
+      starting -= paidCards.length * cardCost;
 
       if (corpName === CardName.SAGITTA_FRONTIER_SERVICES) {
         // Effect for playing itself.
@@ -213,6 +215,9 @@ export default defineComponent({
       }
 
       return starting;
+    },
+    isFreeDeckPurchase(cardName: CardName): boolean {
+      return getRoguelikeCardInfo(cardName)?.freeDeckPurchase === true;
     },
     saveIfConfirmed() {
       const projectCards = this.selectedCards.filter((name) => getCard(name)?.type !== CardType.PRELUDE);
@@ -366,6 +371,7 @@ export default defineComponent({
     },
   },
   mounted() {
+    setRoguelikeCardInfo(this.playerView.game.roguelikeCardInfo);
     this.validate();
   },
 });

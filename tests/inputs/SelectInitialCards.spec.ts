@@ -4,10 +4,14 @@ import {SelectInitialCards} from '../../src/server/inputs/SelectInitialCards';
 import {TestPlayer} from '../TestPlayer';
 import {CardName} from '../../src/common/cards/CardName';
 import {ICorporationCard} from '../../src/server/cards/corporation/ICorporationCard';
-import {cardsFromJSON, ceosFromJSON, corporationCardsFromJSON, preludesFromJSON} from '../../src/server/createCard';
+import {cardsFromJSON, ceosFromJSON, corporationCardsFromJSON, newCard, preludesFromJSON} from '../../src/server/createCard';
 import {toName} from '../../src/common/utils/utils';
 import {ProfileManager} from '../../src/server/roguelike/ProfileManager';
-import {createProfile} from '../../src/common/roguelike/Profile';
+import {createProfile, setCardProgress} from '../../src/common/roguelike/Profile';
+import {createCardProgress, grantCardLevels} from '../../src/common/roguelike/CardProgress';
+import {purchaseCardUpgrade} from '../../src/common/roguelike/CardUpgrade';
+import {CardType} from '../../src/common/cards/CardType';
+import {getCard} from '../../src/server/cards/ClientCardManifest';
 
 describe('SelectInitialCards', () => {
   let player: TestPlayer;
@@ -138,6 +142,30 @@ describe('SelectInitialCards', () => {
       CardName.BIOLAB,
       CardName.DONATION,
     ]);
+  });
+
+  it('includes roguelike card cost reductions in project card models', () => {
+    const [/* game */, player] = testGame(1);
+    const profile = createProfile('cost-reduction-test');
+    const progress = grantCardLevels(createCardProgress(), 3);
+    purchaseCardUpgrade(progress, 'cost_reduction', CardType.ACTIVE);
+    purchaseCardUpgrade(progress, 'cost_reduction', CardType.ACTIVE);
+    setCardProgress(profile, CardName.ANTS, progress);
+    (ProfileManager.getInstance() as unknown as {profiles: Map<string, unknown>}).profiles.set(profile.id, profile);
+
+    player.game.gameOptions.roguelikeProfileId = profile.id;
+    player.dealtCorporationCards = corporationCardsFromJSON([CardName.INVENTRIX]);
+    player.dealtProjectCards = cardsFromJSON([CardName.ANTS, CardName.BACTOVIRAL_RESEARCH]);
+    selectInitialCards = new SelectInitialCards(player, cb);
+
+    const projectOption = selectInitialCards.inputs.project?.toModel(player);
+    expect(projectOption).is.not.undefined;
+    expect(projectOption!.type).eq('card');
+    if (projectOption!.type === 'card') {
+      const ants = projectOption!.cards.find((card) => card.name === CardName.ANTS);
+      const baseCost = newCard(CardName.ANTS).cost!;
+      expect(ants?.calculatedCost).eq(baseCost - 2);
+    }
   });
 
   it('Roguelike preludes use dynamic selection title', () => {

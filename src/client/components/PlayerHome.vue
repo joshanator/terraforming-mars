@@ -9,6 +9,7 @@
       <span :style="rogueColor(game.roguelikeBonuses.netMCBonus)" title="Starting M€ adjustment">M€ {{ delta(game.roguelikeBonuses.netMCBonus) }}</span>
       <span v-if="game.roguelikeBonuses.startingSteelBonus > 0" :style="rogueColor(game.roguelikeBonuses.startingSteelBonus)">Steel +{{ game.roguelikeBonuses.startingSteelBonus }}</span>
       <span v-if="game.roguelikeBonuses.startingTitaniumBonus > 0" :style="rogueColor(game.roguelikeBonuses.startingTitaniumBonus)">Ti +{{ game.roguelikeBonuses.startingTitaniumBonus }}</span>
+      <span v-if="game.roguelikeBonuses.startingPlantsBonus > 0" :style="rogueColor(game.roguelikeBonuses.startingPlantsBonus)">Plants +{{ game.roguelikeBonuses.startingPlantsBonus }}</span>
       <span :style="rogueColor(game.roguelikeBonuses.netCardDrawBonus)" title="Starting project cards">{{ game.roguelikeBonuses.startingCards }} cards</span>
       <span v-if="game.roguelikeBonuses.corporationChoices > 2" :style="rogueColor(game.roguelikeBonuses.corporationChoices - 2)" title="Starting corporations to choose from">{{ game.roguelikeBonuses.corporationChoices }} corps</span>
       <span v-if="game.roguelikeBonuses.preludeSlots > 0" :style="rogueColor(game.roguelikeBonuses.preludeSlots)">{{ game.roguelikeBonuses.preludeSlots }} prelude(s)</span>

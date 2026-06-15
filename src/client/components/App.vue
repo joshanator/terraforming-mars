@@ -72,7 +72,7 @@
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
             <div>
               <span style="font-size: 24px; font-weight: bold;">{{ roguelikeSelectedProfile.name }}</span>
-              <button @click="roguelikeSelectedProfile = null" style="margin-left: 15px; padding: 5px 10px; background: transparent; border: 1px solid #666; color: #aaa; border-radius: 4px; cursor: pointer;">Change Profile</button>
+              <button @click="clearRoguelikeProfile" style="margin-left: 15px; padding: 5px 10px; background: transparent; border: 1px solid #666; color: #aaa; border-radius: 4px; cursor: pointer;">Change Profile</button>
             </div>
             <div style="text-align: right;">
               <div style="font-size: 24px; color: #f4a460;">Level {{ roguelikeLevelProgress().level }}</div>
@@ -121,7 +121,7 @@
                   <span v-else style="color: #666;">—</span>
                   <button v-if="roguelikeCanUpgradeTile(tile)" @click="unlockRoguelikeNode(upgradeTileNextNode(tile).id)" style="padding: 5px 15px; background: #f4a460; color: #000; border: none; border-radius: 4px; cursor: pointer;">{{ upgradeTileLevel(tile) > 0 ? 'Upgrade' : 'Unlock' }}</button>
                   <span v-else-if="isUpgradeTileMaxed(tile)" style="color: #4a4;">Maxed</span>
-                  <span v-else style="color: #666;">Locked</span>
+                  <span v-else style="color: #c88; font-size: 12px; text-align: right; max-width: 140px;">{{ upgradeTileLockReason(tile) }}</span>
                 </div>
               </div>
             </div>
@@ -130,7 +130,7 @@
           <!-- Cards Tab -->
           <div v-if="roguelikeTab === 'cards'" style="background: rgba(0,0,0,0.3); padding: 20px; border-radius: 8px;">
             <h3 style="color: #f4a460; margin-bottom: 12px;">Card Progress &amp; Upgrades</h3>
-            <p style="color: #aaa; margin-bottom: 16px;">Each card levels up by being played. Every level grants <strong>1 upgrade point</strong> to spend on that card's upgrades below (some cost more than 1 point).</p>
+            <p style="color: #aaa; margin-bottom: 16px;">Each card levels up by being played. Every level grants <strong>1 upgrade point on that card only</strong> (separate from profile upgrade points on the Upgrades tab).</p>
 
             <!-- Ban management -->
             <div v-if="banSlots > 0 || selfBannedCards.length > 0" style="margin-bottom: 20px; padding: 14px; background: rgba(255,255,255,0.05); border-radius: 6px;">
@@ -188,7 +188,7 @@
 
               <!-- Active cards (cards with upgrade points available float to the top) -->
               <div v-if="activeCardProgress.length > 0" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-items: start;">
-                <div v-for="entry in activeCardProgress" :key="entry.cardName" :style="'display: flex; flex-direction: column; gap: 10px; padding: 14px; background: rgba(255,255,255,0.05); border-radius: 6px; border-left: 4px solid ' + (cardAvailablePoints(entry.progress) > 0 ? '#7d7' : (entry.progress.mastered ? '#f4a460' : '#4a4')) + ';'">
+                <div v-for="entry in activeCardProgress" :key="entry.cardName" :style="'display: flex; flex-direction: column; gap: 10px; padding: 14px; background: rgba(255,255,255,0.05); border-radius: 6px; border-left: 4px solid ' + (cardAvailablePoints(entry.progress, entry.cardName) > 0 ? '#7d7' : (entry.progress.mastered ? '#f4a460' : '#4a4')) + ';'">
                   <!-- Card art -->
                   <div style="align-self: center;">
                     <Card :card="cardArt(entry.cardName)" />
@@ -202,25 +202,30 @@
                       <span v-else> | MAX LEVEL</span>
                       <span v-if="entry.progress.mastered" style="color: #f4a460; font-size: 11px; margin-left: 6px;">★ MASTERED</span>
                     </div>
-                    <div :style="'font-size: 13px; margin: 6px 0; font-weight: bold; color: ' + (cardAvailablePoints(entry.progress) > 0 ? '#7d7' : '#666') + ';'">
-                      {{ cardAvailablePoints(entry.progress) }} upgrade point(s) available
+                    <div :style="'font-size: 13px; margin: 6px 0; font-weight: bold; color: ' + (cardAvailablePoints(entry.progress, entry.cardName) > 0 ? '#7d7' : '#666') + ';'">
+                      {{ cardAvailablePoints(entry.progress, entry.cardName) }} upgrade point(s) available
                     </div>
 
                     <!-- Upgrade pool -->
                     <div style="display: flex; flex-direction: column; gap: 5px; margin-top: 6px;">
-                      <div v-for="def in cardUpgradeDefs" :key="def.id" style="display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px;">
-                        <div>
-                          <span :style="cardUpgradeRanks(entry.progress, def.id) > 0 ? 'color:#7d7;' : 'color:#ccc;'">{{ def.name }}</span>
-                          <span style="color: #888;"> ({{ cardUpgradeRanks(entry.progress, def.id) }}/{{ def.maxRank }})</span>
-                          <span style="color: #666;"> · {{ def.pointCost }}pt</span>
-                          <span style="color: #666;" :title="def.description"> · {{ def.description }}</span>
+                      <div v-for="def in cardUpgradeDefsFor(entry.cardName)" :key="def.id" style="display: flex; flex-direction: column; gap: 3px; font-size: 12px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                          <div>
+                            <span :style="cardUpgradeRanks(entry.progress, def.id) > 0 ? 'color:#7d7;' : 'color:#ccc;'">{{ def.name }}</span>
+                            <span style="color: #888;"> ({{ cardUpgradeRanks(entry.progress, def.id) }}/{{ def.maxRank }})</span>
+                            <span style="color: #666;"> · {{ def.pointCost }}pt</span>
+                            <span style="color: #666;" :title="def.description"> · {{ def.description }}</span>
+                          </div>
+                          <button
+                            :disabled="!cardCanBuy(entry.progress, def, entry.cardName)"
+                            @click="buyCardUpgrade(entry.cardName, def.id)"
+                            :style="'flex-shrink: 0; padding: 3px 10px; border: none; border-radius: 3px; font-size: 11px; ' + (cardCanBuy(entry.progress, def, entry.cardName) ? 'background: #f4a460; color: #000; cursor: pointer;' : 'background: #444; color: #777; cursor: not-allowed;')">
+                            {{ cardUpgradeRanks(entry.progress, def.id) >= def.maxRank ? 'Maxed' : 'Buy' }}
+                          </button>
                         </div>
-                        <button
-                          :disabled="!cardCanBuy(entry.progress, def)"
-                          @click="buyCardUpgrade(entry.cardName, def.id)"
-                          :style="'flex-shrink: 0; padding: 3px 10px; border: none; border-radius: 3px; font-size: 11px; ' + (cardCanBuy(entry.progress, def) ? 'background: #f4a460; color: #000; cursor: pointer;' : 'background: #444; color: #777; cursor: not-allowed;')">
-                          {{ cardUpgradeRanks(entry.progress, def.id) >= def.maxRank ? 'Maxed' : 'Buy' }}
-                        </button>
+                        <div v-if="cardUpgradeLockReason(entry.progress, def, entry.cardName)" style="color: #c88; font-size: 11px; padding-left: 2px;">
+                          {{ cardUpgradeLockReason(entry.progress, def, entry.cardName) }}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -249,25 +254,30 @@
                       <div style="color: #f88; font-size: 12px; margin-top: 2px;">
                         {{ entry.progress.canBan ? '⛔ Permanently banned (Ban Card upgrade)' : '⛔ Banned (wildcard slot)' }}
                       </div>
-                      <div :style="'font-size: 13px; margin: 6px 0; font-weight: bold; color: ' + (cardAvailablePoints(entry.progress) > 0 ? '#7d7' : '#666') + ';'">
-                        {{ cardAvailablePoints(entry.progress) }} upgrade point(s) available
+                      <div :style="'font-size: 13px; margin: 6px 0; font-weight: bold; color: ' + (cardAvailablePoints(entry.progress, entry.cardName) > 0 ? '#7d7' : '#666') + ';'">
+                        {{ cardAvailablePoints(entry.progress, entry.cardName) }} upgrade point(s) available
                       </div>
 
                       <!-- Upgrade pool -->
                       <div style="display: flex; flex-direction: column; gap: 5px; margin-top: 6px;">
-                        <div v-for="def in cardUpgradeDefs" :key="def.id" style="display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px;">
-                          <div>
-                            <span :style="cardUpgradeRanks(entry.progress, def.id) > 0 ? 'color:#7d7;' : 'color:#ccc;'">{{ def.name }}</span>
-                            <span style="color: #888;"> ({{ cardUpgradeRanks(entry.progress, def.id) }}/{{ def.maxRank }})</span>
-                            <span style="color: #666;"> · {{ def.pointCost }}pt</span>
-                            <span style="color: #666;" :title="def.description"> · {{ def.description }}</span>
+                        <div v-for="def in cardUpgradeDefsFor(entry.cardName)" :key="def.id" style="display: flex; flex-direction: column; gap: 3px; font-size: 12px;">
+                          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                            <div>
+                              <span :style="cardUpgradeRanks(entry.progress, def.id) > 0 ? 'color:#7d7;' : 'color:#ccc;'">{{ def.name }}</span>
+                              <span style="color: #888;"> ({{ cardUpgradeRanks(entry.progress, def.id) }}/{{ def.maxRank }})</span>
+                              <span style="color: #666;"> · {{ def.pointCost }}pt</span>
+                              <span style="color: #666;" :title="def.description"> · {{ def.description }}</span>
+                            </div>
+                            <button
+                              :disabled="!cardCanBuy(entry.progress, def, entry.cardName)"
+                              @click="buyCardUpgrade(entry.cardName, def.id)"
+                              :style="'flex-shrink: 0; padding: 3px 10px; border: none; border-radius: 3px; font-size: 11px; ' + (cardCanBuy(entry.progress, def, entry.cardName) ? 'background: #f4a460; color: #000; cursor: pointer;' : 'background: #444; color: #777; cursor: not-allowed;')">
+                              {{ cardUpgradeRanks(entry.progress, def.id) >= def.maxRank ? 'Maxed' : 'Buy' }}
+                            </button>
                           </div>
-                          <button
-                            :disabled="!cardCanBuy(entry.progress, def)"
-                            @click="buyCardUpgrade(entry.cardName, def.id)"
-                            :style="'flex-shrink: 0; padding: 3px 10px; border: none; border-radius: 3px; font-size: 11px; ' + (cardCanBuy(entry.progress, def) ? 'background: #f4a460; color: #000; cursor: pointer;' : 'background: #444; color: #777; cursor: not-allowed;')">
-                            {{ cardUpgradeRanks(entry.progress, def.id) >= def.maxRank ? 'Maxed' : 'Buy' }}
-                          </button>
+                          <div v-if="cardUpgradeLockReason(entry.progress, def, entry.cardName)" style="color: #c88; font-size: 11px; padding-left: 2px;">
+                            {{ cardUpgradeLockReason(entry.progress, def, entry.cardName) }}
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -303,6 +313,15 @@
 
               <!-- Ascend action -->
               <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 20px; padding: 14px 16px; background: rgba(140,200,255,0.08); border: 1px solid #c9f; border-radius: 8px; flex-wrap: wrap;">
+                <div v-if="roguelikeAscensionCardLevelGrants() > 0" style="display: flex; flex-direction: column; gap: 6px; min-width: 220px;">
+                  <label style="color: #c9f; font-size: 13px; font-weight: bold;">
+                    Ascension card boost (+{{ roguelikeAscensionCardLevelGrants() }} level{{ roguelikeAscensionCardLevelGrants() === 1 ? '' : 's' }})
+                  </label>
+                  <select v-model="roguelikeAscensionBoostCard" style="padding: 6px 8px; border-radius: 4px; background: #1a2030; color: #e8edf5; border: 1px solid #3a4a60;">
+                    <option value="">Choose a card...</option>
+                    <option v-for="name in bannableCardOptions" :key="name" :value="name">{{ name }}</option>
+                  </select>
+                </div>
                 <button @click="ascendRoguelike" :disabled="!roguelikeCanAscend()" :style="'padding: 10px 22px; border: none; border-radius: 4px; font-weight: bold; ' + (roguelikeCanAscend() ? 'background: #c9f; color: #000; cursor: pointer;' : 'background: #444; color: #888; cursor: not-allowed;')">Ascend</button>
                 <div v-if="!roguelikeAscensionUnlocked()" style="color: #f4a460; font-size: 13px;">
                   🔒 Buy the <strong>Ascension Protocol</strong> upgrade again (Upgrades tab) to ascend.
@@ -316,7 +335,7 @@
               </div>
 
               <AscensionTreeView
-                :unlocked-nodes="roguelikeAscensionUnlockedNodes"
+                :unlocked-node-ids="roguelikeSelectedProfile.ascensionTree?.unlockedNodes || []"
                 :available-points="roguelikeAvailableAscensionPoints"
                 @unlock="unlockRoguelikeAscensionNode"
               />
@@ -367,7 +386,6 @@
             <div v-if="roguelikeSettings" style="margin-bottom: 18px;">
               <div style="margin-bottom: 12px; padding: 10px 14px; background: rgba(140,200,255,0.12); border: 1px solid #8cf; border-radius: 6px; font-size: 16px;">
                 Game Length: <strong style="color: #8cf;">{{ roguelikeSettings.totalGenerations }} generations</strong>
-                <span v-if="roguelikeSettings.generationPenalty < 0" style="color: #e88; font-size: 13px;"> ({{ roguelikeSettings.generationPenalty }} from ascension)</span>
               </div>
               <div style="color: #f4a460; font-weight: bold; margin-bottom: 8px;">Starting Bonuses This Run</div>
               <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px;">
@@ -383,6 +401,9 @@
                 <div v-if="roguelikeSettings.upgradeBonuses.startingTitaniumBonus > 0" :style="rogueBonusStyle(roguelikeSettings.upgradeBonuses.startingTitaniumBonus)">
                   Titanium: +{{ roguelikeSettings.upgradeBonuses.startingTitaniumBonus }}
                 </div>
+                <div v-if="roguelikeSettings.upgradeBonuses.startingPlantsBonus > 0" :style="rogueBonusStyle(roguelikeSettings.upgradeBonuses.startingPlantsBonus)">
+                  Plants: +{{ roguelikeSettings.upgradeBonuses.startingPlantsBonus }}
+                </div>
                 <div :style="rogueBonusStyle(roguelikeSettings.netCardDrawBonus)">
                   Starting Cards: {{ roguelikeTotalStartingCards }}
                 </div>
@@ -395,8 +416,8 @@
                 <div v-if="roguelikeSettings.cardCostIncrease > 0" :style="rogueBonusStyle(-roguelikeSettings.cardCostIncrease)">
                   Card Cost: +{{ roguelikeSettings.cardCostIncrease }}M€
                 </div>
-                <div v-if="roguelikeSettings.generationPenalty < 0" :style="rogueBonusStyle(roguelikeSettings.generationPenalty)">
-                  Generations: {{ roguelikeSettings.generationPenalty }}
+                <div v-if="roguelikeSettings.upgradeBonuses.generationBonus > 0" :style="rogueBonusStyle(roguelikeSettings.upgradeBonuses.generationBonus)">
+                  Generations: +{{ roguelikeSettings.upgradeBonuses.generationBonus }}
                 </div>
                 <div v-if="roguelikeMasteredCount > 0" :style="rogueBonusStyle(1)">
                   Mastered (guaranteed): {{ roguelikeMasteredCount }}
@@ -405,8 +426,14 @@
               <div v-if="roguelikeSettings.ascension && roguelikeSettings.ascension.xpMultiplier > 1" style="color: #8cf; font-size: 13px; margin-top: 8px;">
                 XP Multiplier: x{{ roguelikeSettings.ascension.xpMultiplier.toFixed(1) }}
               </div>
-              <div v-if="roguelikeSettings.cardProgressMultiplier > 1" style="color: #8cf; font-size: 13px; margin-top: 8px;">
+                <div v-if="roguelikeSettings.cardProgressMultiplier > 1" style="color: #8cf; font-size: 13px; margin-top: 8px;">
                 Card Progress: x{{ roguelikeSettings.cardProgressMultiplier.toFixed(2) }}
+              </div>
+              <div v-if="roguelikeSettings.startingUpgradePoints > 0" style="color: #8cf; font-size: 13px; margin-top: 8px;">
+                Next cycle starts with {{ roguelikeSettings.startingUpgradePoints }} bonus upgrade point{{ roguelikeSettings.startingUpgradePoints === 1 ? '' : 's' }}
+              </div>
+              <div v-if="roguelikeSettings.ascensionCardLevelGrants > 0" style="color: #8cf; font-size: 13px; margin-top: 8px;">
+                Ascension boost: +{{ roguelikeSettings.ascensionCardLevelGrants }} card level{{ roguelikeSettings.ascensionCardLevelGrants === 1 ? '' : 's' }} on ascend
               </div>
             </div>
 
@@ -448,17 +475,26 @@ import {
   getTileNextLevel,
   getTileCurrentBonusText,
   canUnlockTileNextLevel,
+  getTileLockReason,
   isTileMaxed,
   UpgradeDisplayTile,
 } from '@/common/roguelike/UpgradeTreeDisplay';
 import {getLevel, getLevelProgress, getTotalUpgradePoints} from '@/common/roguelike/Leveling';
-import {computeAscensionEffects, getAscensionNode} from '@/common/roguelike/AscensionTree';
+import {
+  computeAscensionEffects,
+  getAscensionCardLevelGrants,
+} from '@/common/roguelike/AscensionTree';
 import AscensionTreeView from '@/client/components/roguelike/AscensionTreeView.vue';
-import {getEarnedAscensionPoints, getAscensionPointProgress} from '@/common/roguelike/AscensionPoints';
-import {CARD_UPGRADES, getAvailablePoints, canPurchaseCardUpgrade} from '@/common/roguelike/CardUpgrade';
+import {getAscensionPointProgress} from '@/common/roguelike/AscensionPoints';
+import {
+  getPendingAscensionPoints,
+  getProfileAscensionCycleXP,
+  getAvailableAscensionPoints,
+} from '@/common/roguelike/Profile';
+import {getCardUpgradesForType, getAvailablePoints, canPurchaseCardUpgrade} from '@/common/roguelike/CardUpgrade';
 import {calculateCardLevel, playsToNextLevel} from '@/common/roguelike/CardProgress';
 import {CardName} from '@/common/cards/CardName';
-import {getCards, byType} from '@/client/cards/ClientCardManifest';
+import {getCard, getCards, byType} from '@/client/cards/ClientCardManifest';
 import {CardType} from '@/common/cards/CardType';
 import {GameModule} from '@/common/cards/GameModule';
 import {toName} from '@/common/utils/utils';
@@ -526,6 +562,7 @@ type MainAppData = {
     roguelikeAvailablePoints: number;
     roguelikeAscensionUnlockedNodes: Set<string>;
     roguelikeAvailableAscensionPoints: number;
+    roguelikeAscensionBoostCard: string;
     roguelikeSettings: any;
     banDropdownSelection: string;
     cardSearch: string;
@@ -569,6 +606,7 @@ export default defineComponent({
       roguelikeAvailablePoints: 0,
       roguelikeAscensionUnlockedNodes: new Set<string>(),
       roguelikeAvailableAscensionPoints: 0,
+      roguelikeAscensionBoostCard: '',
       roguelikeSettings: null,
       banDropdownSelection: '',
       cardSearch: '',
@@ -604,8 +642,8 @@ export default defineComponent({
         .filter((cp: any) => search === '' || cp.cardName.toLowerCase().includes(search))
         .sort((a: any, b: any) => {
           // Cards with upgrade points to spend always float to the top.
-          const ap = getAvailablePoints(a.progress);
-          const bp = getAvailablePoints(b.progress);
+          const ap = getAvailablePoints(a.progress, this.cardTypeFor(a.cardName));
+          const bp = getAvailablePoints(b.progress, this.cardTypeFor(b.cardName));
           if (bp !== ap) {
             return bp - ap;
           }
@@ -650,9 +688,6 @@ export default defineComponent({
       }
       const baseStartingCards = settings.baseStartingCards ?? ROGUELIKE_BASE_STARTING_CARDS;
       return baseStartingCards + (settings.netCardDrawBonus ?? 0);
-    },
-    cardUpgradeDefs(): ReadonlyArray<any> {
-      return CARD_UPGRADES;
     },
     banSlots(): number {
       const app = this as unknown as MainAppData;
@@ -787,6 +822,24 @@ export default defineComponent({
         console.error('Failed to load profiles:', e);
       }
     },
+    async initRoguelikeScreen() {
+      const app = this as unknown as MainAppData;
+      app.screen = 'roguelike';
+      await this.loadRoguelikeProfiles();
+      const profileId = new URLSearchParams(window.location.search).get('id');
+      if (!profileId) {
+        return;
+      }
+      const profile = app.roguelikeProfiles.find((p: {id: string}) => p.id === profileId);
+      if (profile) {
+        await this.selectRoguelikeProfile(profile);
+      }
+    },
+    clearRoguelikeProfile() {
+      const app = this as unknown as MainAppData;
+      app.roguelikeSelectedProfile = null;
+      window.history.replaceState(null, '', paths.ROGUELIKE);
+    },
     async createRoguelikeProfile() {
       const app = this as unknown as MainAppData;
       if (!app.roguelikeNewName.trim()) return;
@@ -845,6 +898,11 @@ export default defineComponent({
       app.roguelikeAscensionUnlockedNodes = new Set(app.roguelikeSelectedProfile.ascensionTree?.unlockedNodes || []);
       this.calculateRoguelikeAvailablePoints();
       this.fetchRoguelikeSettings();
+      window.history.replaceState(
+        null,
+        '',
+        `${paths.ROGUELIKE}?id=${encodeURIComponent(app.roguelikeSelectedProfile.id)}`,
+      );
     },
     async fetchRoguelikeSettings() {
       const app = this as unknown as MainAppData;
@@ -869,43 +927,63 @@ export default defineComponent({
       const totalPoints = getTotalUpgradePoints(app.roguelikeSelectedProfile.totalXP || 0);
       app.roguelikeAvailablePoints = totalPoints - spent;
 
-      let spentAsc = 0;
-      for (const nodeId of app.roguelikeAscensionUnlockedNodes) {
-        const node = getAscensionNode(nodeId);
-        if (node) spentAsc += node.cost;
-      }
-      // Ascension points are a persisted, earned-by-ascending currency.
-      const earnedAsc = app.roguelikeSelectedProfile.ascensionPoints || 0;
-      app.roguelikeAvailableAscensionPoints = earnedAsc - spentAsc;
+      app.roguelikeAvailableAscensionPoints = getAvailableAscensionPoints(app.roguelikeSelectedProfile);
     },
     roguelikePendingAscensionPoints(): number {
       const app = this as unknown as MainAppData;
-      return getEarnedAscensionPoints(app.roguelikeSelectedProfile?.totalXP || 0);
+      const profile = app.roguelikeSelectedProfile;
+      if (!profile) {
+        return 0;
+      }
+      return getPendingAscensionPoints(profile);
     },
     roguelikeCanAscend(): boolean {
-      return this.roguelikeAscensionUnlocked() && this.roguelikePendingAscensionPoints() >= 1;
+      if (!this.roguelikeAscensionUnlocked() || this.roguelikePendingAscensionPoints() < 1) {
+        return false;
+      }
+      if (this.roguelikeAscensionCardLevelGrants() > 0 && !this.roguelikeAscensionBoostCard) {
+        return false;
+      }
+      return true;
+    },
+    roguelikeAscensionCardLevelGrants(): number {
+      const app = this as unknown as MainAppData;
+      return getAscensionCardLevelGrants([...app.roguelikeAscensionUnlockedNodes]);
     },
     async ascendRoguelike() {
       const app = this as unknown as MainAppData;
       if (!app.roguelikeSelectedProfile) return;
       const pending = this.roguelikePendingAscensionPoints();
-      if (!confirm(
+      const startingPoints = computeAscensionEffects([...app.roguelikeAscensionUnlockedNodes]).upgradePointsBonus;
+      const cardBoost = this.roguelikeAscensionCardLevelGrants();
+      let message =
         `Ascend now?\n\nYou will gain ${pending} ascension point(s).\n\n` +
         'This resets your XP, the entire upgrade tree (including Ascension Protocol), ' +
-        'banned cards, and all per-card progress. Your ascension tree and lifetime stats are kept.')) {
+        'banned cards, and all per-card progress. Your ascension tree and lifetime stats are kept.';
+      if (startingPoints > 0) {
+        message += `\n\nYou will start the next cycle with ${startingPoints} bonus upgrade point(s).`;
+      }
+      if (cardBoost > 0) {
+        message += `\n\n${app.roguelikeAscensionBoostCard} will begin the next cycle at +${cardBoost} level(s).`;
+      }
+      if (!confirm(message)) {
         return;
       }
       try {
         const res = await fetch('/api/roguelike/ascend', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({profileId: app.roguelikeSelectedProfile.id}),
+          body: JSON.stringify({
+            profileId: app.roguelikeSelectedProfile.id,
+            boostCardName: app.roguelikeAscensionBoostCard || undefined,
+          }),
         });
         if (res.ok) {
           const {profile, pointsEarned} = await res.json();
           app.roguelikeSelectedProfile = profile;
           app.roguelikeUnlockedNodes = new Set(profile.upgradeTree?.unlockedNodes || []);
           app.roguelikeAscensionUnlockedNodes = new Set(profile.ascensionTree?.unlockedNodes || []);
+          app.roguelikeAscensionBoostCard = '';
           this.calculateRoguelikeAvailablePoints();
           this.fetchRoguelikeSettings();
           alert(`Ascended! Gained ${pointsEarned} ascension point(s).`);
@@ -937,7 +1015,8 @@ export default defineComponent({
     },
     roguelikeAscensionProgress() {
       const app = this as unknown as MainAppData;
-      return getAscensionPointProgress(app.roguelikeSelectedProfile?.totalXP || 0);
+      const profile = app.roguelikeSelectedProfile;
+      return getAscensionPointProgress(profile ? getProfileAscensionCycleXP(profile) : 0);
     },
     roguelikeAscensionXPMultiplier(): number {
       const app = this as unknown as MainAppData;
@@ -984,6 +1063,10 @@ export default defineComponent({
     roguelikeCanUpgradeTile(tile: UpgradeDisplayTile): boolean {
       const app = this as unknown as MainAppData;
       return canUnlockTileNextLevel(tile, app.roguelikeUnlockedNodes, app.roguelikeAvailablePoints);
+    },
+    upgradeTileLockReason(tile: UpgradeDisplayTile): string {
+      const app = this as unknown as MainAppData;
+      return getTileLockReason(tile, app.roguelikeUnlockedNodes, app.roguelikeAvailablePoints) ?? 'Locked';
     },
     upgradeTileStyle(tile: UpgradeDisplayTile): string {
       const maxed = this.isUpgradeTileMaxed(tile);
@@ -1045,6 +1128,12 @@ export default defineComponent({
         alert('Failed to start game');
       }
     },
+    cardTypeFor(cardName: string): CardType {
+      return getCard(cardName as CardName)?.type ?? CardType.ACTIVE;
+    },
+    cardUpgradeDefsFor(cardName: string): ReadonlyArray<any> {
+      return getCardUpgradesForType(this.cardTypeFor(cardName));
+    },
     cardArt(cardName: string): {name: CardName} {
       return {name: cardName as CardName};
     },
@@ -1055,14 +1144,21 @@ export default defineComponent({
       const v = playsToNextLevel(progress.timesPlayed || 0);
       return v === undefined ? null : v;
     },
-    cardAvailablePoints(progress: any): number {
-      return getAvailablePoints(progress);
+    cardAvailablePoints(progress: any, cardName: string): number {
+      return getAvailablePoints(progress, this.cardTypeFor(cardName));
     },
     cardUpgradeRanks(progress: any, upgradeId: string): number {
       return (progress.upgrades || {})[upgradeId] || 0;
     },
-    cardCanBuy(progress: any, def: any): boolean {
-      return canPurchaseCardUpgrade(progress, def.id).ok;
+    cardCanBuy(progress: any, def: any, cardName: string): boolean {
+      return canPurchaseCardUpgrade(progress, def.id, this.cardTypeFor(cardName)).ok;
+    },
+    cardUpgradeLockReason(progress: any, def: any, cardName: string): string {
+      if (this.cardUpgradeRanks(progress, def.id) >= def.maxRank) {
+        return '';
+      }
+      const result = canPurchaseCardUpgrade(progress, def.id, this.cardTypeFor(cardName));
+      return result.ok ? '' : (result.reason ?? 'Locked');
     },
     async buyCardUpgrade(cardName: string, upgradeId: string) {
       const app = this as unknown as MainAppData;
@@ -1190,8 +1286,7 @@ export default defineComponent({
       app.screen = 'help';
     } else if (currentPathname === paths.ROGUELIKE) {
       console.log('Setting screen to roguelike');
-      app.screen = 'roguelike';
-      (this as unknown as {loadRoguelikeProfiles(): void}).loadRoguelikeProfiles();
+      (this as unknown as {initRoguelikeScreen(): Promise<void>}).initRoguelikeScreen();
     } else if (currentPathname === paths.SPECTATOR) {
       app.updateSpectator();
     } else if (currentPathname === paths.ADMIN) {
@@ -1200,8 +1295,7 @@ export default defineComponent({
       app.screen = 'login-home';
     } else {
       // Default to roguelike mode - this is now the main experience
-      app.screen = 'roguelike';
-      (this as unknown as {loadRoguelikeProfiles(): void}).loadRoguelikeProfiles();
+      (this as unknown as {initRoguelikeScreen(): Promise<void>}).initRoguelikeScreen();
     }
   },
 });

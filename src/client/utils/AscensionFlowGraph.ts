@@ -56,9 +56,10 @@ export function getAscensionEdgePath(
 /** Build a laid-out ascension tree graph for the UI. */
 export function buildAscensionFlowGraph(
   tiles: ReadonlyArray<AscensionDisplayTile> = getAscensionDisplayTiles(),
-  unlockedNodes: Set<AscensionNodeId> = new Set(),
+  unlockedNodeIds: ReadonlyArray<AscensionNodeId> = [],
   availablePoints = 0,
 ): {nodes: AscensionFlowNode[]; edges: AscensionFlowEdge[]} {
+  const unlockedNodes = new Set(unlockedNodeIds);
   const tileEdges = getAscensionTileEdges(tiles);
   const graph = new dagre.graphlib.Graph();
   graph.setDefaultEdgeLabel(() => ({}));
@@ -96,7 +97,7 @@ export function buildAscensionFlowGraph(
       },
       data: {
         tile,
-        state: getAscensionTileNodeState(tile, unlockedNodes, availablePoints),
+        state: getAscensionTileNodeState(tile, unlockedNodes, unlockedNodeIds, availablePoints),
       },
     };
   });

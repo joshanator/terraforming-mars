@@ -2,7 +2,7 @@
   <div class="card-container filterDiv hover-hide-res" :class="cardClasses">
       <div class="card-content-wrapper" v-i18n @mouseover="hovering = true" @mouseleave="hovering = false">
           <div v-if="!isStandardProject" class="card-cost-and-tags">
-              <CardCost :amount="cost" :newCost="reducedCost" />
+              <CardCost :amount="displayCardCost" :newCost="displayReducedCost" />
               <div v-if="showPlayerCube" :class="playerCubeClass"></div>
               <CardHelp v-if="hasHelpText" :name="card.name" :hovering="hovering" />
               <CardTags :tags="tags" />
@@ -20,8 +20,13 @@
       <CardExtraContent :card="card" />
       <div v-if="roguelikeBadge"
         :style="roguelikeBadgeStyle"
-        :title="'Roguelike: Level ' + roguelikeBadge.level + ', played ' + roguelikeBadge.timesPlayed + ' time(s)' + (roguelikeBadge.mastered ? ' (Mastered)' : '')">
+        :title="roguelikeBadgeTitle">
         L{{ roguelikeBadge.level }} <span style="opacity: 0.85;">×{{ roguelikeBadge.timesPlayed }}</span><span v-if="roguelikeBadge.mastered"> ★</span>
+      </div>
+      <div v-if="showFreeDeckPurchaseBadge"
+        style="position: absolute; bottom: 4px; left: 4px; z-index: 12; padding: 2px 6px; border-radius: 3px; font-size: 10px; font-weight: bold; line-height: 1.2; pointer-events: none; background: #2a6; color: #fff; box-shadow: 0 0 2px rgba(0,0,0,0.6);"
+        title="Free to keep when buying starting project cards">
+        FREE
       </div>
       <slot></slot>
   </div>
@@ -139,6 +144,24 @@ export default defineComponent({
     reducedCost(): number | undefined {
       return this.isProjectCard ? this.card.calculatedCost : undefined;
     },
+    freeDeckPurchase(): boolean {
+      return this.roguelikeBadge?.freeDeckPurchase === true;
+    },
+    showFreeDeckPurchaseBadge(): boolean {
+      return this.freeDeckPurchase && this.isProjectCard;
+    },
+    displayCardCost(): number | undefined {
+      if (this.showFreeDeckPurchaseBadge) {
+        return 0;
+      }
+      return this.cost;
+    },
+    displayReducedCost(): number | undefined {
+      if (this.showFreeDeckPurchaseBadge && this.cost !== undefined) {
+        return this.cost;
+      }
+      return this.reducedCost;
+    },
     cardType(): CardType {
       return this.cardInstance.type;
     },
@@ -215,6 +238,20 @@ export default defineComponent({
     },
     roguelikeBadge(): RoguelikeCardInfoModel | undefined {
       return getRoguelikeCardInfo(this.card.name);
+    },
+    roguelikeBadgeTitle(): string {
+      const badge = this.roguelikeBadge;
+      if (!badge) {
+        return '';
+      }
+      let title = `Roguelike: Level ${badge.level}, played ${badge.timesPlayed} time(s)`;
+      if (badge.mastered) {
+        title += ' (Mastered)';
+      }
+      if (badge.freeDeckPurchase) {
+        title += ' (Free starting purchase)';
+      }
+      return title;
     },
     roguelikeBadgeStyle(): string {
       const base = 'position: absolute; top: 2px; right: 2px; z-index: 12; padding: 1px 4px; ' +

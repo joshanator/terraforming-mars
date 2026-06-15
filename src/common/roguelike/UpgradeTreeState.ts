@@ -26,6 +26,7 @@ export interface ComputedUpgradeBonuses {
   startingMCBonus: number;
   startingSteelBonus: number;
   startingTitaniumBonus: number;
+  startingPlantsBonus: number;
   corporationChoices: number;
   preludeSlots: number;
   preludeChoices: number;
@@ -44,6 +45,7 @@ export function calculateUpgradeBonuses(state: UpgradeTreeState): ComputedUpgrad
     startingMCBonus: calculateTotalBonus(UpgradeBonusType.STARTING_MC, unlockedSet),
     startingSteelBonus: calculateTotalBonus(UpgradeBonusType.STARTING_STEEL, unlockedSet),
     startingTitaniumBonus: calculateTotalBonus(UpgradeBonusType.STARTING_TITANIUM, unlockedSet),
+    startingPlantsBonus: calculateTotalBonus(UpgradeBonusType.STARTING_PLANTS, unlockedSet),
     corporationChoices: calculateTotalBonus(UpgradeBonusType.CORPORATION_CHOICES, unlockedSet),
     preludeSlots: calculateTotalBonus(UpgradeBonusType.PRELUDE_SLOTS, unlockedSet),
     preludeChoices: calculateTotalBonus(UpgradeBonusType.PRELUDE_CHOICES, unlockedSet),

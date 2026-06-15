@@ -742,6 +742,16 @@ export class Player implements IPlayer {
     return Math.max(cost, 0);
   }
 
+  private countPaidStartingCards(): number {
+    const profileId = this.game.gameOptions.roguelikeProfileId;
+    if (!profileId) {
+      return this.cardsInHand.length;
+    }
+    return this.cardsInHand.filter((card) =>
+      !ProfileManager.getInstance().getCardFreeDeckPurchase(profileId, card.name),
+    ).length;
+  }
+
   private paymentOptionsForCard(card: IProjectCard): PaymentOptions {
     return {
       heat: this.canUseHeatAsMegaCredits,
@@ -991,11 +1001,21 @@ export class Player implements IPlayer {
     // Update starting MC
     this.megaCredits += corporationCard.startingMegaCredits;
 
+    const roguelikeProfileId = this.game.gameOptions.roguelikeProfileId;
+    if (roguelikeProfileId) {
+      const startingCashBonus = ProfileManager.getInstance()
+        .getCardStartingMegaCreditsBonus(roguelikeProfileId, corporationCard.name);
+      if (startingCashBonus > 0) {
+        this.megaCredits += startingCashBonus;
+      }
+    }
+
     // Apply roguelike starting resource bonuses (only for first corporation)
-    if (!additionalCorp && this.game.gameOptions.roguelikeProfileId) {
+    if (!additionalCorp && roguelikeProfileId) {
       const mcBonus = (this as any).roguelikeStartingMCBonus ?? 0;
       const steelBonus = (this as any).roguelikeStartingSteelBonus ?? 0;
       const titaniumBonus = (this as any).roguelikeStartingTitaniumBonus ?? 0;
+      const plantsBonus = (this as any).roguelikeStartingPlantsBonus ?? 0;
 
       if (mcBonus !== 0) {
         this.megaCredits = Math.max(0, this.megaCredits + mcBonus);
@@ -1006,6 +1026,9 @@ export class Player implements IPlayer {
       if (titaniumBonus > 0) {
         this.titanium += titaniumBonus;
       }
+      if (plantsBonus > 0) {
+        this.plants += plantsBonus;
+      }
     }
 
     // Update card cost.
@@ -1014,7 +1037,8 @@ export class Player implements IPlayer {
     }
 
     if (additionalCorp === false && corporationCard.name !== CardName.BEGINNER_CORPORATION) {
-      const diff = this.cardsInHand.length * this.cardCost;
+      const paidCardCount = this.countPaidStartingCards();
+      const diff = paidCardCount * this.cardCost;
       this.stock.deduct(Resource.MEGACREDITS, diff);
       if (diff > 0) {
         PathfindersExpansion.addToSolBank(this);

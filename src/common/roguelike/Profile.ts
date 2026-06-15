@@ -2,8 +2,8 @@ import {CardName} from '../cards/CardName';
 import {CardProgress, SerializedCardProgress} from './CardProgress';
 import {UpgradeTreeState, calculateUpgradeBonuses} from './UpgradeTreeState';
 import {getLevel, getTotalUpgradePoints} from './Leveling';
-import {AscensionTreeState, ASCENSION_TREE} from './AscensionTree';
-import {getEarnedAscensionPoints} from './AscensionPoints';
+import {AscensionTreeState, getSpentAscensionPointsFromUnlocks} from './AscensionTree';
+import {getEarnedAscensionPoints, getAscensionCycleXP} from './AscensionPoints';
 
 /**
  * Player's persistent roguelike progression profile.
@@ -11,7 +11,7 @@ import {getEarnedAscensionPoints} from './AscensionPoints';
  */
 
 /** Current profile schema version for migrations */
-export const PROFILE_VERSION = 3;
+export const PROFILE_VERSION = 7;
 
 /** Lifetime statistics for the profile */
 export interface ProfileStats {
@@ -53,6 +53,11 @@ export interface RoguelikeProfile {
   name: string;
   /** Total XP accumulated */
   totalXP: number;
+  /**
+   * XP baseline at the start of the current ascension cycle. Ascension-point
+   * math uses only XP earned above this value during the cycle.
+   */
+  ascensionCycleStartXP: number;
   /**
    * Number of times the player has ascended (prestiged). Also serves as the
    * profile's current ascension level.
@@ -100,6 +105,7 @@ export function createProfile(name: string): RoguelikeProfile {
     id: generateProfileId(),
     name,
     totalXP: 0,
+    ascensionCycleStartXP: 0,
     ascensionCount: 0,
     ascensionLevel: 0,
     ascensionPoints: 0,
@@ -176,10 +182,7 @@ export function isAscensionTreeAvailable(profile: RoguelikeProfile): boolean {
 
 /** Ascension points already spent unlocking ascension tree nodes. */
 export function getSpentAscensionPoints(profile: RoguelikeProfile): number {
-  const unlocked = profile.ascensionTree?.unlockedNodes ?? [];
-  return ASCENSION_TREE
-    .filter((node) => unlocked.includes(node.id))
-    .reduce((sum, node) => sum + node.cost, 0);
+  return getSpentAscensionPointsFromUnlocks(profile.ascensionTree?.unlockedNodes ?? []);
 }
 
 /** Ascension points available to spend (lifetime earned minus already spent). */
@@ -188,12 +191,19 @@ export function getAvailableAscensionPoints(profile: RoguelikeProfile): number {
 }
 
 /**
+ * XP earned during the current ascension cycle (excludes starting-cycle bonuses).
+ */
+export function getProfileAscensionCycleXP(profile: RoguelikeProfile): number {
+  return getAscensionCycleXP(profile.totalXP, profile.ascensionCycleStartXP ?? 0);
+}
+
+/**
  * Ascension points the player would earn by ascending right now, based on the
  * XP accumulated this cycle. This is what gets converted into permanent
  * ascension points (and added to `ascensionPoints`) when ascending.
  */
 export function getPendingAscensionPoints(profile: RoguelikeProfile): number {
-  return getEarnedAscensionPoints(profile.totalXP);
+  return getEarnedAscensionPoints(getProfileAscensionCycleXP(profile));
 }
 
 /**

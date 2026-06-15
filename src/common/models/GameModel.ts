@@ -26,11 +26,11 @@ export type RoguelikeBonusesModel = {
   netMCBonus: number;
   startingSteelBonus: number;
   startingTitaniumBonus: number;
+  startingPlantsBonus: number;
   netCardDrawBonus: number;
   preludeSlots: number;
   corporationChoices: number;
   cardCostIncrease: number;
-  generationPenalty: number;
   totalGenerations: number;
   xpMultiplier: number;
   masteredCount: number;
@@ -42,6 +42,7 @@ export type RoguelikeCardInfoModel = {
   level: number;
   timesPlayed: number;
   mastered: boolean;
+  freeDeckPurchase: boolean;
 };
 
 // Common data about a game not assocaited with a player (eg the temperature.)
@@ -77,6 +78,7 @@ export type GameModel = {
   turmoil: TurmoilModel | undefined;
   undoCount: number;
   venusScaleLevel: number;
+  roguelikeProfileId?: string;
   roguelikeXPSummary?: RunXPSummary;
   roguelikeBonuses?: RoguelikeBonusesModel;
   roguelikeCardInfo?: Record<string, RoguelikeCardInfoModel>;

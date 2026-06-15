@@ -1,3 +1,4 @@
+import {CardType} from '../cards/CardType';
 import {CardProgress, calculateCardLevel} from './CardProgress';
 
 /**
@@ -9,15 +10,17 @@ import {CardProgress, calculateCardLevel} from './CardProgress';
  *
  * Each card earns 1 upgrade point per level (levels come from times played,
  * see CardProgress.ts). Points are spent freely across these upgrades; some
- * cost more than 1 point per rank, and some require a minimum level.
+ * cost more than 1 point per rank.
  */
 
 /** What a card upgrade affects. */
 export type CardUpgradeEffect =
   | 'costReduction'
+  | 'startingMegaCredits'
   | 'deckPosition'
   | 'canBan'
-  | 'mastered';
+  | 'mastered'
+  | 'freeDeckPurchase';
 
 export interface CardUpgradeDef {
   /** Stable id, stored in save files */
@@ -49,12 +52,30 @@ export const CARD_UPGRADES: ReadonlyArray<CardUpgradeDef> = [
     valuePerRank: 1,
   },
   {
+    id: 'starting_cash',
+    name: 'Starting Cash',
+    description: '+1 M€ starting cash when you play this corporation',
+    pointCost: 1,
+    maxRank: 5,
+    effect: 'startingMegaCredits',
+    valuePerRank: 1,
+  },
+  {
     id: 'deck_priority',
     name: 'Deck Priority',
     description: '+1 deck position (more likely in your opening hand)',
     pointCost: 1,
     maxRank: 5,
     effect: 'deckPosition',
+    valuePerRank: 1,
+  },
+  {
+    id: 'free_deck_purchase',
+    name: 'Free Deck Purchase',
+    description: 'Free to keep when buying starting project cards',
+    pointCost: 2,
+    maxRank: 1,
+    effect: 'freeDeckPurchase',
     valuePerRank: 1,
   },
   {
@@ -65,7 +86,6 @@ export const CARD_UPGRADES: ReadonlyArray<CardUpgradeDef> = [
     maxRank: 1,
     effect: 'canBan',
     valuePerRank: 1,
-    requiresLevel: 2,
   },
   {
     id: 'mastery',
@@ -75,7 +95,6 @@ export const CARD_UPGRADES: ReadonlyArray<CardUpgradeDef> = [
     maxRank: 1,
     effect: 'mastered',
     valuePerRank: 1,
-    requiresLevel: 5,
   },
 ];
 
@@ -83,32 +102,81 @@ export function getCardUpgrade(id: string): CardUpgradeDef | undefined {
   return CARD_UPGRADES.find((u) => u.id === id);
 }
 
+/** Project cards that can be bought into the starting hand (not preludes or corps). */
+export function isProjectCardType(cardType: CardType): boolean {
+  return cardType === CardType.EVENT ||
+    cardType === CardType.ACTIVE ||
+    cardType === CardType.AUTOMATED;
+}
+
+/** Upgrades available for a given card type. */
+export function getCardUpgradesForType(cardType: CardType): ReadonlyArray<CardUpgradeDef> {
+  return CARD_UPGRADES.filter((def) => {
+    if (def.id === 'cost_reduction') {
+      return cardType !== CardType.CORPORATION;
+    }
+    if (def.id === 'starting_cash') {
+      return cardType === CardType.CORPORATION;
+    }
+    if (def.id === 'free_deck_purchase') {
+      return isProjectCardType(cardType);
+    }
+    return true;
+  });
+}
+
 /** Total upgrade points a card has earned (1 per level). */
 export function getEarnedPoints(progress: CardProgress): number {
   return calculateCardLevel(progress.timesPlayed);
 }
 
+function getLegacyCorporationCostReductionRanks(progress: CardProgress): number {
+  return (progress.upgrades ?? {})['cost_reduction'] ?? 0;
+}
+
 /** Total upgrade points already spent. */
-export function getSpentPoints(progress: CardProgress): number {
+export function getSpentPoints(progress: CardProgress, cardType?: CardType): number {
   const upgrades = progress.upgrades ?? {};
   let spent = 0;
-  for (const def of CARD_UPGRADES) {
-    const ranks = upgrades[def.id] ?? 0;
-    spent += ranks * def.pointCost;
+
+  if (cardType === CardType.CORPORATION) {
+    for (const def of getCardUpgradesForType(cardType)) {
+      spent += (upgrades[def.id] ?? 0) * def.pointCost;
+    }
+    const legacyRanks = getLegacyCorporationCostReductionRanks(progress);
+    if (legacyRanks > 0) {
+      const legacyDef = getCardUpgrade('cost_reduction');
+      if (legacyDef) {
+        spent += legacyRanks * legacyDef.pointCost;
+      }
+    }
+    return spent;
+  }
+
+  const defs = cardType === undefined ? CARD_UPGRADES : getCardUpgradesForType(cardType);
+  for (const def of defs) {
+    spent += (upgrades[def.id] ?? 0) * def.pointCost;
   }
   return spent;
 }
 
 /** Upgrade points available to spend. */
-export function getAvailablePoints(progress: CardProgress): number {
-  return getEarnedPoints(progress) - getSpentPoints(progress);
+export function getAvailablePoints(progress: CardProgress, cardType?: CardType): number {
+  return getEarnedPoints(progress) - getSpentPoints(progress, cardType);
 }
 
 /** Whether the next rank of an upgrade can be purchased. */
-export function canPurchaseCardUpgrade(progress: CardProgress, upgradeId: string): {ok: boolean; reason?: string} {
+export function canPurchaseCardUpgrade(
+  progress: CardProgress,
+  upgradeId: string,
+  cardType?: CardType,
+): {ok: boolean; reason?: string} {
   const def = getCardUpgrade(upgradeId);
   if (!def) {
     return {ok: false, reason: 'Unknown upgrade'};
+  }
+  if (cardType !== undefined && !getCardUpgradesForType(cardType).some((entry) => entry.id === upgradeId)) {
+    return {ok: false, reason: 'Upgrade not available for this card type'};
   }
   const currentRanks = (progress.upgrades ?? {})[upgradeId] ?? 0;
   if (currentRanks >= def.maxRank) {
@@ -117,26 +185,35 @@ export function canPurchaseCardUpgrade(progress: CardProgress, upgradeId: string
   if (def.requiresLevel !== undefined && calculateCardLevel(progress.timesPlayed) < def.requiresLevel) {
     return {ok: false, reason: `Requires level ${def.requiresLevel}`};
   }
-  if (getAvailablePoints(progress) < def.pointCost) {
-    return {ok: false, reason: 'Not enough upgrade points'};
+  if (getAvailablePoints(progress, cardType) < def.pointCost) {
+    return {ok: false, reason: `Need ${def.pointCost} card pt${def.pointCost === 1 ? '' : 's'} (have ${getAvailablePoints(progress, cardType)})`};
   }
   return {ok: true};
 }
 
 /** Recompute the cached effect fields from purchased upgrades. */
-export function recomputeCardBonuses(progress: CardProgress): void {
+export function recomputeCardBonuses(progress: CardProgress, cardType?: CardType): void {
   const upgrades = progress.upgrades ?? {};
   let costReduction = 0;
+  let startingMegaCreditsBonus = 0;
   let deckPositionBonus = 0;
   let canBan = false;
   let mastered = false;
+  let freeDeckPurchase = false;
 
   for (const def of CARD_UPGRADES) {
     const ranks = upgrades[def.id] ?? 0;
     if (ranks <= 0) continue;
     switch (def.effect) {
     case 'costReduction':
-      costReduction += def.valuePerRank * ranks;
+      if (cardType === CardType.CORPORATION) {
+        startingMegaCreditsBonus += def.valuePerRank * ranks;
+      } else {
+        costReduction += def.valuePerRank * ranks;
+      }
+      break;
+    case 'startingMegaCredits':
+      startingMegaCreditsBonus += def.valuePerRank * ranks;
       break;
     case 'deckPosition':
       deckPositionBonus += def.valuePerRank * ranks;
@@ -147,21 +224,30 @@ export function recomputeCardBonuses(progress: CardProgress): void {
     case 'mastered':
       mastered = true;
       break;
+    case 'freeDeckPurchase':
+      freeDeckPurchase = true;
+      break;
     }
   }
 
   progress.costReduction = costReduction;
+  progress.startingMegaCreditsBonus = startingMegaCreditsBonus;
   progress.deckPositionBonus = deckPositionBonus;
   progress.canBan = canBan;
   progress.mastered = mastered;
+  progress.freeDeckPurchase = freeDeckPurchase;
 }
 
 /**
  * Purchase one rank of an upgrade, mutating the progress object.
  * Returns success and an optional error reason.
  */
-export function purchaseCardUpgrade(progress: CardProgress, upgradeId: string): {ok: boolean; reason?: string} {
-  const check = canPurchaseCardUpgrade(progress, upgradeId);
+export function purchaseCardUpgrade(
+  progress: CardProgress,
+  upgradeId: string,
+  cardType?: CardType,
+): {ok: boolean; reason?: string} {
+  const check = canPurchaseCardUpgrade(progress, upgradeId, cardType);
   if (!check.ok) {
     return check;
   }
@@ -169,6 +255,6 @@ export function purchaseCardUpgrade(progress: CardProgress, upgradeId: string): 
     progress.upgrades = {};
   }
   progress.upgrades[upgradeId] = (progress.upgrades[upgradeId] ?? 0) + 1;
-  recomputeCardBonuses(progress);
+  recomputeCardBonuses(progress, cardType);
   return {ok: true};
 }
