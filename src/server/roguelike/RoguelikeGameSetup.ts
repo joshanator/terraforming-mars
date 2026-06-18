@@ -1,5 +1,5 @@
 import {IPlayer} from '../IPlayer';
-import {GameOptions} from '../game/GameOptions';
+import {DEFAULT_GAME_OPTIONS, GameOptions} from '../game/GameOptions';
 import {BoardName} from '../../common/boards/BoardName';
 import {CardName} from '../../common/cards/CardName';
 import {Random} from '../../common/utils/Random';
@@ -69,6 +69,39 @@ export const ROGUELIKE_BOARD_POOL: ReadonlyArray<BoardName> = Object.values(Boar
 /** Pick a random board for a new roguelike run. */
 export function pickRandomRoguelikeBoard(rng: Random): BoardName {
   return ROGUELIKE_BOARD_POOL[rng.nextInt(ROGUELIKE_BOARD_POOL.length)];
+}
+
+/** Build game options for a new roguelike run from a profile's progression. */
+export function buildRoguelikeGameOptions(profileId: string, boardName: BoardName): GameOptions | undefined {
+  const settings = getRoguelikeSettings(profileId);
+  if (!settings) {
+    return undefined;
+  }
+
+  const effects = settings.ascension.effects;
+  const moonExpansion = effects.moonExpansionUnlocked;
+  const venusNextExtension = effects.venusExpansionUnlocked;
+  const coloniesExtension = effects.coloniesExpansionUnlocked;
+
+  return {
+    ...DEFAULT_GAME_OPTIONS,
+    boardName,
+    roguelikeProfileId: profileId,
+    soloTR: true,
+    draftVariant: false,
+    initialDraftVariant: false,
+    corporateEra: true,
+    preludeExtension: false,
+    venusNextExtension,
+    coloniesExtension,
+    moonExpansion,
+    // Expansion unlocks add modules and their rules only — never run length.
+    requiresMoonTrackCompletion: moonExpansion,
+    requiresVenusTrackCompletion: venusNextExtension,
+    turmoilExtension: false,
+    undoOption: false,
+    showTimers: false,
+  };
 }
 
 /**
@@ -249,7 +282,8 @@ export function getRoguelikePreludeConfig(gameOptions: GameOptions): {
  * Get the last generation for a roguelike solo game.
  *
  * Run length comes from the roguelike base plus upgrade-tree and ascension
- * generation bonuses, not vanilla game options (prelude, moon, etc.).
+ * generation bonuses only. Expansion unlocks (Moon, Venus, Colonies) do not
+ * change generation count.
  */
 export function getRoguelikeLastGeneration(gameOptions: GameOptions): number {
   if (!gameOptions.roguelikeProfileId) {

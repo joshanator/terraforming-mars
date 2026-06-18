@@ -1,7 +1,7 @@
 import {expect} from 'chai';
 import * as constants from '../../src/common/constants';
 import {calculateUpgradeBonuses} from '../../src/common/roguelike/UpgradeTreeState';
-import {computeRoguelikePreludeCounts, getRoguelikeCorporationCount, getRoguelikeSettings, pickRandomRoguelikeBoard, ROGUELIKE_BOARD_POOL} from '../../src/server/roguelike/RoguelikeGameSetup';
+import {computeRoguelikePreludeCounts, buildRoguelikeGameOptions, getRoguelikeCorporationCount, getRoguelikeSettings, pickRandomRoguelikeBoard, ROGUELIKE_BOARD_POOL} from '../../src/server/roguelike/RoguelikeGameSetup';
 import {ROGUELIKE_MAX_UPGRADE_PRELUDE_CHOICES} from '../../src/common/roguelike/constants';
 import {DEFAULT_GAME_OPTIONS} from '../../src/server/game/GameOptions';
 import {ProfileManager} from '../../src/server/roguelike/ProfileManager';
@@ -97,6 +97,28 @@ describe('RoguelikeGameSetup', () => {
 
     profile.upgradeTree.unlockedNodes = [];
     expect(getRoguelikeSettings(profile.id)!.totalGenerations).eq(9);
+  });
+
+  it('enables expansions from ascension unlocks when starting a run', () => {
+    const profile = createProfile('expansion-test');
+    profile.ascensionTree.unlockedNodes = ['asc_moon', 'asc_venus', 'asc_colonies'];
+    (ProfileManager.getInstance() as unknown as {profiles: Map<string, unknown>}).profiles.set(profile.id, profile);
+
+    const gameOptions = buildRoguelikeGameOptions(profile.id, BoardName.THARSIS)!;
+    expect(gameOptions.moonExpansion).eq(true);
+    expect(gameOptions.venusNextExtension).eq(true);
+    expect(gameOptions.coloniesExtension).eq(true);
+    expect(gameOptions.requiresMoonTrackCompletion).eq(true);
+    expect(gameOptions.requiresVenusTrackCompletion).eq(true);
+    expect(getRoguelikeSettings(profile.id)!.totalGenerations).eq(8);
+
+    profile.ascensionTree.unlockedNodes = [];
+    const baseOptions = buildRoguelikeGameOptions(profile.id, BoardName.THARSIS)!;
+    expect(baseOptions.moonExpansion).eq(false);
+    expect(baseOptions.venusNextExtension).eq(false);
+    expect(baseOptions.coloniesExtension).eq(false);
+    expect(baseOptions.requiresMoonTrackCompletion).eq(false);
+    expect(baseOptions.requiresVenusTrackCompletion).eq(false);
   });
 });
 

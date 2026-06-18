@@ -62,6 +62,12 @@ export interface AscensionEffects {
   corporationChoicesBonus: number;
   /** Minimum level every card begins at (0 = default). */
   cardStartingLevel: number;
+  /** Unlocks the Moon expansion in roguelike runs. */
+  moonExpansionUnlocked: boolean;
+  /** Unlocks the Venus Next expansion in roguelike runs. */
+  venusExpansionUnlocked: boolean;
+  /** Unlocks the Colonies expansion in roguelike runs. */
+  coloniesExpansionUnlocked: boolean;
 }
 
 /** Definition of an ascension tree node. */
@@ -587,6 +593,38 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     chainId: 'asc_mandate',
     chainLevel: 1,
   },
+
+  // ── Branch 14: Expansion unlocks (buff) ─────────────────────────────────────
+  {
+    id: 'asc_moon',
+    name: 'Lunar Program',
+    description: 'Unlock Moon expansion · Require terraforming the Moon',
+    type: AscensionNodeType.BUFF,
+    cost: 12,
+    prerequisites: [],
+    effects: {moonExpansionUnlocked: true},
+    position: {x: 12, y: 0},
+  },
+  {
+    id: 'asc_venus',
+    name: 'Venus Initiative',
+    description: 'Unlock Venus Next · Require terraforming Venus',
+    type: AscensionNodeType.BUFF,
+    cost: 12,
+    prerequisites: [],
+    effects: {venusExpansionUnlocked: true},
+    position: {x: 12, y: 1},
+  },
+  {
+    id: 'asc_colonies',
+    name: 'Orbital Colonies',
+    description: 'Unlock Colonies expansion',
+    type: AscensionNodeType.BUFF,
+    cost: 12,
+    prerequisites: [],
+    effects: {coloniesExpansionUnlocked: true},
+    position: {x: 12, y: 2},
+  },
 ];
 
 /** Get an ascension node by ID. */
@@ -653,6 +691,9 @@ export function emptyAscensionEffects(): AscensionEffects {
     preludeSlotsBonus: 0,
     corporationChoicesBonus: 0,
     cardStartingLevel: 0,
+    moonExpansionUnlocked: false,
+    venusExpansionUnlocked: false,
+    coloniesExpansionUnlocked: false,
   };
 }
 
@@ -676,6 +717,9 @@ export function computeAscensionEffects(unlockedNodes: ReadonlyArray<AscensionNo
     totals.preludeSlotsBonus += node.effects.preludeSlotsBonus ?? 0;
     totals.corporationChoicesBonus += node.effects.corporationChoicesBonus ?? 0;
     totals.cardStartingLevel = Math.max(totals.cardStartingLevel, node.effects.cardStartingLevel ?? 0);
+    totals.moonExpansionUnlocked = totals.moonExpansionUnlocked || (node.effects.moonExpansionUnlocked ?? false);
+    totals.venusExpansionUnlocked = totals.venusExpansionUnlocked || (node.effects.venusExpansionUnlocked ?? false);
+    totals.coloniesExpansionUnlocked = totals.coloniesExpansionUnlocked || (node.effects.coloniesExpansionUnlocked ?? false);
   }
   return totals;
 }

@@ -2,14 +2,13 @@ import * as responses from '../server/responses';
 import {Handler} from './Handler';
 import {Context} from './IHandler';
 import {Game} from '../Game';
-import {GameOptions, DEFAULT_GAME_OPTIONS} from '../game/GameOptions';
 import {Player} from '../Player';
 import {safeCast, isGameId, isSpectatorId, isPlayerId} from '../../common/Types';
 import {generateRandomId} from '../utils/server-ids';
 import {Request} from '../Request';
 import {Response} from '../Response';
 import {ProfileManager} from '../roguelike/ProfileManager';
-import {pickRandomRoguelikeBoard} from '../roguelike/RoguelikeGameSetup';
+import {buildRoguelikeGameOptions, pickRandomRoguelikeBoard} from '../roguelike/RoguelikeGameSetup';
 import {SeededRandom} from '../../common/utils/Random';
 
 export class ApiRoguelikeStart extends Handler {
@@ -47,24 +46,12 @@ export class ApiRoguelikeStart extends Handler {
           const seed = Math.random();
           const boardName = pickRandomRoguelikeBoard(new SeededRandom(seed));
 
-          const gameOptions: GameOptions = {
-            ...DEFAULT_GAME_OPTIONS,
-            boardName,
-            roguelikeProfileId: profileId,
-            // Solo mode settings
-            soloTR: true,
-            draftVariant: false,
-            initialDraftVariant: false,
-            // Enable common expansions - can be customized later
-            corporateEra: true,
-            preludeExtension: false, // Controlled by upgrade tree
-            venusNextExtension: false,
-            coloniesExtension: false,
-            turmoilExtension: false,
-            // Disable multiplayer features
-            undoOption: false,
-            showTimers: false,
-          };
+          const gameOptions = buildRoguelikeGameOptions(profileId, boardName);
+          if (!gameOptions) {
+            responses.badRequest(req, res, 'Profile not found');
+            resolve();
+            return;
+          }
 
           const game = Game.newInstance(gameId, [player], player, spectatorId, gameOptions, seed);
           ctx.gameLoader.add(game);

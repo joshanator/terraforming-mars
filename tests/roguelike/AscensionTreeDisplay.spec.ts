@@ -86,6 +86,9 @@ describe('AscensionTreeDisplay', () => {
       preludeSlotsBonus: 0,
       corporationChoicesBonus: 0,
       cardStartingLevel: 0,
+      moonExpansionUnlocked: false,
+      venusExpansionUnlocked: false,
+      coloniesExpansionUnlocked: false,
     });
     expect(summary).eq('-2 Starting TR · +0.6 XP multiplier');
   });
@@ -159,6 +162,9 @@ describe('AscensionTreeDisplay', () => {
       preludeSlotsBonus: 0,
       corporationChoicesBonus: 0,
       cardStartingLevel: 0,
+      moonExpansionUnlocked: false,
+      venusExpansionUnlocked: false,
+      coloniesExpansionUnlocked: false,
     });
     expect(summary).eq('+50% card progress');
   });
@@ -177,7 +183,10 @@ describe('AscensionTreeDisplay', () => {
       preludeSlotsBonus: 1,
       corporationChoicesBonus: 1,
       cardStartingLevel: 2,
+      moonExpansionUnlocked: true,
+      venusExpansionUnlocked: false,
+      coloniesExpansionUnlocked: true,
     });
-    expect(summary).eq('+2 starting upgrade points · +1 Prelude slot · +1 corporation option · Cards start at level 2');
+    expect(summary).eq('+2 starting upgrade points · +1 Prelude slot · +1 corporation option · Cards start at level 2 · Moon expansion · terraform the Moon · Colonies expansion');
   });
 });

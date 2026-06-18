@@ -31,6 +31,9 @@
           <div v-if="xpMultiplier > 1" :style="bonusStyle(1)">
             XP multiplier: x{{ xpMultiplier.toFixed(1) }}
           </div>
+          <div v-if="enabledExpansions.length > 0" :style="bonusStyle(1)">
+            Expansions: {{ enabledExpansions.join(', ') }}
+          </div>
           <div v-if="settings.cardProgressMultiplier > 1" :style="bonusStyle(1)">
             Card progress: x{{ settings.cardProgressMultiplier.toFixed(2) }}
           </div>
@@ -146,7 +149,15 @@ type PlaySettings = {
   startingUpgradePoints: number;
   cardStartingLevel: number;
   upgradeBonuses: ComputedUpgradeBonuses;
-  ascension?: {xpMultiplier: number; effects: {generationBonus: number}};
+  ascension?: {
+    xpMultiplier: number;
+    effects: {
+      generationBonus: number;
+      moonExpansionUnlocked: boolean;
+      venusExpansionUnlocked: boolean;
+      coloniesExpansionUnlocked: boolean;
+    };
+  };
 };
 
 export default defineComponent({
@@ -238,6 +249,23 @@ export default defineComponent({
         return 0;
       }
       return this.bonuses.generationBonus + (this.settings.ascension?.effects.generationBonus ?? 0);
+    },
+    enabledExpansions(): string[] {
+      const effects = this.settings?.ascension?.effects;
+      if (!effects) {
+        return [];
+      }
+      const expansions: string[] = [];
+      if (effects.moonExpansionUnlocked) {
+        expansions.push('Moon');
+      }
+      if (effects.venusExpansionUnlocked) {
+        expansions.push('Venus Next');
+      }
+      if (effects.coloniesExpansionUnlocked) {
+        expansions.push('Colonies');
+      }
+      return expansions;
     },
   },
   methods: {

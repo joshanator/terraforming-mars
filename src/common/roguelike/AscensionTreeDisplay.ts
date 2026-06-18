@@ -99,6 +99,9 @@ export function getAscensionTileCurrentEffects(
     totals.preludeSlotsBonus += node.effects.preludeSlotsBonus ?? 0;
     totals.corporationChoicesBonus += node.effects.corporationChoicesBonus ?? 0;
     totals.cardStartingLevel = Math.max(totals.cardStartingLevel, node.effects.cardStartingLevel ?? 0);
+    totals.moonExpansionUnlocked = totals.moonExpansionUnlocked || (node.effects.moonExpansionUnlocked ?? false);
+    totals.venusExpansionUnlocked = totals.venusExpansionUnlocked || (node.effects.venusExpansionUnlocked ?? false);
+    totals.coloniesExpansionUnlocked = totals.coloniesExpansionUnlocked || (node.effects.coloniesExpansionUnlocked ?? false);
   }
   return totals;
 }
@@ -147,6 +150,15 @@ export function formatAscensionEffectsSummary(effects: AscensionEffects): string
   }
   if ((effects.cardStartingLevel ?? 0) !== 0) {
     parts.push(`Cards start at level ${effects.cardStartingLevel}`);
+  }
+  if (effects.moonExpansionUnlocked) {
+    parts.push('Moon expansion · terraform the Moon');
+  }
+  if (effects.venusExpansionUnlocked) {
+    parts.push('Venus Next · terraform Venus');
+  }
+  if (effects.coloniesExpansionUnlocked) {
+    parts.push('Colonies expansion');
   }
   return parts.join(' · ');
 }
