@@ -1,13 +1,6 @@
 <template>
   <div id="spectator-home" :class="(game.turmoil ? 'with-turmoil': '')">
 
-    <div v-if="game.phase === 'end'">
-      <div class="player_home_block">
-        <DynamicTitle title="This game is over!" :color="spectator.color"/>
-        <a :href="'the-end?id='+ spectator.id" v-i18n>Go to game results</a>
-      </div>
-    </div>
-
     <Sidebar v-trim-whitespace
       :actingPlayer="false"
       :playerColor="spectator.color"
@@ -92,6 +85,16 @@ export default defineComponent({
   computed: {
     game(): GameModel {
       return this.spectator.game;
+    },
+  },
+  watch: {
+    'game.phase': {
+      handler(phase: string) {
+        if (phase === 'end' && !window.location.search.includes('noredirect')) {
+          vueRoot(this).showGameEnd(this.spectator.id);
+        }
+      },
+      immediate: true,
     },
   },
   components: {

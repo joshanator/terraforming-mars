@@ -10,12 +10,21 @@
       <span v-if="game.roguelikeBonuses.startingSteelBonus > 0" :style="rogueColor(game.roguelikeBonuses.startingSteelBonus)">Steel +{{ game.roguelikeBonuses.startingSteelBonus }}</span>
       <span v-if="game.roguelikeBonuses.startingTitaniumBonus > 0" :style="rogueColor(game.roguelikeBonuses.startingTitaniumBonus)">Ti +{{ game.roguelikeBonuses.startingTitaniumBonus }}</span>
       <span v-if="game.roguelikeBonuses.startingPlantsBonus > 0" :style="rogueColor(game.roguelikeBonuses.startingPlantsBonus)">Plants +{{ game.roguelikeBonuses.startingPlantsBonus }}</span>
+      <span v-if="game.roguelikeBonuses.startingEnergyBonus > 0" :style="rogueColor(game.roguelikeBonuses.startingEnergyBonus)">Energy +{{ game.roguelikeBonuses.startingEnergyBonus }}</span>
+      <span v-if="game.roguelikeBonuses.startingHeatBonus > 0" :style="rogueColor(game.roguelikeBonuses.startingHeatBonus)">Heat +{{ game.roguelikeBonuses.startingHeatBonus }}</span>
+      <span v-if="game.roguelikeBonuses.productionMegacreditsBonus > 0" :style="rogueColor(game.roguelikeBonuses.productionMegacreditsBonus)">M€ prod +{{ game.roguelikeBonuses.productionMegacreditsBonus }}</span>
+      <span v-if="game.roguelikeBonuses.productionSteelBonus > 0" :style="rogueColor(game.roguelikeBonuses.productionSteelBonus)">Steel prod +{{ game.roguelikeBonuses.productionSteelBonus }}</span>
+      <span v-if="game.roguelikeBonuses.productionTitaniumBonus > 0" :style="rogueColor(game.roguelikeBonuses.productionTitaniumBonus)">Ti prod +{{ game.roguelikeBonuses.productionTitaniumBonus }}</span>
+      <span v-if="game.roguelikeBonuses.productionPlantsBonus > 0" :style="rogueColor(game.roguelikeBonuses.productionPlantsBonus)">Plants prod +{{ game.roguelikeBonuses.productionPlantsBonus }}</span>
+      <span v-if="game.roguelikeBonuses.productionEnergyBonus > 0" :style="rogueColor(game.roguelikeBonuses.productionEnergyBonus)">Energy prod +{{ game.roguelikeBonuses.productionEnergyBonus }}</span>
+      <span v-if="game.roguelikeBonuses.productionHeatBonus > 0" :style="rogueColor(game.roguelikeBonuses.productionHeatBonus)">Heat prod +{{ game.roguelikeBonuses.productionHeatBonus }}</span>
       <span :style="rogueColor(game.roguelikeBonuses.netCardDrawBonus)" title="Starting project cards">{{ game.roguelikeBonuses.startingCards }} cards</span>
       <span v-if="game.roguelikeBonuses.corporationChoices > 2" :style="rogueColor(game.roguelikeBonuses.corporationChoices - 2)" title="Starting corporations to choose from">{{ game.roguelikeBonuses.corporationChoices }} corps</span>
       <span v-if="game.roguelikeBonuses.preludeSlots > 0" :style="rogueColor(game.roguelikeBonuses.preludeSlots)">{{ game.roguelikeBonuses.preludeSlots }} prelude(s)</span>
       <span v-if="game.roguelikeBonuses.cardCostIncrease > 0" :style="rogueColor(-game.roguelikeBonuses.cardCostIncrease)" title="Ascension card cost increase">Card cost +{{ game.roguelikeBonuses.cardCostIncrease }}M€</span>
       <span v-if="game.roguelikeBonuses.masteredCount > 0" :style="rogueColor(1)" title="Mastered cards guaranteed in starting hand">{{ game.roguelikeBonuses.masteredCount }} mastered</span>
       <span v-if="game.roguelikeBonuses.xpMultiplier > 1" style="color: #8cf;" title="XP multiplier from ascension">x{{ game.roguelikeBonuses.xpMultiplier.toFixed(1) }} XP</span>
+      <span v-if="game.roguelikeBonuses.startingUpgradePoints > 0" style="color: #8cf;" title="Bonus upgrade points at the start of each ascension cycle">+{{ game.roguelikeBonuses.startingUpgradePoints }} cycle pt{{ game.roguelikeBonuses.startingUpgradePoints === 1 ? '' : 's' }}</span>
       <button
         v-if="game.phase !== 'end'"
         @click="abortRoguelikeRun"
@@ -23,13 +32,6 @@
         style="margin-left: auto; padding: 4px 10px; font-size: 12px; background: rgba(170,68,68,0.85); color: #fff; border: 1px solid #c66; border-radius: 4px; cursor: pointer;">
         Abort Run
       </button>
-    </div>
-
-    <div v-if="game.phase === 'end'">
-      <div class="player_home_block">
-        <DynamicTitle title="This game is over!" :color="thisPlayer.color"/>
-        <a :href="'the-end?id='+ playerView.id" v-i18n>Go to game results</a>
-      </div>
     </div>
 
     <Sidebar v-trim-whitespace
@@ -375,7 +377,7 @@ export default defineComponent({
           body: JSON.stringify({playerId: this.playerView.id}),
         });
         if (response.ok) {
-          window.location.href = '/the-end?id=' + this.playerView.id;
+          vueRoot(this).updatePlayer();
         } else {
           alert('Failed to abort run');
         }

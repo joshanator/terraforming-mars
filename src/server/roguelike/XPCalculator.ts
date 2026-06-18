@@ -7,6 +7,7 @@ import {
   calculateRunXPSummary,
 } from '../../common/roguelike/XPReward';
 import {getAscensionXPMultiplier} from '../../common/roguelike/AscensionTree';
+import {getUpgradeXPEffects} from '../../common/roguelike/UpgradeTreeState';
 import {ProfileManager} from './ProfileManager';
 import {getRoguelikeSettings} from './RoguelikeGameSetup';
 import {RoguelikeProfile, createProfileStats} from '../../common/roguelike/Profile';
@@ -45,7 +46,12 @@ export class XPCalculator {
     const player = game.players[0];
     const stats = XPCalculator.collectRunStats(game, player, profile);
     const ascensionMultiplier = getAscensionXPMultiplier(profile.ascensionTree?.unlockedNodes ?? []);
-    const summary = calculateRunXPSummary(stats, ascensionMultiplier, aborted);
+    const upgradeXP = getUpgradeXPEffects(profile.upgradeTree);
+    const multiplierContext = {
+      ascensionNodes: profile.ascensionTree?.unlockedNodes ?? [],
+      upgradeNodes: profile.upgradeTree.unlockedNodes,
+    };
+    const summary = calculateRunXPSummary(stats, ascensionMultiplier, aborted, upgradeXP, multiplierContext);
 
     // Apply rewards to profile
     ProfileManager.getInstance().applyRunRewards(profileId, summary);

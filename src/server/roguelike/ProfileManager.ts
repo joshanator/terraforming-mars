@@ -20,10 +20,12 @@ import {getEarnedAscensionPoints} from '../../common/roguelike/AscensionPoints';
 import {createUpgradeTreeState} from '../../common/roguelike/UpgradeTreeState';
 import {RunStats} from '../../common/roguelike/XPReward';
 import {
+  CardProgress,
   createCardProgress,
   recordCardPlays,
   applyCardProgressMultiplier,
-  grantCardLevels,
+  applyCardStartingLevel,
+  getCardProgressMultiplier,
 } from '../../common/roguelike/CardProgress';
 import {
   purchaseCardUpgrade as purchaseCardUpgradeOnProgress,
@@ -43,12 +45,11 @@ import {
   getAscensionNode,
   canUnlockAscensionNode,
   createAscensionTreeState,
-  getAscensionCardProgressMultiplier,
   computeAscensionEffects,
   getAscensionUnlockCost,
   getSpentAscensionPointsFromUnlocks,
 } from '../../common/roguelike/AscensionTree';
-import {getXPForUpgradePoints} from '../../common/roguelike/Leveling';
+import {getLevel, getXPForUpgradePoints} from '../../common/roguelike/Leveling';
 import {RunXPSummary} from '../../common/roguelike/XPReward';
 import {CardName} from '../../common/cards/CardName';
 import {CardType} from '../../common/cards/CardType';
@@ -330,19 +331,24 @@ export class ProfileManager {
     for (const cardName of rewards.runStats.cardsPlayedList) {
       playCounts.set(cardName, (playCounts.get(cardName) ?? 0) + 1);
     }
-    const cardProgressMultiplier = getAscensionCardProgressMultiplier(
-      profile.ascensionTree?.unlockedNodes ?? [],
+    const upgradeBonuses = calculateUpgradeBonuses(profile.upgradeTree);
+    const ascensionEffects = computeAscensionEffects(profile.ascensionTree?.unlockedNodes ?? []);
+    const cardProgressMultiplier = getCardProgressMultiplier(
+      upgradeBonuses.cardProgressMultiplierBonus,
+      ascensionEffects.cardProgressMultiplierBonus,
     );
     for (const cardName of rewards.cardsProgressed) {
       let progress = getCardProgress(profile, cardName);
       if (!progress) {
         progress = createCardProgress();
       }
+      progress = this.applyCardStartingLevel(profile, progress);
       const plays = playCounts.get(cardName) ?? 1;
       const effectivePlays = applyCardProgressMultiplier(plays, cardProgressMultiplier);
       progress = recordCardPlays(progress, effectivePlays);
       // Keep cached bonuses consistent (e.g. after migrating older saves).
-      recomputeCardBonuses(progress, newCard(cardName as CardName).type);
+      const card = newCard(cardName as CardName);
+      recomputeCardBonuses(progress, card.type, card.cost);
       setCardProgress(profile, cardName, progress);
     }
 
@@ -388,7 +394,7 @@ export class ProfileManager {
     }
 
     const unlockedSet = new Set(profile.upgradeTree.unlockedNodes);
-    if (!canUnlockNode(nodeId, unlockedSet)) {
+    if (!canUnlockNode(nodeId, unlockedSet, getLevel(profile.totalXP))) {
       return {success: false, error: 'Prerequisites not met or already unlocked'};
     }
 
@@ -414,8 +420,10 @@ export class ProfileManager {
     if (!progress) {
       progress = createCardProgress();
     }
+    progress = this.applyCardStartingLevel(profile, progress);
 
-    const result = purchaseCardUpgradeOnProgress(progress, upgradeId, newCard(cardName).type);
+    const card = newCard(cardName);
+    const result = purchaseCardUpgradeOnProgress(progress, upgradeId, card.type, card.cost);
     if (!result.ok) {
       return {success: false, error: result.reason ?? 'Cannot purchase upgrade'};
     }
@@ -569,7 +577,6 @@ export class ProfileManager {
    */
   public ascend(
     profileId: string,
-    boostCardName?: CardName,
   ): {success: boolean; error?: string; pointsEarned?: number; profile?: RoguelikeProfile} {
     const profile = this.profiles.get(profileId);
     if (!profile) {
@@ -586,10 +593,6 @@ export class ProfileManager {
     }
 
     const ascensionEffects = computeAscensionEffects(profile.ascensionTree?.unlockedNodes ?? []);
-    const cardLevelGrants = ascensionEffects.ascensionCardLevelGrants;
-    if (cardLevelGrants > 0 && !boostCardName) {
-      return {success: false, error: 'Choose a card to receive your ascension level boost.'};
-    }
 
     // Grant permanent ascension points and advance the ascension level.
     profile.ascensionPoints = (profile.ascensionPoints ?? 0) + pointsEarned;
@@ -602,13 +605,6 @@ export class ProfileManager {
     profile.upgradeTree = createUpgradeTreeState();
     profile.cardProgress = [];
     profile.ascensionStats = createProfileStats();
-
-    if (cardLevelGrants > 0 && boostCardName) {
-      let progress = createCardProgress();
-      progress = grantCardLevels(progress, cardLevelGrants);
-      recomputeCardBonuses(progress, newCard(boostCardName).type);
-      setCardProgress(profile, boostCardName, progress);
-    }
 
     this.saveProfile(profile);
     return {success: true, pointsEarned, profile};
@@ -664,7 +660,13 @@ export class ProfileManager {
     }
 
     const progress = getCardProgress(profile, cardName);
-    return progress?.costReduction ?? 0;
+    if (!progress) {
+      return 0;
+    }
+
+    const card = newCard(cardName);
+    recomputeCardBonuses(progress, card.type, card.cost);
+    return progress.costReduction ?? 0;
   }
 
   /** Get bonus starting M€ when playing a corporation card */
@@ -704,7 +706,12 @@ export class ProfileManager {
       return false;
     }
 
-    recomputeCardBonuses(progress, cardType);
+    recomputeCardBonuses(progress, cardType, newCard(cardName).cost);
     return progress.freeDeckPurchase ?? false;
+  }
+
+  private applyCardStartingLevel(profile: RoguelikeProfile, progress: CardProgress): CardProgress {
+    const startingLevel = computeAscensionEffects(profile.ascensionTree?.unlockedNodes ?? []).cardStartingLevel;
+    return applyCardStartingLevel(progress, startingLevel);
   }
 }

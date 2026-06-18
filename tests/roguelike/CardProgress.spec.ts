@@ -1,15 +1,38 @@
 import {expect} from 'chai';
 import {
   applyCardProgressMultiplier,
+  applyCardStartingLevel,
   calculateCardLevel,
+  createCardProgress,
+  getCardProgressMultiplier,
   grantCardLevels,
+  playsForLevel,
+  playsToNextLevel,
   recordCardPlays,
 } from '../../src/common/roguelike/CardProgress';
 import {
   computeAscensionEffects,
   getAscensionCardProgressMultiplier,
 } from '../../src/common/roguelike/AscensionTree';
+import {calculateUpgradeBonuses} from '../../src/common/roguelike/UpgradeTreeState';
 import {getXPForUpgradePoints} from '../../src/common/roguelike/Leveling';
+
+describe('CardProgress leveling', () => {
+  it('matches the legacy level thresholds through level 10', () => {
+    const legacy = [0, 2, 5, 9, 14, 20, 27, 35, 44, 54, 65];
+    for (let level = 0; level < legacy.length; level++) {
+      expect(playsForLevel(level)).eq(legacy[level]);
+      expect(calculateCardLevel(legacy[level])).eq(level);
+    }
+  });
+
+  it('continues past level 10 without a cap', () => {
+    expect(calculateCardLevel(65)).eq(10);
+    expect(calculateCardLevel(77)).eq(11);
+    expect(playsToNextLevel(65)).eq(12);
+    expect(playsForLevel(20)).eq(230);
+  });
+});
 
 describe('CardProgress ascension multiplier', () => {
   it('leaves play counts unchanged at 1x', () => {
@@ -29,6 +52,32 @@ describe('CardProgress ascension multiplier', () => {
     const effects = computeAscensionEffects(['asc_progress_1', 'asc_mentor']);
     expect(effects.cardProgressMultiplierBonus).eq(0.45);
     expect(getAscensionCardProgressMultiplier(['asc_progress_1', 'asc_mentor'])).eq(1.45);
+  });
+
+  it('combines upgrade-tree and ascension card progress bonuses', () => {
+    const upgradeBonuses = calculateUpgradeBonuses({
+      unlockedNodes: ['card_progress_1', 'card_progress_2'],
+      bannedCards: [],
+    });
+    expect(upgradeBonuses.cardProgressMultiplierBonus).eq(0.20);
+    expect(getCardProgressMultiplier(
+      upgradeBonuses.cardProgressMultiplierBonus,
+      computeAscensionEffects(['asc_progress_1']).cardProgressMultiplierBonus,
+    )).eq(1.45);
+  });
+
+  it('maxing card familiarity yields a strong upgrade-tree multiplier', () => {
+    const upgradeBonuses = calculateUpgradeBonuses({
+      unlockedNodes: [
+        'card_progress_1',
+        'card_progress_2',
+        'card_progress_3',
+        'card_progress_4',
+      ],
+      bannedCards: [],
+    });
+    expect(upgradeBonuses.cardProgressMultiplierBonus).eq(0.50);
+    expect(getCardProgressMultiplier(upgradeBonuses.cardProgressMultiplierBonus, 0)).eq(1.5);
   });
 
   it('maxing mentorship yields an aggressive standalone multiplier', () => {
@@ -81,7 +130,16 @@ describe('CardProgress ascension multiplier', () => {
     expect(effects.upgradePointsBonus).eq(2);
     expect(effects.preludeSlotsBonus).eq(1);
     expect(effects.corporationChoicesBonus).eq(1);
-    expect(effects.ascensionCardLevelGrants).eq(1);
+    expect(effects.cardStartingLevel).eq(1);
     expect(getXPForUpgradePoints(effects.upgradePointsBonus)).eq(150);
+
+    const bothBlueprint = computeAscensionEffects(['asc_blueprint_1', 'asc_blueprint_2']);
+    expect(bothBlueprint.cardStartingLevel).eq(2);
+  });
+
+  it('applies card starting level floor', () => {
+    const progress = applyCardStartingLevel(createCardProgress(), 2);
+    expect(progress.level).eq(2);
+    expect(applyCardStartingLevel(progress, 1).level).eq(2);
   });
 });

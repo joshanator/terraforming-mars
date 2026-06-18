@@ -5,7 +5,8 @@ import {CardName} from '../../common/cards/CardName';
 import {Random} from '../../common/utils/Random';
 import {ProfileManager} from './ProfileManager';
 import {calculateUpgradeBonuses, ComputedUpgradeBonuses} from '../../common/roguelike/UpgradeTreeState';
-import {AscensionEffects, computeAscensionEffects, getAscensionCardProgressMultiplier, getAscensionCardLevelGrants} from '../../common/roguelike/AscensionTree';
+import {AscensionEffects, computeAscensionEffects, getCardStartingLevel} from '../../common/roguelike/AscensionTree';
+import {getCardProgressMultiplier} from '../../common/roguelike/CardProgress';
 import {ROGUELIKE_BASE_TR, ROGUELIKE_BASE_STARTING_CARDS, ROGUELIKE_MAX_UPGRADE_PRELUDE_CHOICES} from '../../common/roguelike/constants';
 import * as constants from '../../common/constants';
 
@@ -52,8 +53,8 @@ export interface RoguelikeGameSettings {
   cardProgressMultiplier: number;
   /** Starting upgrade points granted at the beginning of each ascension cycle */
   startingUpgradePoints: number;
-  /** Card levels granted to one chosen card on the next ascension */
-  ascensionCardLevelGrants: number;
+  /** Minimum level every card begins at from ascension bonuses */
+  cardStartingLevel: number;
 }
 
 /** Base number of generations for a solo roguelike run before upgrades and ascension penalties. */
@@ -103,11 +104,14 @@ export function getRoguelikeSettings(profileId: string): RoguelikeGameSettings |
     cardCostIncrease: effects.cardCostIncrease,
     totalGenerations: Math.max(
       ROGUELIKE_MIN_GENERATIONS,
-      ROGUELIKE_BASE_GENERATIONS + upgradeBonuses.generationBonus,
+      ROGUELIKE_BASE_GENERATIONS + upgradeBonuses.generationBonus + effects.generationBonus,
     ),
-    cardProgressMultiplier: getAscensionCardProgressMultiplier(profile.ascensionTree?.unlockedNodes ?? []),
+    cardProgressMultiplier: getCardProgressMultiplier(
+      upgradeBonuses.cardProgressMultiplierBonus,
+      effects.cardProgressMultiplierBonus,
+    ),
     startingUpgradePoints: effects.upgradePointsBonus,
-    ascensionCardLevelGrants: getAscensionCardLevelGrants(profile.ascensionTree?.unlockedNodes ?? []),
+    cardStartingLevel: getCardStartingLevel(profile.ascensionTree?.unlockedNodes ?? []),
   };
 }
 
@@ -138,6 +142,14 @@ export function applyRoguelikeStartingBonuses(
   (player as any).roguelikeStartingSteelBonus = settings.upgradeBonuses.startingSteelBonus;
   (player as any).roguelikeStartingTitaniumBonus = settings.upgradeBonuses.startingTitaniumBonus;
   (player as any).roguelikeStartingPlantsBonus = settings.upgradeBonuses.startingPlantsBonus;
+  (player as any).roguelikeStartingEnergyBonus = settings.upgradeBonuses.startingEnergyBonus;
+  (player as any).roguelikeStartingHeatBonus = settings.upgradeBonuses.startingHeatBonus;
+  (player as any).roguelikeProductionMegacreditsBonus = settings.upgradeBonuses.productionMegacreditsBonus;
+  (player as any).roguelikeProductionSteelBonus = settings.upgradeBonuses.productionSteelBonus;
+  (player as any).roguelikeProductionTitaniumBonus = settings.upgradeBonuses.productionTitaniumBonus;
+  (player as any).roguelikeProductionPlantsBonus = settings.upgradeBonuses.productionPlantsBonus;
+  (player as any).roguelikeProductionEnergyBonus = settings.upgradeBonuses.productionEnergyBonus;
+  (player as any).roguelikeProductionHeatBonus = settings.upgradeBonuses.productionHeatBonus;
   (player as any).roguelikeCardCostIncrease = settings.cardCostIncrease;
 
   console.log(`Applied roguelike bonuses: TR ${settings.netTRBonus >= 0 ? '+' : ''}${settings.netTRBonus}, MC ${settings.netMCBonus >= 0 ? '+' : ''}${settings.netMCBonus}`);
@@ -236,8 +248,8 @@ export function getRoguelikePreludeConfig(gameOptions: GameOptions): {
 /**
  * Get the last generation for a roguelike solo game.
  *
- * Run length comes only from the roguelike base and upgrade-tree generation
- * bonuses, not vanilla game options (prelude, moon, etc.) or ascension effects.
+ * Run length comes from the roguelike base plus upgrade-tree and ascension
+ * generation bonuses, not vanilla game options (prelude, moon, etc.).
  */
 export function getRoguelikeLastGeneration(gameOptions: GameOptions): number {
   if (!gameOptions.roguelikeProfileId) {

@@ -9,6 +9,11 @@ import {LogMessageDataType} from '../../src/common/logs/LogMessageDataType';
 import {runAllActions} from '../TestingUtils';
 import {testGame} from '../TestGame';
 import {TestPlayer} from '../TestPlayer';
+import {ProfileManager} from '../../src/server/roguelike/ProfileManager';
+import {createProfile, setCardProgress} from '../../src/common/roguelike/Profile';
+import {createCardProgress, grantCardLevels} from '../../src/common/roguelike/CardProgress';
+import {purchaseCardUpgrade} from '../../src/common/roguelike/CardUpgrade';
+import {CardType} from '../../src/common/cards/CardType';
 
 describe('ChooseCards', () => {
   let player: TestPlayer;
@@ -62,5 +67,56 @@ describe('ChooseCards', () => {
     const bought = publicMessages.find((msg) => msg.message === '${0} bought ${1}')!;
     expect(bought.data[1].type).eq(LogMessageDataType.CARDS);
     expect(bought.data[1].value).to.have.members([aquiferPumping].map(toName));
+  });
+
+  it('allows buying free deck purchase cards without payment', () => {
+    const profile = createProfile('free-deck-purchase-test');
+    const progress = grantCardLevels(createCardProgress(), 2);
+    purchaseCardUpgrade(progress, 'free_deck_purchase', CardType.ACTIVE);
+    setCardProgress(profile, CardName.AQUIFER_PUMPING, progress);
+    (ProfileManager.getInstance() as unknown as {profiles: Map<string, unknown>}).profiles.set(profile.id, profile);
+
+    player.game.gameOptions.roguelikeProfileId = profile.id;
+    player.megaCredits = 0;
+
+    const selectCard = cast(
+      new ChooseCards(player, [aquiferPumping, ioMiningIndustries], {paying: true}).execute(),
+      SelectCard<IProjectCard>,
+    );
+
+    expect(selectCard.config.max).to.eq(1);
+
+    selectCard.cb([aquiferPumping]);
+    runAllActions(player.game);
+
+    expect(player.cardsInHand.map(toName)).to.have.members([CardName.AQUIFER_PUMPING]);
+    expect(player.megaCredits).to.eq(0);
+  });
+
+  it('charges only for paid cards when mixing free and paid deck purchases', () => {
+    const profile = createProfile('free-deck-purchase-mix-test');
+    const progress = grantCardLevels(createCardProgress(), 2);
+    purchaseCardUpgrade(progress, 'free_deck_purchase', CardType.ACTIVE);
+    setCardProgress(profile, CardName.AQUIFER_PUMPING, progress);
+    (ProfileManager.getInstance() as unknown as {profiles: Map<string, unknown>}).profiles.set(profile.id, profile);
+
+    player.game.gameOptions.roguelikeProfileId = profile.id;
+    player.megaCredits = player.cardCost;
+
+    const selectCard = cast(
+      new ChooseCards(player, [aquiferPumping, ioMiningIndustries], {paying: true}).execute(),
+      SelectCard<IProjectCard>,
+    );
+
+    expect(selectCard.config.max).to.eq(2);
+
+    selectCard.cb([aquiferPumping, ioMiningIndustries]);
+    runAllActions(player.game);
+
+    expect(player.cardsInHand.map(toName)).to.have.members([
+      CardName.AQUIFER_PUMPING,
+      CardName.IO_MINING_INDUSTRIES,
+    ]);
+    expect(player.megaCredits).to.eq(0);
   });
 });

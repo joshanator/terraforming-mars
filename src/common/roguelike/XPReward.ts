@@ -1,8 +1,39 @@
 import {CardName} from '../cards/CardName';
+import {ASCENSION_TREE, AscensionNodeId} from './AscensionTree';
+import {UPGRADE_TREE, UpgradeBonusType, UpgradeNodeId} from './UpgradeNode';
+import {UpgradeXPEffects} from './UpgradeTreeState';
 
 /**
  * XP reward calculation for post-game progression.
  */
+
+/** One additive component within a multiplier group (e.g. Victory Lap II +0.25). */
+export interface XPMultiplierComponent {
+  label: string;
+  /** Additive contribution within the group. */
+  additiveValue: number;
+  /** When true, shown as the base multiplier rather than a bonus. */
+  isBase?: boolean;
+}
+
+/** A multiplier group that multiplies against other groups. */
+export interface XPMultiplierGroup {
+  label: string;
+  multiplier: number;
+  components: ReadonlyArray<XPMultiplierComponent>;
+  /** Applied to base XP before ascension / upgrade bonuses. */
+  appliesToSubtotal: boolean;
+}
+
+/** Full multiplier breakdown for the end-game screen. */
+export interface XPMultiplierBreakdown {
+  groups: ReadonlyArray<XPMultiplierGroup>;
+}
+
+export interface XPMultiplierContext {
+  ascensionNodes: ReadonlyArray<AscensionNodeId>;
+  upgradeNodes: ReadonlyArray<UpgradeNodeId>;
+}
 
 /** Breakdown of XP earned from a single run */
 export interface XPReward {
@@ -24,12 +55,16 @@ export interface XPReward {
   winStreak: number;
   /** Multiplier from ascension level */
   ascensionMultiplier: number;
+  /** Multiplier from upgrade-tree XP bonuses */
+  upgradeMultiplier: number;
   /** Multiplier applied when aborting early (1 = no penalty) */
   abortPenaltyMultiplier: number;
   /** Total XP after win/streak multipliers, before ascension/abort */
   subtotal: number;
   /** Final total XP earned */
   total: number;
+  /** Active multipliers for the end-game breakdown */
+  multiplierBreakdown: XPMultiplierBreakdown;
 }
 
 /** Complete XP summary for a run */
@@ -53,7 +88,7 @@ export const XP_CONSTANTS = {
   CARDS_XP_REFERENCE_COUNT: 20,
   CARDS_XP_REFERENCE_XP: 20,
   /** Tiles curve: ~12 tiles placed is good, ~20 is exceptional. */
-  TILES_XP_REFERENCE_COUNT: 12,
+  TILES_XP_REFERENCE_COUNT: 8,
   TILES_XP_REFERENCE_XP: 24,
   /** XP per completed global parameter (temp, oxygen, ocean) */
   XP_PER_PARAMETER: 50,
@@ -83,11 +118,16 @@ export interface RunStats {
 }
 
 /** Streak multiplier on base XP (2+ consecutive wins in the current ascension cycle). */
-export function calculateWinStreakMultiplier(won: boolean, winStreak: number): number {
+export function calculateWinStreakMultiplier(
+  won: boolean,
+  winStreak: number,
+  streakBonusPerWin: number = 0,
+): number {
   if (!won || winStreak < 2) {
     return 1;
   }
-  return 1 + (winStreak - 1) * XP_CONSTANTS.WIN_STREAK_XP_MULTIPLIER_PER_WIN;
+  const perWin = XP_CONSTANTS.WIN_STREAK_XP_MULTIPLIER_PER_WIN + streakBonusPerWin;
+  return 1 + (winStreak - 1) * perWin;
 }
 
 /**
@@ -133,15 +173,121 @@ export function calculateTilesPlacedXP(tilesPlaced: number): number {
   );
 }
 
+function getUnlockedUpgradeBonusNodes(
+  upgradeNodes: ReadonlyArray<UpgradeNodeId>,
+  bonusType: UpgradeBonusType,
+): ReadonlyArray<{label: string; value: number}> {
+  const unlocked = new Set(upgradeNodes);
+  return UPGRADE_TREE
+    .filter((node) => unlocked.has(node.id) && node.bonusType === bonusType)
+    .map((node) => ({
+      label: node.displayName ?? node.name,
+      value: node.bonusValue,
+    }));
+}
+
+function getUnlockedAscensionXPMultiplierNodes(
+  ascensionNodes: ReadonlyArray<AscensionNodeId>,
+): ReadonlyArray<{label: string; value: number}> {
+  const unlocked = new Set(ascensionNodes);
+  return ASCENSION_TREE
+    .filter((node) => unlocked.has(node.id) && (node.effects.xpMultiplierBonus ?? 0) > 0)
+    .map((node) => ({
+      label: node.displayName ?? node.name,
+      value: node.effects.xpMultiplierBonus ?? 0,
+    }));
+}
+
+/** Build the active multiplier breakdown shown on the end-game screen. */
+export function buildXPMultiplierBreakdown(
+  stats: RunStats,
+  upgradeXP: UpgradeXPEffects,
+  multiplierContext: XPMultiplierContext,
+  aborted: boolean,
+): XPMultiplierBreakdown {
+  const groups: XPMultiplierGroup[] = [];
+
+  if (stats.won) {
+    const winComponents: XPMultiplierComponent[] = [
+      {label: 'Win bonus', additiveValue: XP_CONSTANTS.WIN_XP_MULTIPLIER, isBase: true},
+    ];
+    for (const node of getUnlockedUpgradeBonusNodes(multiplierContext.upgradeNodes, UpgradeBonusType.XP_WIN_BONUS)) {
+      winComponents.push({label: node.label, additiveValue: node.value});
+    }
+    groups.push({
+      label: 'Win',
+      multiplier: XP_CONSTANTS.WIN_XP_MULTIPLIER + upgradeXP.xpWinBonus,
+      components: winComponents,
+      appliesToSubtotal: true,
+    });
+
+    if (stats.winStreak >= 2) {
+      const streakComponents: XPMultiplierComponent[] = [
+        {
+          label: 'Streak rate per extra win',
+          additiveValue: XP_CONSTANTS.WIN_STREAK_XP_MULTIPLIER_PER_WIN,
+          isBase: true,
+        },
+      ];
+      for (const node of getUnlockedUpgradeBonusNodes(multiplierContext.upgradeNodes, UpgradeBonusType.XP_STREAK_BONUS)) {
+        streakComponents.push({label: node.label, additiveValue: node.value});
+      }
+      groups.push({
+        label: `Win streak (${stats.winStreak})`,
+        multiplier: calculateWinStreakMultiplier(stats.won, stats.winStreak, upgradeXP.xpStreakBonus),
+        components: streakComponents,
+        appliesToSubtotal: true,
+      });
+    }
+  }
+
+  const ascensionNodes = getUnlockedAscensionXPMultiplierNodes(multiplierContext.ascensionNodes);
+  if (ascensionNodes.length > 0) {
+    groups.push({
+      label: 'Ascension',
+      multiplier: 1 + ascensionNodes.reduce((sum, node) => sum + node.value, 0),
+      components: ascensionNodes.map((node) => ({label: node.label, additiveValue: node.value})),
+      appliesToSubtotal: false,
+    });
+  }
+
+  const upgradeMultiplierNodes = getUnlockedUpgradeBonusNodes(
+    multiplierContext.upgradeNodes,
+    UpgradeBonusType.XP_MULTIPLIER,
+  );
+  if (upgradeMultiplierNodes.length > 0) {
+    groups.push({
+      label: 'Mission Debrief',
+      multiplier: 1 + upgradeXP.xpMultiplierBonus,
+      components: upgradeMultiplierNodes.map((node) => ({label: node.label, additiveValue: node.value})),
+      appliesToSubtotal: false,
+    });
+  }
+
+  if (aborted) {
+    groups.push({
+      label: 'Abort penalty',
+      multiplier: XP_CONSTANTS.ABORT_XP_MULTIPLIER,
+      components: [{label: 'Early abort', additiveValue: XP_CONSTANTS.ABORT_XP_MULTIPLIER, isBase: true}],
+      appliesToSubtotal: false,
+    });
+  }
+
+  return {groups};
+}
+
 /**
  * Calculate XP reward for a completed run.
  * @param ascensionMultiplier The run's XP multiplier, derived from the player's
  * unlocked ascension tree (1.0 = no ascension bonus).
+ * @param upgradeXP Permanent XP bonuses from the main upgrade tree.
  */
 export function calculateXPReward(
   stats: RunStats,
   ascensionMultiplier: number,
   aborted: boolean = false,
+  upgradeXP: UpgradeXPEffects = {xpMultiplierBonus: 0, xpParameterBonus: 0, xpWinBonus: 0, xpStreakBonus: 0},
+  multiplierContext: XPMultiplierContext = {ascensionNodes: [], upgradeNodes: []},
 ): XPReward {
   const earnedVP = Math.max(0, stats.finalVP - stats.startingVP);
   const vpXP = calculateVPXP(earnedVP);
@@ -154,14 +300,15 @@ export function calculateXPReward(
   if (stats.oceansMaxed) completedParams++;
   if (stats.venusMaxed) completedParams++;
 
-  const parameterBonusXP = completedParams * XP_CONSTANTS.XP_PER_PARAMETER;
+  const parameterBonusXP = completedParams * (XP_CONSTANTS.XP_PER_PARAMETER + upgradeXP.xpParameterBonus);
   const baseXP = vpXP + cardsPlayedXP + tilesPlacedXP + parameterBonusXP;
-  const winMultiplier = stats.won ? XP_CONSTANTS.WIN_XP_MULTIPLIER : 1;
-  const winStreakMultiplier = calculateWinStreakMultiplier(stats.won, stats.winStreak);
+  const winMultiplier = stats.won ? XP_CONSTANTS.WIN_XP_MULTIPLIER + upgradeXP.xpWinBonus : 1;
+  const winStreakMultiplier = calculateWinStreakMultiplier(stats.won, stats.winStreak, upgradeXP.xpStreakBonus);
 
   const subtotal = Math.floor(baseXP * winMultiplier * winStreakMultiplier);
   const abortPenaltyMultiplier = aborted ? XP_CONSTANTS.ABORT_XP_MULTIPLIER : 1;
-  const total = Math.floor(subtotal * ascensionMultiplier * abortPenaltyMultiplier);
+  const upgradeMultiplier = 1 + upgradeXP.xpMultiplierBonus;
+  const total = Math.floor(subtotal * ascensionMultiplier * upgradeMultiplier * abortPenaltyMultiplier);
 
   return {
     vpXP,
@@ -173,9 +320,11 @@ export function calculateXPReward(
     winStreakMultiplier,
     winStreak: stats.won ? stats.winStreak : 0,
     ascensionMultiplier,
+    upgradeMultiplier,
     abortPenaltyMultiplier,
     subtotal,
     total,
+    multiplierBreakdown: buildXPMultiplierBreakdown(stats, upgradeXP, multiplierContext, aborted),
   };
 }
 
@@ -189,9 +338,11 @@ export function calculateRunXPSummary(
   stats: RunStats,
   ascensionMultiplier: number,
   aborted: boolean = false,
+  upgradeXP: UpgradeXPEffects = {xpMultiplierBonus: 0, xpParameterBonus: 0, xpWinBonus: 0, xpStreakBonus: 0},
+  multiplierContext: XPMultiplierContext = {ascensionNodes: [], upgradeNodes: []},
 ): RunXPSummary {
   return {
-    profileXP: calculateXPReward(stats, ascensionMultiplier, aborted),
+    profileXP: calculateXPReward(stats, ascensionMultiplier, aborted, upgradeXP, multiplierContext),
     cardsProgressed: getUniqueCardsPlayed(stats.cardsPlayedList),
     runStats: stats,
   };

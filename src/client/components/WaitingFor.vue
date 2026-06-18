@@ -55,6 +55,24 @@ import {setFaviconStatus, setFaviconTurnFrame} from '@/client/utils/favicon';
 let ui_update_timeout_id: number | undefined;
 let documentTitleTimer: number | undefined;
 let animationFrame = 0;
+let pendingWaitingForXhr: XMLHttpRequest | undefined;
+
+function stopWaitingForPolls(): void {
+  if (ui_update_timeout_id !== undefined) {
+    clearTimeout(ui_update_timeout_id);
+    ui_update_timeout_id = undefined;
+  }
+  if (pendingWaitingForXhr !== undefined) {
+    pendingWaitingForXhr.abort();
+    pendingWaitingForXhr = undefined;
+  }
+}
+
+function shouldSuppressConnectionError(root: ReturnType<typeof vueRoot>, playerView?: PlayerViewModel): boolean {
+  return root.isServerSideRequestInProgress ||
+    playerView?.game.phase === Phase.END ||
+    root.screen === 'the-end';
+}
 
 // The spinning ◑◒◐◓ symbol used to indicate it's your turn.
 const TURN_SEQUENCE = '◑◒◐◓';
@@ -70,6 +88,7 @@ type DataModel = {
   playersWaitingFor: Array<Color>
   suspend: boolean,
   savedPlayerView: PlayerViewModel | undefined;
+  unmounted: boolean;
 }
 
 const CANNOT_CONTACT_SERVER = 'Unable to reach the server. It may be restarting or down for maintenance.';
@@ -91,6 +110,7 @@ export default defineComponent({
       playersWaitingFor: [],
       suspend: false,
       savedPlayerView: undefined,
+      unmounted: false,
     };
   },
   methods: {
@@ -137,6 +157,7 @@ export default defineComponent({
         return;
       }
 
+      stopWaitingForPolls();
       root.isServerSideRequestInProgress = true;
       fetch(url, options)
         .then(async (response) => {
@@ -159,6 +180,12 @@ export default defineComponent({
           }
         })
         .catch((e) => {
+          if (this.unmounted || shouldSuppressConnectionError(root, root.playerView)) {
+            return;
+          }
+          if (e instanceof DOMException && e.name === 'AbortError') {
+            return;
+          }
           root.showAlert('Error sending input,', CANNOT_CONTACT_SERVER);
           console.error(e);
         })
@@ -169,12 +196,14 @@ export default defineComponent({
     updatePlayerView(playerView: PlayerViewModel | undefined) {
       if (this.suspend === false) {
         const root = vueRoot(this);
+        stopWaitingForPolls();
         root.screen = 'empty';
         root.playerView = playerView;
         root.playerkey++;
-        root.screen = 'player-home';
-        if (this.playerView.game.phase === 'end' && window.location.pathname !== paths.THE_END) {
-          window.location = window.location as any as (string & Location);
+        if (playerView?.game.phase === 'end') {
+          root.showGameEnd(playerView.id);
+        } else {
+          root.screen = 'player-home';
         }
         this.savedPlayerView = undefined;
       } else {
@@ -184,14 +213,26 @@ export default defineComponent({
     waitForUpdate() {
       const vueApp = this;
       const root = vueRoot(this);
-      clearTimeout(ui_update_timeout_id);
+      stopWaitingForPolls();
       const askForUpdate = () => {
+        if (this.unmounted || shouldSuppressConnectionError(root, this.playerView as PlayerViewModel)) {
+          return;
+        }
         const xhr = new XMLHttpRequest();
+        pendingWaitingForXhr = xhr;
         xhr.open('GET', paths.API_WAITING_FOR + window.location.search + '&gameAge=' + this.playerView.game.gameAge + '&undoCount=' + this.playerView.game.undoCount);
         xhr.onerror = function() {
+          pendingWaitingForXhr = undefined;
+          if (vueApp.unmounted || shouldSuppressConnectionError(root, root.playerView)) {
+            return;
+          }
           root.showAlert('Error fetching state', CANNOT_CONTACT_SERVER, () => vueApp.waitForUpdate());
         };
         xhr.onload = () => {
+          pendingWaitingForXhr = undefined;
+          if (vueApp.unmounted || shouldSuppressConnectionError(root, root.playerView)) {
+            return;
+          }
           if (xhr.status === statusCode.ok) {
             const result = xhr.response as WaitingForModel;
             this.playersWaitingFor = result.waitingFor;
@@ -276,6 +317,11 @@ export default defineComponent({
     if (this.playerView.players.length > 1 && this.waitingfor !== undefined && !this.waitingfor.optional) {
       documentTitleTimer = window.setInterval(() => this.animateTitle(), 1000);
     }
+  },
+  beforeUnmount() {
+    this.unmounted = true;
+    stopWaitingForPolls();
+    window.clearInterval(documentTitleTimer);
   },
   computed: {
     Phase(): typeof Phase {

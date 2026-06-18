@@ -38,25 +38,82 @@
           
           <!-- Roguelike XP Summary -->
           <div v-if="game.roguelikeXPSummary" class="roguelike-xp-summary" style="background: rgba(244,164,96,0.15); border: 2px solid #f4a460; border-radius: 8px; padding: 20px; margin: 20px 0; color: white;">
-            <h2 style="color: #f4a460; margin-bottom: 15px;">XP Earned</h2>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
-              <div>Victory Points: <strong>{{ game.roguelikeXPSummary.profileXP.vpXP }} XP</strong></div>
-              <div>Cards Played: <strong>{{ game.roguelikeXPSummary.profileXP.cardsPlayedXP }} XP</strong></div>
-              <div>Tiles Placed: <strong>{{ game.roguelikeXPSummary.profileXP.tilesPlacedXP }} XP</strong></div>
-              <div>Parameters Completed: <strong>{{ game.roguelikeXPSummary.profileXP.parameterBonusXP }} XP</strong></div>
-              <div v-if="game.roguelikeXPSummary.profileXP.winMultiplier > 1">Win Bonus: <strong>x{{ game.roguelikeXPSummary.profileXP.winMultiplier.toFixed(2) }}</strong></div>
-              <div v-if="game.roguelikeXPSummary.profileXP.winStreakMultiplier > 1">Win Streak ({{ game.roguelikeXPSummary.profileXP.winStreak }}): <strong>x{{ game.roguelikeXPSummary.profileXP.winStreakMultiplier.toFixed(2) }}</strong></div>
+            <h2 style="color: #f4a460; margin-bottom: 15px;">Run Summary</h2>
+            <table style="width: 100%; margin-bottom: 15px; border-collapse: collapse;">
+              <thead>
+                <tr style="color: #aaa; text-align: left;">
+                  <th style="padding: 4px 8px 4px 0;">Category</th>
+                  <th style="padding: 4px 8px;">Count</th>
+                  <th style="padding: 4px 0 4px 8px; text-align: right;">XP</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td style="padding: 4px 8px 4px 0;">Victory Points</td>
+                  <td style="padding: 4px 8px;">{{ earnedVP }} <span style="color: #aaa;">({{ runStats?.finalVP }} total, {{ runStats?.startingVP }} starting TR)</span></td>
+                  <td style="padding: 4px 0 4px 8px; text-align: right;"><strong>{{ roguelikeXP?.vpXP }}</strong></td>
+                </tr>
+                <tr>
+                  <td style="padding: 4px 8px 4px 0;">Cards Played</td>
+                  <td style="padding: 4px 8px;">{{ runStats?.cardsPlayed }}</td>
+                  <td style="padding: 4px 0 4px 8px; text-align: right;"><strong>{{ roguelikeXP?.cardsPlayedXP }}</strong></td>
+                </tr>
+                <tr>
+                  <td style="padding: 4px 8px 4px 0;">Tiles Placed</td>
+                  <td style="padding: 4px 8px;">{{ runStats?.tilesPlaced }}</td>
+                  <td style="padding: 4px 0 4px 8px; text-align: right;"><strong>{{ roguelikeXP?.tilesPlacedXP }}</strong></td>
+                </tr>
+                <tr>
+                  <td style="padding: 4px 8px 4px 0;">Parameters Completed</td>
+                  <td style="padding: 4px 8px;">
+                    {{ completedParametersCount }}
+                    <span v-if="completedParameterLabels.length > 0" style="color: #aaa;">({{ completedParameterLabels.join(', ') }})</span>
+                  </td>
+                  <td style="padding: 4px 0 4px 8px; text-align: right;"><strong>{{ roguelikeXP?.parameterBonusXP }}</strong></td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div v-if="xpMultiplierGroups.length > 0" style="margin-bottom: 15px; padding-top: 12px; border-top: 1px solid #444;">
+              <div style="color: #f4a460; font-weight: bold; margin-bottom: 8px;">XP Multipliers</div>
+              <div style="color: #aaa; font-size: 13px; margin-bottom: 10px; line-height: 1.6;">
+                <span>{{ roguelikeXP?.baseXP }} base XP</span>
+                <template v-for="group in xpPreSubtotalGroups" :key="'pre-' + group.label">
+                  <span> × </span>
+                  <span style="color: #ddd;">{{ group.label }} (×{{ formatMultiplier(group.multiplier) }})</span>
+                </template>
+                <span> = <strong style="color: #fff;">{{ roguelikeXP?.subtotal }}</strong></span>
+                <template v-for="group in xpPostSubtotalGroups" :key="'post-' + group.label">
+                  <span> × </span>
+                  <span style="color: #ddd;">{{ group.label }} (×{{ formatMultiplier(group.multiplier) }})</span>
+                </template>
+                <span v-if="xpPostSubtotalGroups.length > 0"> = <strong style="color: #f4a460;">{{ roguelikeXP?.total }}</strong></span>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 8px;">
+                <div
+                  v-for="group in xpMultiplierGroups"
+                  :key="group.label"
+                  style="background: rgba(0,0,0,0.2); border-radius: 4px; padding: 8px 10px;">
+                  <div style="display: flex; justify-content: space-between; gap: 12px; font-size: 13px;">
+                    <span style="color: #ddd;">{{ group.label }}</span>
+                    <strong style="color: #f4a460;">×{{ formatMultiplier(group.multiplier) }}</strong>
+                  </div>
+                  <ul v-if="group.components.length > 0" style="margin: 6px 0 0 18px; padding: 0; color: #888; font-size: 12px;">
+                    <li v-for="component in group.components" :key="component.label">
+                      {{ component.label }}:
+                      <span v-if="component.isBase">×{{ formatMultiplier(component.additiveValue) }}</span>
+                      <span v-else>+{{ formatAdditive(component.additiveValue) }}</span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+              <div style="color: #777; font-size: 11px; margin-top: 8px;">
+                Levels of the same upgrade add together; different multipliers multiply.
+              </div>
             </div>
-            <div style="color: #aaa; font-size: 14px; margin-bottom: 10px;">
-              Base XP: {{ game.roguelikeXPSummary.profileXP.baseXP }}
-              <span v-if="game.roguelikeXPSummary.profileXP.subtotal !== game.roguelikeXPSummary.profileXP.baseXP">
-                → {{ game.roguelikeXPSummary.profileXP.subtotal }} after win bonuses
-              </span>
-            </div>
-            <div style="font-size: 24px; font-weight: bold; color: #f4a460;">
-              Total: {{ game.roguelikeXPSummary.profileXP.total }} XP
-              <span v-if="game.roguelikeXPSummary.profileXP.ascensionMultiplier > 1" style="font-size: 14px; color: #aaa;">(x{{ game.roguelikeXPSummary.profileXP.ascensionMultiplier.toFixed(1) }} Ascension Bonus)</span>
-              <span v-if="game.roguelikeXPSummary.profileXP.abortPenaltyMultiplier < 1" style="font-size: 14px; color: #c66;">(50% abort penalty)</span>
+
+            <div style="font-size: 24px; font-weight: bold; color: #f4a460; margin-bottom: 10px;">
+              Net XP: {{ roguelikeXP?.total }}
             </div>
             <div v-if="game.roguelikeXPSummary.cardsProgressed.length > 0" style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #444;">
               <div style="color: #aaa; margin-bottom: 10px;">Cards progressed: {{ game.roguelikeXPSummary.cardsProgressed.length }}</div>
@@ -65,19 +122,26 @@
           
           <div class="game_end_navigation">
             <div>
-              <a v-if="game.roguelikeXPSummary" :href="backToProfileUrl">
+              <template v-if="game.roguelikeProfileId">
+                <a :href="backToProfileUrl">
                   <AppButton size="big" type="back" />
                   <span>Back to Profile</span>
-              </a>
-              <a v-else href="new-game">
+                </a>
+                <a href="#" @click.prevent="startNewRoguelikeRun">
+                  <AppButton size="big" type="back" />
+                  <span v-i18n>Start New Game</span>
+                </a>
+              </template>
+              <template v-else>
+                <a href="new-game">
                   <AppButton size="big" type="back" />
                   <span v-i18n>Create New Game</span>
-              </a>
-
-              <a v-if="!game.roguelikeXPSummary" href=".">
+                </a>
+                <a href=".">
                   <AppButton size="big" type="back" />
                   <span v-i18n>Go to main page</span>
-              </a>
+                </a>
+              </template>
             </div>
           </div>
           <div v-if="!isSoloGame || game.isSoloModeWin" class="game-end-winer-announcement">
@@ -272,6 +336,7 @@ import {Message} from '@/common/logs/Message';
 import {LogMessageDataType} from '@/common/logs/LogMessageDataType';
 import {MADetail} from '@/common/game/VictoryPointsBreakdown';
 import {AwardName} from '@/common/ma/AwardName';
+import {RunStats, XPMultiplierGroup, XPReward} from '@/common/roguelike/XPReward';
 
 function getViewModel(playerView: ViewModel | undefined, spectator: ViewModel | undefined): ViewModel {
   if (playerView !== undefined) {
@@ -395,6 +460,43 @@ export default defineComponent({
       }
       return paths.ROGUELIKE;
     },
+    roguelikeXP(): XPReward | undefined {
+      return this.game.roguelikeXPSummary?.profileXP;
+    },
+    runStats(): RunStats | undefined {
+      return this.game.roguelikeXPSummary?.runStats;
+    },
+    earnedVP(): number {
+      const stats = this.runStats;
+      if (!stats) {
+        return 0;
+      }
+      return Math.max(0, stats.finalVP - stats.startingVP);
+    },
+    completedParametersCount(): number {
+      return this.completedParameterLabels.length;
+    },
+    completedParameterLabels(): string[] {
+      const stats = this.runStats;
+      if (!stats) {
+        return [];
+      }
+      const labels: string[] = [];
+      if (stats.temperatureMaxed) labels.push('Temperature');
+      if (stats.oxygenMaxed) labels.push('Oxygen');
+      if (stats.oceansMaxed) labels.push('Oceans');
+      if (stats.venusMaxed) labels.push('Venus');
+      return labels;
+    },
+    xpMultiplierGroups(): ReadonlyArray<XPMultiplierGroup> {
+      return this.roguelikeXP?.multiplierBreakdown?.groups ?? [];
+    },
+    xpPreSubtotalGroups(): ReadonlyArray<XPMultiplierGroup> {
+      return this.xpMultiplierGroups.filter((group) => group.appliesToSubtotal);
+    },
+    xpPostSubtotalGroups(): ReadonlyArray<XPMultiplierGroup> {
+      return this.xpMultiplierGroups.filter((group) => !group.appliesToSubtotal);
+    },
     playerContributionsData(): Array<{player: string, color: Color, temp: number, oxygen: number, oceans: number, venus?: number, moonHabitat?: number, moonMining?: number, moonLogistic?: number, total: number}> {
       return this.players.map((player) => {
         const steps = player.globalParameterSteps || {};
@@ -442,6 +544,15 @@ export default defineComponent({
     }
   },
   methods: {
+    formatMultiplier(value: number): string {
+      return value.toFixed(2);
+    },
+    formatAdditive(value: number): string {
+      if (value < 1) {
+        return `${Math.round(value * 100)}%`;
+      }
+      return value.toFixed(2);
+    },
     getEndGamePlayerRowColorClass(color: Color): string {
       return playerColorClass(color, 'bg_transparent');
     },
@@ -489,6 +600,28 @@ export default defineComponent({
         ],
       };
       return translateMessage(message);
+    },
+    async startNewRoguelikeRun(): Promise<void> {
+      const profileId = this.game.roguelikeProfileId;
+      if (!profileId) {
+        return;
+      }
+      try {
+        const res = await fetch(paths.API_ROGUELIKE_START, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({profileId}),
+        });
+        if (res.ok) {
+          const {url} = await res.json() as {url: string};
+          window.location.href = url;
+        } else {
+          alert('Failed to start game');
+        }
+      } catch (e) {
+        console.error('Failed to start roguelike run:', e);
+        alert('Failed to start game');
+      }
     },
   },
 });

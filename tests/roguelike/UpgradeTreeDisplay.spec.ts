@@ -6,9 +6,11 @@ import {
   getTileCurrentBonusText,
   canUnlockTileNextLevel,
   getTileLockReason,
+  getUpgradeDisplaySections,
   isTileMaxed,
   stripUpgradeLevelSuffix,
 } from '../../src/common/roguelike/UpgradeTreeDisplay';
+import {UpgradeCategory} from '../../src/common/roguelike/UpgradeNode';
 import {calculateUpgradeBonuses} from '../../src/common/roguelike/UpgradeTreeState';
 
 describe('UpgradeTreeDisplay', () => {
@@ -32,11 +34,19 @@ describe('UpgradeTreeDisplay', () => {
     expect(titanium!.levels).to.have.length(5);
   });
 
-  it('includes the new plants upgrade chain', () => {
+  it('includes the plants upgrade chain', () => {
     const plants = getUpgradeDisplayTiles().find((tile) => tile.id === 'plants');
     expect(plants).is.not.undefined;
     expect(plants!.levels).to.have.length(4);
-    expect(plants!.levels[0].prerequisites).to.deep.equal(['mc_2']);
+    expect(plants!.levels[0].prerequisites).to.deep.equal([]);
+  });
+
+  it('includes the card familiarity progress chain', () => {
+    const cardProgress = getUpgradeDisplayTiles().find((tile) => tile.id === 'card_progress');
+    expect(cardProgress).is.not.undefined;
+    expect(cardProgress!.name).eq('Card Familiarity');
+    expect(cardProgress!.levels).to.have.length(4);
+    expect(getTileCurrentBonusText(cardProgress!, new Set(['card_progress_1', 'card_progress_2']))).eq('+20% card progress');
   });
 
   it('keeps standalone upgrades as single-level tiles', () => {
@@ -44,7 +54,27 @@ describe('UpgradeTreeDisplay', () => {
     const ascension = tiles.find((tile) => tile.id === 'ascension_unlock');
     expect(ascension).is.not.undefined;
     expect(ascension!.levels).to.have.length(1);
-    expect(ascension!.levels[0].cost).eq(12);
+    expect(ascension!.levels[0].cost).eq(0);
+    expect(ascension!.levels[0].requiredProfileLevel).eq(6);
+  });
+
+  it('shows ascension protocol as locked before profile level 6', () => {
+    const tiles = getUpgradeDisplayTiles();
+    const ascension = tiles.find((tile) => tile.id === 'ascension_unlock')!;
+
+    const sectionsBelow = getUpgradeDisplaySections(tiles);
+    expect(sectionsBelow.some((section) => section.category === UpgradeCategory.ASCENSION)).eq(true);
+    expect(canUnlockTileNextLevel(ascension, new Set(), 0, 5)).eq(false);
+    expect(getTileLockReason(ascension, new Set(), 0, 5)).eq('Requires profile level 6');
+
+    const sectionsAt = getUpgradeDisplaySections(tiles);
+    expect(sectionsAt.some((section) => section.category === UpgradeCategory.ASCENSION)).eq(true);
+    expect(canUnlockTileNextLevel(ascension, new Set(), 0, 6)).eq(true);
+  });
+
+  it('allows free ascension protocol unlock at profile level 6', () => {
+    const ascension = getUpgradeDisplayTiles().find((tile) => tile.id === 'ascension_unlock')!;
+    expect(getTileLockReason(ascension, new Set(), 0, 6)).eq(undefined);
   });
 
   it('tracks level, current bonus, and next tier', () => {
@@ -60,12 +90,45 @@ describe('UpgradeTreeDisplay', () => {
   });
 
   it('explains why a tile is locked', () => {
-    const plants = getUpgradeDisplayTiles().find((tile) => tile.id === 'plants')!;
+    const prodMc = getUpgradeDisplayTiles().find((tile) => tile.id === 'prod_mc')!;
     const unlocked = new Set<string>();
 
-    expect(getTileLockReason(plants, unlocked, 10)).eq('Requires Seed Funding');
-    expect(getTileLockReason(plants, new Set(['mc_2']), 0)).eq('Need 1 upgrade pt (have 0)');
-    expect(getTileLockReason(plants, new Set(['mc_2']), 1)).eq(undefined);
+    expect(getTileLockReason(prodMc, unlocked, 10)).eq('Requires Seed Funding');
+    expect(getTileLockReason(prodMc, new Set(['mc_1']), 0)).eq('Need 2 upgrade pts (have 0)');
+    expect(getTileLockReason(prodMc, new Set(['mc_1']), 2)).eq(undefined);
+  });
+
+  it('includes energy, heat, and production upgrade chains', () => {
+    const tiles = getUpgradeDisplayTiles();
+    expect(tiles.find((tile) => tile.id === 'energy')?.levels).to.have.length(4);
+    expect(tiles.find((tile) => tile.id === 'heat')?.levels).to.have.length(4);
+    expect(tiles.find((tile) => tile.id === 'prod_mc')?.levels).to.have.length(3);
+    expect(tiles.find((tile) => tile.id === 'prod_heat')?.levels).to.have.length(3);
+
+    const bonuses = calculateUpgradeBonuses({
+      unlockedNodes: ['energy_1', 'heat_1', 'heat_2', 'prod_steel_1', 'prod_steel_2'],
+      bannedCards: [],
+    });
+    expect(bonuses.startingEnergyBonus).eq(1);
+    expect(bonuses.startingHeatBonus).eq(2);
+    expect(bonuses.productionSteelBonus).eq(2);
+  });
+
+  it('groups tiles into logical sections', () => {
+    const sections = getUpgradeDisplaySections();
+    expect(sections.map((section) => section.category)).to.deep.equal([
+      UpgradeCategory.STARTING_RESOURCES,
+      UpgradeCategory.PRODUCTION,
+      UpgradeCategory.TERRAFORMING,
+      UpgradeCategory.CORPORATIONS,
+      UpgradeCategory.PRELUDES,
+      UpgradeCategory.CARD_MANAGEMENT,
+      UpgradeCategory.XP,
+      UpgradeCategory.ASCENSION,
+    ]);
+    expect(sections[0].title).eq('Starting Resources');
+    expect(sections[0].tiles[0].id).eq('tr');
+    expect(sections[1].tiles[0].id).eq('prod_mc');
   });
 
   it('strips roman numeral suffixes through VI', () => {
@@ -81,5 +144,22 @@ describe('UpgradeTreeDisplay', () => {
       bannedCards: [],
     });
     expect(bonuses.preludeChoices).eq(2);
+  });
+
+  it('includes XP reward upgrade chains', () => {
+    const tiles = getUpgradeDisplayTiles();
+    expect(tiles.find((tile) => tile.id === 'xp_mult')?.levels).to.have.length(3);
+    expect(tiles.find((tile) => tile.id === 'xp_param')?.levels).to.have.length(3);
+    expect(tiles.find((tile) => tile.id === 'xp_win')?.levels).to.have.length(2);
+    expect(tiles.find((tile) => tile.id === 'xp_streak')?.levels).to.have.length(2);
+
+    const bonuses = calculateUpgradeBonuses({
+      unlockedNodes: ['xp_mult_1', 'xp_mult_2', 'xp_param_1', 'xp_win_1', 'xp_streak_1'],
+      bannedCards: [],
+    });
+    expect(bonuses.xpMultiplierBonus).eq(0.1);
+    expect(bonuses.xpParameterBonus).eq(10);
+    expect(bonuses.xpWinBonus).eq(0.25);
+    expect(bonuses.xpStreakBonus).eq(0.05);
   });
 });

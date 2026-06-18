@@ -20,6 +20,25 @@ export function createUpgradeTreeState(): UpgradeTreeState {
   };
 }
 
+/** XP bonuses from the main upgrade tree, applied at run end. */
+export interface UpgradeXPEffects {
+  xpMultiplierBonus: number;
+  xpParameterBonus: number;
+  xpWinBonus: number;
+  xpStreakBonus: number;
+}
+
+/** Extract XP effects from computed upgrade bonuses. */
+export function getUpgradeXPEffects(state: UpgradeTreeState): UpgradeXPEffects {
+  const bonuses = calculateUpgradeBonuses(state);
+  return {
+    xpMultiplierBonus: bonuses.xpMultiplierBonus,
+    xpParameterBonus: bonuses.xpParameterBonus,
+    xpWinBonus: bonuses.xpWinBonus,
+    xpStreakBonus: bonuses.xpStreakBonus,
+  };
+}
+
 /** Computed bonuses from the upgrade tree */
 export interface ComputedUpgradeBonuses {
   startingTRBonus: number;
@@ -27,12 +46,25 @@ export interface ComputedUpgradeBonuses {
   startingSteelBonus: number;
   startingTitaniumBonus: number;
   startingPlantsBonus: number;
+  startingEnergyBonus: number;
+  startingHeatBonus: number;
+  productionMegacreditsBonus: number;
+  productionSteelBonus: number;
+  productionTitaniumBonus: number;
+  productionPlantsBonus: number;
+  productionEnergyBonus: number;
+  productionHeatBonus: number;
   corporationChoices: number;
   preludeSlots: number;
   preludeChoices: number;
   extraCardDraw: number;
   maxBanSlots: number;
+  cardProgressMultiplierBonus: number;
   generationBonus: number;
+  xpMultiplierBonus: number;
+  xpParameterBonus: number;
+  xpWinBonus: number;
+  xpStreakBonus: number;
   ascensionUnlocked: boolean;
 }
 
@@ -46,12 +78,25 @@ export function calculateUpgradeBonuses(state: UpgradeTreeState): ComputedUpgrad
     startingSteelBonus: calculateTotalBonus(UpgradeBonusType.STARTING_STEEL, unlockedSet),
     startingTitaniumBonus: calculateTotalBonus(UpgradeBonusType.STARTING_TITANIUM, unlockedSet),
     startingPlantsBonus: calculateTotalBonus(UpgradeBonusType.STARTING_PLANTS, unlockedSet),
+    startingEnergyBonus: calculateTotalBonus(UpgradeBonusType.STARTING_ENERGY, unlockedSet),
+    startingHeatBonus: calculateTotalBonus(UpgradeBonusType.STARTING_HEAT, unlockedSet),
+    productionMegacreditsBonus: calculateTotalBonus(UpgradeBonusType.PRODUCTION_MC, unlockedSet),
+    productionSteelBonus: calculateTotalBonus(UpgradeBonusType.PRODUCTION_STEEL, unlockedSet),
+    productionTitaniumBonus: calculateTotalBonus(UpgradeBonusType.PRODUCTION_TITANIUM, unlockedSet),
+    productionPlantsBonus: calculateTotalBonus(UpgradeBonusType.PRODUCTION_PLANTS, unlockedSet),
+    productionEnergyBonus: calculateTotalBonus(UpgradeBonusType.PRODUCTION_ENERGY, unlockedSet),
+    productionHeatBonus: calculateTotalBonus(UpgradeBonusType.PRODUCTION_HEAT, unlockedSet),
     corporationChoices: calculateTotalBonus(UpgradeBonusType.CORPORATION_CHOICES, unlockedSet),
     preludeSlots: calculateTotalBonus(UpgradeBonusType.PRELUDE_SLOTS, unlockedSet),
     preludeChoices: calculateTotalBonus(UpgradeBonusType.PRELUDE_CHOICES, unlockedSet),
     extraCardDraw: calculateTotalBonus(UpgradeBonusType.CARD_DRAW, unlockedSet),
     maxBanSlots: calculateTotalBonus(UpgradeBonusType.CARD_BAN_SLOTS, unlockedSet),
+    cardProgressMultiplierBonus: calculateTotalBonus(UpgradeBonusType.CARD_PROGRESS_MULTIPLIER, unlockedSet),
     generationBonus: calculateTotalBonus(UpgradeBonusType.GENERATION, unlockedSet),
+    xpMultiplierBonus: calculateTotalBonus(UpgradeBonusType.XP_MULTIPLIER, unlockedSet),
+    xpParameterBonus: calculateTotalBonus(UpgradeBonusType.XP_PARAMETER_BONUS, unlockedSet),
+    xpWinBonus: calculateTotalBonus(UpgradeBonusType.XP_WIN_BONUS, unlockedSet),
+    xpStreakBonus: calculateTotalBonus(UpgradeBonusType.XP_STREAK_BONUS, unlockedSet),
     ascensionUnlocked: calculateTotalBonus(UpgradeBonusType.UNLOCK_ASCENSION, unlockedSet) > 0,
   };
 }

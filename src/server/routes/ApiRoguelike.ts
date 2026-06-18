@@ -275,13 +275,13 @@ export class ApiRoguelikeAscend extends Handler {
   }
 
   public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
-    const body = await parseBody<{profileId: string; boostCardName?: CardName}>(req);
+    const body = await parseBody<{profileId: string}>(req);
     if (!body?.profileId) {
       responses.badRequest(req, res, 'missing profileId');
       return;
     }
 
-    const result = ProfileManager.getInstance().ascend(body.profileId, body.boostCardName);
+    const result = ProfileManager.getInstance().ascend(body.profileId);
     if (!result.success) {
       responses.badRequest(req, res, result.error ?? 'Unknown error');
       return;

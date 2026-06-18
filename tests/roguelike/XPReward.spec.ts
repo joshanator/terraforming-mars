@@ -1,5 +1,6 @@
 import {expect} from 'chai';
 import {
+  buildXPMultiplierBreakdown,
   calculateCardsPlayedXP,
   calculateTilesPlacedXP,
   calculateVPXP,
@@ -104,5 +105,92 @@ describe('XPReward win multipliers', () => {
     expect(reward.winMultiplier).eq(1);
     expect(reward.winStreakMultiplier).eq(1);
     expect(reward.subtotal).eq(reward.baseXP);
+  });
+});
+
+describe('XPReward upgrade bonuses', () => {
+  const baseStats = {
+    finalVP: 95,
+    startingVP: 5,
+    cardsPlayed: 20,
+    tilesPlaced: 12,
+    temperatureMaxed: true,
+    oxygenMaxed: true,
+    oceansMaxed: false,
+    venusMaxed: false,
+    won: true,
+    winStreak: 2,
+    cardsPlayedList: [] as [],
+  };
+
+  it('adds parameter, win, streak, and global XP bonuses from upgrades', () => {
+    const noUpgrades = calculateXPReward(baseStats, 1);
+    const withUpgrades = calculateXPReward(baseStats, 1, false, {
+      xpMultiplierBonus: 0.2,
+      xpParameterBonus: 10,
+      xpWinBonus: 0.25,
+      xpStreakBonus: 0.05,
+    });
+
+    expect(withUpgrades.parameterBonusXP).eq(noUpgrades.parameterBonusXP + 20);
+    expect(withUpgrades.winMultiplier).eq(2.25);
+    expect(withUpgrades.winStreakMultiplier).eq(1.3);
+    expect(withUpgrades.upgradeMultiplier).eq(1.2);
+    expect(withUpgrades.total).gt(noUpgrades.total);
+    expect(withUpgrades.multiplierBreakdown.groups.some((group) => group.label === 'Win')).eq(true);
+  });
+});
+
+describe('XPReward multiplier breakdown', () => {
+  const baseStats = {
+    finalVP: 95,
+    startingVP: 5,
+    cardsPlayed: 20,
+    tilesPlaced: 12,
+    temperatureMaxed: true,
+    oxygenMaxed: true,
+    oceansMaxed: false,
+    venusMaxed: false,
+    won: true,
+    winStreak: 3,
+    cardsPlayedList: [] as [],
+  };
+
+  it('lists multiplicative groups and additive components', () => {
+    const breakdown = buildXPMultiplierBreakdown(
+      baseStats,
+      {xpMultiplierBonus: 0.1, xpParameterBonus: 0, xpWinBonus: 0.25, xpStreakBonus: 0.05},
+      {
+        ascensionNodes: ['asc_tr_1'],
+        upgradeNodes: ['xp_win_1', 'xp_streak_1', 'xp_mult_1'],
+      },
+      false,
+    );
+
+    expect(breakdown.groups.map((group) => group.label)).to.deep.equal([
+      'Win',
+      'Win streak (3)',
+      'Ascension',
+      'Mission Debrief',
+    ]);
+    expect(breakdown.groups.find((group) => group.label === 'Win')?.multiplier).eq(2.25);
+    expect(breakdown.groups.find((group) => group.label === 'Win streak (3)')?.multiplier).eq(1.6);
+    expect(breakdown.groups.find((group) => group.label === 'Ascension')?.multiplier).eq(1.2);
+    expect(breakdown.groups.find((group) => group.label === 'Mission Debrief')?.multiplier).eq(1.1);
+    expect(breakdown.groups.find((group) => group.label === 'Win')?.components).to.have.length(2);
+  });
+
+  it('multiplies groups together in the final XP total', () => {
+    const reward = calculateXPReward(
+      baseStats,
+      1.2,
+      false,
+      {xpMultiplierBonus: 0.1, xpParameterBonus: 0, xpWinBonus: 0.25, xpStreakBonus: 0.05},
+      {ascensionNodes: ['asc_tr_1'], upgradeNodes: ['xp_win_1', 'xp_streak_1', 'xp_mult_1']},
+    );
+
+    expect(reward.total).eq(
+      Math.floor(reward.subtotal * reward.ascensionMultiplier * reward.upgradeMultiplier),
+    );
   });
 });

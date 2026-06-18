@@ -6,21 +6,31 @@
  * level), and each level grants upgrade points that are spent on the upgrade
  * tree. Level and upgrade points are always derived from `totalXP`, so nothing
  * extra needs to be persisted on the profile.
+ *
+ * Cumulative XP to reach level L follows an x·log(x) curve:
+ *   floor(SCALE * L * ln(L + LOG_OFFSET))
  */
 
 /** Tunable constants for the leveling curve. */
 export const LEVELING = {
-  /** XP required to advance from level 0 to level 1. */
-  BASE_LEVEL_COST: 50,
-  /** Additional XP required for each subsequent level (linear progression). */
-  LEVEL_COST_INCREMENT: 50,
+  /** Cumulative XP at ANCHOR_LEVEL sets the curve steepness. */
+  ANCHOR_LEVEL: 1,
+  /** Total XP required to reach ANCHOR_LEVEL (level 1 ≈ 50 XP by default). */
+  ANCHOR_CUMULATIVE_XP: 50,
+  /** Offset inside ln(level + offset); keeps cumulative XP at level 0 at zero. */
+  LOG_OFFSET: 1,
   /** Upgrade points granted per level gained. */
   UPGRADE_POINTS_PER_LEVEL: 1,
 } as const;
 
-/** XP needed to advance from `level` to `level + 1`. */
-export function xpToAdvanceFromLevel(level: number): number {
-  return LEVELING.BASE_LEVEL_COST + Math.max(0, level) * LEVELING.LEVEL_COST_INCREMENT;
+/** Scale factor for the x·log(x) cumulative curve. */
+function levelingScale(): number {
+  const {ANCHOR_LEVEL, ANCHOR_CUMULATIVE_XP, LOG_OFFSET} = LEVELING;
+  const logTerm = ANCHOR_LEVEL * Math.log(ANCHOR_LEVEL + LOG_OFFSET);
+  if (logTerm <= 0) {
+    return ANCHOR_CUMULATIVE_XP;
+  }
+  return ANCHOR_CUMULATIVE_XP / logTerm;
 }
 
 /** Total cumulative XP required to reach `level` from scratch. */
@@ -28,8 +38,12 @@ export function cumulativeXPForLevel(level: number): number {
   if (level <= 0) {
     return 0;
   }
-  // Sum of an arithmetic series: BASE*level + INCREMENT * (0 + 1 + ... + level-1)
-  return LEVELING.BASE_LEVEL_COST * level + LEVELING.LEVEL_COST_INCREMENT * (level * (level - 1)) / 2;
+  return Math.floor(levelingScale() * level * Math.log(level + LEVELING.LOG_OFFSET));
+}
+
+/** XP needed to advance from `level` to `level + 1`. */
+export function xpToAdvanceFromLevel(level: number): number {
+  return cumulativeXPForLevel(level + 1) - cumulativeXPForLevel(level);
 }
 
 /** Current level for a given amount of accumulated XP. */

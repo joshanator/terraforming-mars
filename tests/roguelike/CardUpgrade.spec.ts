@@ -1,14 +1,18 @@
 import {expect} from 'chai';
+import {CardName} from '../../src/common/cards/CardName';
 import {CardType} from '../../src/common/cards/CardType';
 import {createCardProgress} from '../../src/common/roguelike/CardProgress';
 import {
   canPurchaseCardUpgrade,
   getAvailablePoints,
+  getCardUpgradeMaxRank,
   getCardUpgradesForType,
+  getCardUpgrade,
   purchaseCardUpgrade,
   recomputeCardBonuses,
 } from '../../src/common/roguelike/CardUpgrade';
-import {grantCardLevels} from '../../src/common/roguelike/CardProgress';
+import {grantCardLevels, calculateCardLevel} from '../../src/common/roguelike/CardProgress';
+import {newCard} from '../../src/server/createCard';
 
 describe('CardUpgrade corporation starting cash', () => {
   it('offers starting cash instead of cost reduction for corporations', () => {
@@ -29,7 +33,8 @@ describe('CardUpgrade corporation starting cash', () => {
     expect(corpProgress.costReduction).eq(0);
 
     const projectProgress = grantCardLevels(createCardProgress(), 3);
-    purchaseCardUpgrade(projectProgress, 'cost_reduction', CardType.ACTIVE);
+    const antsCost = newCard(CardName.ANTS).cost!;
+    purchaseCardUpgrade(projectProgress, 'cost_reduction', CardType.ACTIVE, antsCost);
     expect(projectProgress.costReduction).eq(1);
     expect(projectProgress.startingMegaCreditsBonus).eq(0);
   });
@@ -55,6 +60,49 @@ describe('CardUpgrade corporation starting cash', () => {
     const result = canPurchaseCardUpgrade(progress, 'starting_cash', CardType.EVENT);
     expect(result.ok).eq(false);
     expect(result.reason).eq('Upgrade not available for this card type');
+  });
+});
+
+describe('CardUpgrade cost reduction cap', () => {
+  const costReductionDef = getCardUpgrade('cost_reduction')!;
+
+  it('caps max rank at the card base cost', () => {
+    const algaeCost = newCard(CardName.ALGAE).cost;
+    expect(getCardUpgradeMaxRank(costReductionDef, algaeCost)).eq(algaeCost);
+  });
+
+  it('stops cost reduction purchases once the card would reach 0 cost', () => {
+    const cardCost = 3;
+    const progress = grantCardLevels(createCardProgress(), cardCost);
+    for (let i = 0; i < cardCost; i++) {
+      const result = purchaseCardUpgrade(progress, 'cost_reduction', CardType.ACTIVE, cardCost);
+      expect(result.ok).eq(true);
+    }
+    expect(progress.costReduction).eq(cardCost);
+    expect(getAvailablePoints(progress, CardType.ACTIVE)).eq(0);
+
+    const blocked = canPurchaseCardUpgrade(progress, 'cost_reduction', CardType.ACTIVE, cardCost);
+    expect(blocked.ok).eq(false);
+    expect(blocked.reason).eq('Max rank reached');
+  });
+
+  it('only applies cost reduction up to the card base cost', () => {
+    const cardCost = 3;
+    const progress = grantCardLevels(createCardProgress(), 5);
+    progress.upgrades = {cost_reduction: 5};
+    recomputeCardBonuses(progress, CardType.ACTIVE, cardCost);
+    expect(progress.costReduction).eq(cardCost);
+  });
+
+  it('allows enough levels to fully reduce an expensive card', () => {
+    const cardCost = 39;
+    const progress = grantCardLevels(createCardProgress(), cardCost);
+    expect(calculateCardLevel(progress.timesPlayed)).eq(cardCost);
+    for (let i = 0; i < cardCost; i++) {
+      expect(purchaseCardUpgrade(progress, 'cost_reduction', CardType.ACTIVE, cardCost).ok).eq(true);
+    }
+    expect(progress.costReduction).eq(cardCost);
+    expect(getAvailablePoints(progress, CardType.ACTIVE)).eq(0);
   });
 });
 

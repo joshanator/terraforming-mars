@@ -1,8 +1,10 @@
 import {expect} from 'chai';
 import {
+  cumulativeXPForAscensionPoints,
   getAscensionCycleXP,
   getAscensionPointProgress,
   getEarnedAscensionPoints,
+  xpRequiredForAscensionPoint,
 } from '../../src/common/roguelike/AscensionPoints';
 import {
   createProfile,
@@ -14,12 +16,31 @@ import {ProfileManager} from '../../src/server/roguelike/ProfileManager';
 import {CardName} from '../../src/common/cards/CardName';
 
 describe('AscensionPoints', () => {
-  it('awards one point per 1000 cycle XP at a flat rate', () => {
+  it('charges more cycle XP for each successive ascension point', () => {
+    expect(xpRequiredForAscensionPoint(1)).eq(1000);
+    expect(xpRequiredForAscensionPoint(2)).eq(1250);
+    expect(xpRequiredForAscensionPoint(3)).eq(1500);
+
+    expect(cumulativeXPForAscensionPoints(1)).eq(1000);
+    expect(cumulativeXPForAscensionPoints(2)).eq(2250);
+    expect(cumulativeXPForAscensionPoints(3)).eq(3750);
+  });
+
+  it('awards points using escalating cycle XP thresholds', () => {
     expect(getEarnedAscensionPoints(999)).eq(0);
     expect(getEarnedAscensionPoints(1000)).eq(1);
-    expect(getEarnedAscensionPoints(1999)).eq(1);
-    expect(getEarnedAscensionPoints(2000)).eq(2);
-    expect(getEarnedAscensionPoints(5000)).eq(5);
+    expect(getEarnedAscensionPoints(2249)).eq(1);
+    expect(getEarnedAscensionPoints(2250)).eq(2);
+    expect(getEarnedAscensionPoints(3749)).eq(2);
+    expect(getEarnedAscensionPoints(3750)).eq(3);
+  });
+
+  it('tracks progress toward the next escalating point', () => {
+    const progress = getAscensionPointProgress(1100);
+    expect(progress.earned).eq(1);
+    expect(progress.xpIntoCurrent).eq(100);
+    expect(progress.xpForNext).eq(1250);
+    expect(progress.xpToNext).eq(1150);
   });
 
   it('excludes the cycle XP baseline from ascension progress', () => {

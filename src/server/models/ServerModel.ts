@@ -109,6 +109,9 @@ export class Server {
         timesPlayed: entry.progress.timesPlayed,
         mastered: entry.progress.mastered,
         freeDeckPurchase: entry.progress.freeDeckPurchase ?? false,
+        costReduction: entry.progress.costReduction ?? 0,
+        startingMegaCreditsBonus: entry.progress.startingMegaCreditsBonus ?? 0,
+        deckPositionBonus: entry.progress.deckPositionBonus ?? 0,
       };
     }
     return result;
@@ -133,12 +136,21 @@ export class Server {
       startingSteelBonus: settings.upgradeBonuses.startingSteelBonus,
       startingTitaniumBonus: settings.upgradeBonuses.startingTitaniumBonus,
       startingPlantsBonus: settings.upgradeBonuses.startingPlantsBonus,
+      startingEnergyBonus: settings.upgradeBonuses.startingEnergyBonus,
+      startingHeatBonus: settings.upgradeBonuses.startingHeatBonus,
+      productionMegacreditsBonus: settings.upgradeBonuses.productionMegacreditsBonus,
+      productionSteelBonus: settings.upgradeBonuses.productionSteelBonus,
+      productionTitaniumBonus: settings.upgradeBonuses.productionTitaniumBonus,
+      productionPlantsBonus: settings.upgradeBonuses.productionPlantsBonus,
+      productionEnergyBonus: settings.upgradeBonuses.productionEnergyBonus,
+      productionHeatBonus: settings.upgradeBonuses.productionHeatBonus,
       netCardDrawBonus: settings.netCardDrawBonus,
       preludeSlots: settings.preludeSlots,
       corporationChoices: settings.corporationChoices,
       cardCostIncrease: settings.cardCostIncrease,
       totalGenerations: settings.totalGenerations,
-      xpMultiplier: settings.ascension.xpMultiplier,
+      xpMultiplier: settings.ascension.xpMultiplier * (1 + settings.upgradeBonuses.xpMultiplierBonus),
+      startingUpgradePoints: settings.startingUpgradePoints,
       masteredCount: getMasteredCards(profileId).size,
     };
   }

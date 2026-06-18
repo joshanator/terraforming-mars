@@ -45,9 +45,9 @@ export const CARD_UPGRADES: ReadonlyArray<CardUpgradeDef> = [
   {
     id: 'cost_reduction',
     name: 'Cost Reduction',
-    description: '-1 M€ to this card\u2019s cost',
+    description: '-1 M€ to this card\u2019s cost (up to its printed cost)',
     pointCost: 1,
-    maxRank: 5,
+    maxRank: 0,
     effect: 'costReduction',
     valuePerRank: 1,
   },
@@ -72,7 +72,7 @@ export const CARD_UPGRADES: ReadonlyArray<CardUpgradeDef> = [
   {
     id: 'free_deck_purchase',
     name: 'Free Deck Purchase',
-    description: 'Free to keep when buying starting project cards',
+    description: 'Free when purchasing this project card into your hand',
     pointCost: 2,
     maxRank: 1,
     effect: 'freeDeckPurchase',
@@ -100,6 +100,17 @@ export const CARD_UPGRADES: ReadonlyArray<CardUpgradeDef> = [
 
 export function getCardUpgrade(id: string): CardUpgradeDef | undefined {
   return CARD_UPGRADES.find((u) => u.id === id);
+}
+
+/** Effective max rank for an upgrade, accounting for per-card limits. */
+export function getCardUpgradeMaxRank(def: CardUpgradeDef, cardCost?: number): number {
+  if (def.effect === 'costReduction') {
+    if (cardCost !== undefined) {
+      return Math.max(0, cardCost);
+    }
+    return def.maxRank > 0 ? def.maxRank : 0;
+  }
+  return def.maxRank;
 }
 
 /** Project cards that can be bought into the starting hand (not preludes or corps). */
@@ -170,6 +181,7 @@ export function canPurchaseCardUpgrade(
   progress: CardProgress,
   upgradeId: string,
   cardType?: CardType,
+  cardCost?: number,
 ): {ok: boolean; reason?: string} {
   const def = getCardUpgrade(upgradeId);
   if (!def) {
@@ -178,8 +190,12 @@ export function canPurchaseCardUpgrade(
   if (cardType !== undefined && !getCardUpgradesForType(cardType).some((entry) => entry.id === upgradeId)) {
     return {ok: false, reason: 'Upgrade not available for this card type'};
   }
+  if (def.effect === 'costReduction' && cardCost === undefined) {
+    return {ok: false, reason: 'Unknown card cost'};
+  }
   const currentRanks = (progress.upgrades ?? {})[upgradeId] ?? 0;
-  if (currentRanks >= def.maxRank) {
+  const maxRank = getCardUpgradeMaxRank(def, cardCost);
+  if (currentRanks >= maxRank) {
     return {ok: false, reason: 'Max rank reached'};
   }
   if (def.requiresLevel !== undefined && calculateCardLevel(progress.timesPlayed) < def.requiresLevel) {
@@ -192,7 +208,7 @@ export function canPurchaseCardUpgrade(
 }
 
 /** Recompute the cached effect fields from purchased upgrades. */
-export function recomputeCardBonuses(progress: CardProgress, cardType?: CardType): void {
+export function recomputeCardBonuses(progress: CardProgress, cardType?: CardType, cardCost?: number): void {
   const upgrades = progress.upgrades ?? {};
   let costReduction = 0;
   let startingMegaCreditsBonus = 0;
@@ -205,13 +221,17 @@ export function recomputeCardBonuses(progress: CardProgress, cardType?: CardType
     const ranks = upgrades[def.id] ?? 0;
     if (ranks <= 0) continue;
     switch (def.effect) {
-    case 'costReduction':
+    case 'costReduction': {
+      const effectiveRanks = cardCost !== undefined ?
+        Math.min(ranks, getCardUpgradeMaxRank(def, cardCost)) :
+        ranks;
       if (cardType === CardType.CORPORATION) {
-        startingMegaCreditsBonus += def.valuePerRank * ranks;
+        startingMegaCreditsBonus += def.valuePerRank * effectiveRanks;
       } else {
-        costReduction += def.valuePerRank * ranks;
+        costReduction += def.valuePerRank * effectiveRanks;
       }
       break;
+    }
     case 'startingMegaCredits':
       startingMegaCreditsBonus += def.valuePerRank * ranks;
       break;
@@ -246,8 +266,9 @@ export function purchaseCardUpgrade(
   progress: CardProgress,
   upgradeId: string,
   cardType?: CardType,
+  cardCost?: number,
 ): {ok: boolean; reason?: string} {
-  const check = canPurchaseCardUpgrade(progress, upgradeId, cardType);
+  const check = canPurchaseCardUpgrade(progress, upgradeId, cardType, cardCost);
   if (!check.ok) {
     return check;
   }
@@ -255,6 +276,6 @@ export function purchaseCardUpgrade(
     progress.upgrades = {};
   }
   progress.upgrades[upgradeId] = (progress.upgrades[upgradeId] ?? 0) + 1;
-  recomputeCardBonuses(progress, cardType);
+  recomputeCardBonuses(progress, cardType, cardCost);
   return {ok: true};
 }

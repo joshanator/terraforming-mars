@@ -1016,6 +1016,8 @@ export class Player implements IPlayer {
       const steelBonus = (this as any).roguelikeStartingSteelBonus ?? 0;
       const titaniumBonus = (this as any).roguelikeStartingTitaniumBonus ?? 0;
       const plantsBonus = (this as any).roguelikeStartingPlantsBonus ?? 0;
+      const energyBonus = (this as any).roguelikeStartingEnergyBonus ?? 0;
+      const heatBonus = (this as any).roguelikeStartingHeatBonus ?? 0;
 
       if (mcBonus !== 0) {
         this.megaCredits = Math.max(0, this.megaCredits + mcBonus);
@@ -1028,6 +1030,37 @@ export class Player implements IPlayer {
       }
       if (plantsBonus > 0) {
         this.plants += plantsBonus;
+      }
+      if (energyBonus > 0) {
+        this.energy += energyBonus;
+      }
+      if (heatBonus > 0) {
+        this.heat += heatBonus;
+      }
+
+      const prodMc = (this as any).roguelikeProductionMegacreditsBonus ?? 0;
+      const prodSteel = (this as any).roguelikeProductionSteelBonus ?? 0;
+      const prodTitanium = (this as any).roguelikeProductionTitaniumBonus ?? 0;
+      const prodPlants = (this as any).roguelikeProductionPlantsBonus ?? 0;
+      const prodEnergy = (this as any).roguelikeProductionEnergyBonus ?? 0;
+      const prodHeat = (this as any).roguelikeProductionHeatBonus ?? 0;
+      if (prodMc > 0) {
+        this.production.add(Resource.MEGACREDITS, prodMc, {log: true});
+      }
+      if (prodSteel > 0) {
+        this.production.add(Resource.STEEL, prodSteel, {log: true});
+      }
+      if (prodTitanium > 0) {
+        this.production.add(Resource.TITANIUM, prodTitanium, {log: true});
+      }
+      if (prodPlants > 0) {
+        this.production.add(Resource.PLANTS, prodPlants, {log: true});
+      }
+      if (prodEnergy > 0) {
+        this.production.add(Resource.ENERGY, prodEnergy, {log: true});
+      }
+      if (prodHeat > 0) {
+        this.production.add(Resource.HEAT, prodHeat, {log: true});
       }
     }
 

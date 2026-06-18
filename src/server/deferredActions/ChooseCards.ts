@@ -8,6 +8,8 @@ import {LogHelper} from '../LogHelper';
 import {oneWayDifference} from '../../common/utils/utils';
 import {message} from '../logs/MessageBuilder';
 import {Message} from '../../common/logs/Message';
+import {ProfileManager} from '../roguelike/ProfileManager';
+import {CardName} from '../../common/cards/CardName';
 
 export const LogType = {
   DREW: 'drew',
@@ -41,8 +43,9 @@ export class ChooseCards extends DeferredAction {
     let msg: string | Message = message('Select ${0} card(s) to keep', (b) => b.number(max));
     if (options.paying) {
       const spendableMegacredits = this.player.spendableMegacredits();
-      const affordableCards = Math.floor(spendableMegacredits / this.player.cardCost);
-      max = Math.min(max, affordableCards);
+      const freeCardsInOffer = countFreeDeckPurchaseCards(player, cards);
+      const affordablePaidCards = Math.floor(spendableMegacredits / this.player.cardCost);
+      max = Math.min(max, freeCardsInOffer + affordablePaidCards);
       if (max === 0) {
         msg = 'You cannot afford any cards';
       } else if (max < this.cards.length) {
@@ -68,19 +71,40 @@ export class ChooseCards extends DeferredAction {
         }
         const boughtLogType = options.logBoughtCards === true ? LogType.BOUGHT_VERBOSE : LogType.BOUGHT;
         if (options.paying && selected.length > 0) {
-          const cost = selected.length * player.cardCost;
-          player.game.defer(
-            new SelectPaymentDeferred(
-              player,
-              cost,
-              {title: message('Select how to spend ${0} M€ for ${1} cards', (b) => b.number(cost).number(selected.length))})
-              .andThen(() => keep(player, selected, unselected, boughtLogType)));
+          const paidCount = countPaidDeckPurchaseCards(player, selected);
+          const cost = paidCount * player.cardCost;
+          if (cost > 0) {
+            player.game.defer(
+              new SelectPaymentDeferred(
+                player,
+                cost,
+                {title: message('Select how to spend ${0} M€ for ${1} cards', (b) => b.number(cost).number(paidCount))})
+                .andThen(() => keep(player, selected, unselected, boughtLogType)));
+          } else {
+            keep(player, selected, unselected, boughtLogType);
+          }
         } else {
           keep(player, selected, unselected, options.paying ? boughtLogType : LogType.DREW);
         }
         return undefined;
       });
   }
+}
+
+function isFreeDeckPurchase(player: IPlayer, cardName: CardName): boolean {
+  const profileId = player.game.gameOptions.roguelikeProfileId;
+  if (!profileId) {
+    return false;
+  }
+  return ProfileManager.getInstance().getCardFreeDeckPurchase(profileId, cardName);
+}
+
+function countFreeDeckPurchaseCards(player: IPlayer, cards: ReadonlyArray<IProjectCard>): number {
+  return cards.filter((card) => isFreeDeckPurchase(player, card.name)).length;
+}
+
+function countPaidDeckPurchaseCards(player: IPlayer, cards: ReadonlyArray<IProjectCard>): number {
+  return cards.filter((card) => !isFreeDeckPurchase(player, card.name)).length;
 }
 
 export function keep(player: IPlayer, cards: ReadonlyArray<IProjectCard>, discards: ReadonlyArray<IProjectCard>, logType: LogType = LogType.DREW): void {

@@ -27,22 +27,34 @@ export type RoguelikeBonusesModel = {
   startingSteelBonus: number;
   startingTitaniumBonus: number;
   startingPlantsBonus: number;
+  startingEnergyBonus: number;
+  startingHeatBonus: number;
+  productionMegacreditsBonus: number;
+  productionSteelBonus: number;
+  productionTitaniumBonus: number;
+  productionPlantsBonus: number;
+  productionEnergyBonus: number;
+  productionHeatBonus: number;
   netCardDrawBonus: number;
   preludeSlots: number;
   corporationChoices: number;
   cardCostIncrease: number;
   totalGenerations: number;
   xpMultiplier: number;
+  startingUpgradePoints: number;
   masteredCount: number;
 };
 
 // Per-card roguelike progression info, keyed by card name. Used to render
-// level/usage badges on cards during a run.
+// level/usage badges and upgrade bonuses on cards during a run.
 export type RoguelikeCardInfoModel = {
   level: number;
   timesPlayed: number;
   mastered: boolean;
   freeDeckPurchase: boolean;
+  costReduction: number;
+  startingMegaCreditsBonus: number;
+  deckPositionBonus: number;
 };
 
 // Common data about a game not assocaited with a player (eg the temperature.)

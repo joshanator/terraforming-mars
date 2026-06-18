@@ -1,0 +1,358 @@
+<template>
+  <div class="roguelike-play">
+    <div class="roguelike-play__hero">
+      <div>
+        <h3 class="roguelike-play__title">Start a Run</h3>
+        <p class="roguelike-play__subtitle">
+          Solo roguelike on a random board. Your upgrades, card progress, and bans apply to this run.
+        </p>
+        <p class="roguelike-play__meta">
+          {{ upgradesUnlocked }} upgrade{{ upgradesUnlocked === 1 ? '' : 's' }} unlocked
+          · {{ ascensionNodesUnlocked }} ascension node{{ ascensionNodesUnlocked === 1 ? '' : 's' }}
+        </p>
+      </div>
+      <button type="button" class="roguelike-play__start" @click="$emit('start')">
+        Start Roguelike Run
+      </button>
+    </div>
+
+    <div v-if="!settings" class="roguelike-play__loading">
+      Loading run settings…
+    </div>
+
+    <template v-else>
+      <section class="roguelike-play__section">
+        <h4 class="roguelike-play__section-title">Run Overview</h4>
+        <div class="roguelike-play__grid">
+          <div class="roguelike-play__highlight">
+            <span class="roguelike-play__highlight-label">Game length</span>
+            <strong>{{ settings.totalGenerations }} generations</strong>
+          </div>
+          <div v-if="xpMultiplier > 1" :style="bonusStyle(1)">
+            XP multiplier: x{{ xpMultiplier.toFixed(1) }}
+          </div>
+          <div v-if="settings.cardProgressMultiplier > 1" :style="bonusStyle(1)">
+            Card progress: x{{ settings.cardProgressMultiplier.toFixed(2) }}
+          </div>
+        </div>
+      </section>
+
+      <section class="roguelike-play__section">
+        <h4 class="roguelike-play__section-title">Starting Package</h4>
+        <div class="roguelike-play__grid">
+          <div :style="bonusStyle(settings.netTRBonus)">Starting TR: {{ totalStartingTR }}</div>
+          <div :style="bonusStyle(settings.netMCBonus)">Starting M€: {{ formatDelta(settings.netMCBonus) }}</div>
+          <div :style="bonusStyle(settings.netCardDrawBonus)">Project cards: {{ totalStartingCards }}</div>
+          <div v-if="settings.corporationChoices > 2" :style="bonusStyle(settings.corporationChoices - 2)">
+            Corporations: {{ settings.corporationChoices }}
+          </div>
+          <div v-if="settings.preludeSlots > 0" :style="bonusStyle(settings.preludeSlots)">
+            Preludes: {{ settings.preludeSlots }}
+          </div>
+        </div>
+      </section>
+
+      <section
+        v-if="hasStartingResources"
+        class="roguelike-play__section"
+      >
+        <h4 class="roguelike-play__section-title">Starting Resources</h4>
+        <div class="roguelike-play__grid">
+          <div v-if="bonuses.startingSteelBonus > 0" :style="bonusStyle(bonuses.startingSteelBonus)">
+            Steel: +{{ bonuses.startingSteelBonus }}
+          </div>
+          <div v-if="bonuses.startingTitaniumBonus > 0" :style="bonusStyle(bonuses.startingTitaniumBonus)">
+            Titanium: +{{ bonuses.startingTitaniumBonus }}
+          </div>
+          <div v-if="bonuses.startingPlantsBonus > 0" :style="bonusStyle(bonuses.startingPlantsBonus)">
+            Plants: +{{ bonuses.startingPlantsBonus }}
+          </div>
+          <div v-if="bonuses.startingEnergyBonus > 0" :style="bonusStyle(bonuses.startingEnergyBonus)">
+            Energy: +{{ bonuses.startingEnergyBonus }}
+          </div>
+          <div v-if="bonuses.startingHeatBonus > 0" :style="bonusStyle(bonuses.startingHeatBonus)">
+            Heat: +{{ bonuses.startingHeatBonus }}
+          </div>
+        </div>
+      </section>
+
+      <section
+        v-if="hasProductionBonuses"
+        class="roguelike-play__section"
+      >
+        <h4 class="roguelike-play__section-title">Starting Production</h4>
+        <div class="roguelike-play__grid">
+          <div v-if="bonuses.productionMegacreditsBonus > 0" :style="bonusStyle(bonuses.productionMegacreditsBonus)">
+            M€ production: +{{ bonuses.productionMegacreditsBonus }}
+          </div>
+          <div v-if="bonuses.productionSteelBonus > 0" :style="bonusStyle(bonuses.productionSteelBonus)">
+            Steel production: +{{ bonuses.productionSteelBonus }}
+          </div>
+          <div v-if="bonuses.productionTitaniumBonus > 0" :style="bonusStyle(bonuses.productionTitaniumBonus)">
+            Titanium production: +{{ bonuses.productionTitaniumBonus }}
+          </div>
+          <div v-if="bonuses.productionPlantsBonus > 0" :style="bonusStyle(bonuses.productionPlantsBonus)">
+            Plants production: +{{ bonuses.productionPlantsBonus }}
+          </div>
+          <div v-if="bonuses.productionEnergyBonus > 0" :style="bonusStyle(bonuses.productionEnergyBonus)">
+            Energy production: +{{ bonuses.productionEnergyBonus }}
+          </div>
+          <div v-if="bonuses.productionHeatBonus > 0" :style="bonusStyle(bonuses.productionHeatBonus)">
+            Heat production: +{{ bonuses.productionHeatBonus }}
+          </div>
+        </div>
+      </section>
+
+      <section
+        v-if="hasModifiers"
+        class="roguelike-play__section"
+      >
+        <h4 class="roguelike-play__section-title">Modifiers</h4>
+        <div class="roguelike-play__grid">
+          <div v-if="settings.cardCostIncrease > 0" :style="bonusStyle(-settings.cardCostIncrease)">
+            Card cost: +{{ settings.cardCostIncrease }} M€
+          </div>
+          <div v-if="netGenerationBonus !== 0" :style="bonusStyle(netGenerationBonus)">
+            Extra generations: {{ formatDelta(netGenerationBonus) }}
+          </div>
+          <div v-if="masteredCount > 0" :style="bonusStyle(1)">
+            Mastered cards in opening hand: {{ masteredCount }}
+          </div>
+          <div v-if="settings.startingUpgradePoints > 0" :style="bonusStyle(1)">
+            Next cycle bonus: {{ settings.startingUpgradePoints }} upgrade pt{{ settings.startingUpgradePoints === 1 ? '' : 's' }}
+          </div>
+          <div v-if="settings.cardStartingLevel > 0" :style="bonusStyle(1)">
+            Cards start at level {{ settings.cardStartingLevel }}
+          </div>
+        </div>
+      </section>
+    </template>
+  </div>
+</template>
+
+<script lang="ts">
+import {defineComponent, PropType} from 'vue';
+import {ComputedUpgradeBonuses} from '@/common/roguelike/UpgradeTreeState';
+
+type PlaySettings = {
+  totalGenerations: number;
+  netTRBonus: number;
+  netMCBonus: number;
+  netCardDrawBonus: number;
+  corporationChoices: number;
+  preludeSlots: number;
+  cardCostIncrease: number;
+  cardProgressMultiplier: number;
+  startingUpgradePoints: number;
+  cardStartingLevel: number;
+  upgradeBonuses: ComputedUpgradeBonuses;
+  ascension?: {xpMultiplier: number; effects: {generationBonus: number}};
+};
+
+export default defineComponent({
+  name: 'RoguelikePlayTab',
+  props: {
+    settings: {
+      type: Object as PropType<PlaySettings | null>,
+      default: null,
+    },
+    totalStartingTR: {
+      type: Number,
+      required: true,
+    },
+    totalStartingCards: {
+      type: Number,
+      required: true,
+    },
+    masteredCount: {
+      type: Number,
+      required: true,
+    },
+    upgradesUnlocked: {
+      type: Number,
+      required: true,
+    },
+    ascensionNodesUnlocked: {
+      type: Number,
+      required: true,
+    },
+  },
+  emits: ['start'],
+  computed: {
+    bonuses(): ComputedUpgradeBonuses {
+      return this.settings?.upgradeBonuses ?? {
+        startingTRBonus: 0,
+        startingMCBonus: 0,
+        startingSteelBonus: 0,
+        startingTitaniumBonus: 0,
+        startingPlantsBonus: 0,
+        startingEnergyBonus: 0,
+        startingHeatBonus: 0,
+        productionMegacreditsBonus: 0,
+        productionSteelBonus: 0,
+        productionTitaniumBonus: 0,
+        productionPlantsBonus: 0,
+        productionEnergyBonus: 0,
+        productionHeatBonus: 0,
+        corporationChoices: 0,
+        preludeSlots: 0,
+        preludeChoices: 0,
+        extraCardDraw: 0,
+        maxBanSlots: 0,
+        generationBonus: 0,
+        ascensionUnlocked: false,
+      };
+    },
+    hasStartingResources(): boolean {
+      const b = this.bonuses;
+      return b.startingSteelBonus > 0 ||
+        b.startingTitaniumBonus > 0 ||
+        b.startingPlantsBonus > 0 ||
+        b.startingEnergyBonus > 0 ||
+        b.startingHeatBonus > 0;
+    },
+    hasProductionBonuses(): boolean {
+      const b = this.bonuses;
+      return b.productionMegacreditsBonus > 0 ||
+        b.productionSteelBonus > 0 ||
+        b.productionTitaniumBonus > 0 ||
+        b.productionPlantsBonus > 0 ||
+        b.productionEnergyBonus > 0 ||
+        b.productionHeatBonus > 0;
+    },
+    hasModifiers(): boolean {
+      if (!this.settings) {
+        return false;
+      }
+      return this.settings.cardCostIncrease > 0 ||
+        this.netGenerationBonus !== 0 ||
+        this.masteredCount > 0 ||
+        this.settings.startingUpgradePoints > 0 ||
+        this.settings.cardStartingLevel > 0;
+    },
+    xpMultiplier(): number {
+      return this.settings?.ascension?.xpMultiplier ?? 1;
+    },
+    netGenerationBonus(): number {
+      if (!this.settings) {
+        return 0;
+      }
+      return this.bonuses.generationBonus + (this.settings.ascension?.effects.generationBonus ?? 0);
+    },
+  },
+  methods: {
+    formatDelta(value: number): string {
+      if (value > 0) return '+' + value;
+      if (value < 0) return String(value);
+      return '+0';
+    },
+    bonusStyle(value: number): string {
+      const color = value > 0 ? '#7d7' : value < 0 ? '#e88' : '#aaa';
+      return 'padding: 8px 10px; background: rgba(255,255,255,0.05); border-radius: 4px; color: ' + color + ';';
+    },
+  },
+});
+</script>
+
+<style scoped>
+.roguelike-play {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.roguelike-play__hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 20px 22px;
+  border-radius: 10px;
+  background: rgba(244, 164, 96, 0.1);
+  border: 2px solid #f4a460;
+}
+
+.roguelike-play__title {
+  margin: 0 0 6px;
+  color: #f4a460;
+  font-size: 22px;
+}
+
+.roguelike-play__subtitle {
+  margin: 0 0 8px;
+  color: #ccc;
+  font-size: 14px;
+  max-width: 520px;
+}
+
+.roguelike-play__meta {
+  margin: 0;
+  color: #888;
+  font-size: 13px;
+}
+
+.roguelike-play__start {
+  padding: 15px 36px;
+  border: none;
+  border-radius: 8px;
+  background: #f4a460;
+  color: #111;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.roguelike-play__start:hover {
+  background: #ffc080;
+}
+
+.roguelike-play__loading {
+  color: #888;
+  font-size: 14px;
+}
+
+.roguelike-play__section {
+  padding: 16px 18px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.roguelike-play__section-title {
+  margin: 0 0 12px;
+  color: #f4a460;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.roguelike-play__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+.roguelike-play__highlight {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: rgba(140, 200, 255, 0.12);
+  border: 1px solid #8cf;
+  color: #e8edf5;
+}
+
+.roguelike-play__highlight-label {
+  color: #8cf;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.roguelike-play__highlight strong {
+  color: #fff;
+  font-size: 18px;
+}
+</style>

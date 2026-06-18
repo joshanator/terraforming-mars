@@ -40,6 +40,20 @@ describe('AscensionTreeDisplay', () => {
     expect(mentorship!.levels[4].effects.cardProgressMultiplierBonus).eq(0.40);
   });
 
+  it('merges cycle funding into a four-level chain', () => {
+    const tiles = getAscensionDisplayTiles();
+    const cycleFunding = tiles.find((tile) => tile.id === 'asc_cycle_funding');
+    expect(cycleFunding).is.not.undefined;
+    expect(cycleFunding!.name).eq('Cycle Funding');
+    expect(cycleFunding!.levels).to.have.length(4);
+    expect(getAscensionTileCurrentBonusText(cycleFunding!, new Set([
+      'asc_cycle_1',
+      'asc_cycle_2',
+      'asc_cycle_3',
+      'asc_cycle_4',
+    ]))).eq('+4 starting upgrade points');
+  });
+
   it('keeps standalone ascension nodes as single-level tiles', () => {
     const tiles = getAscensionDisplayTiles();
     const inflation = tiles.find((tile) => tile.id === 'asc_cost_1');
@@ -71,7 +85,7 @@ describe('AscensionTreeDisplay', () => {
       upgradePointsBonus: 0,
       preludeSlotsBonus: 0,
       corporationChoicesBonus: 0,
-      ascensionCardLevelGrants: 0,
+      cardStartingLevel: 0,
     });
     expect(summary).eq('-2 Starting TR · +0.6 XP multiplier');
   });
@@ -144,7 +158,7 @@ describe('AscensionTreeDisplay', () => {
       upgradePointsBonus: 0,
       preludeSlotsBonus: 0,
       corporationChoicesBonus: 0,
-      ascensionCardLevelGrants: 0,
+      cardStartingLevel: 0,
     });
     expect(summary).eq('+50% card progress');
   });
@@ -162,8 +176,8 @@ describe('AscensionTreeDisplay', () => {
       upgradePointsBonus: 2,
       preludeSlotsBonus: 1,
       corporationChoicesBonus: 1,
-      ascensionCardLevelGrants: 2,
+      cardStartingLevel: 2,
     });
-    expect(summary).eq('+2 starting upgrade points · +1 Prelude slot · +1 corporation option · +2 card levels when ascending');
+    expect(summary).eq('+2 starting upgrade points · +1 Prelude slot · +1 corporation option · Cards start at level 2');
   });
 });

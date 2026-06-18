@@ -205,6 +205,8 @@ export default defineComponent({
       // The ?? 0 is only because IClientCard applies to _all_ cards.
 
       let starting = corporation.startingMegaCredits ?? 0;
+      const corpBonus = getRoguelikeCardInfo(corpName)?.startingMegaCreditsBonus ?? 0;
+      starting += corpBonus;
       const cardCost = corporation.cardCost === undefined ? constants.CARD_COST : corporation.cardCost;
       const paidCards = this.selectedCards.filter((name) => !this.isFreeDeckPurchase(name));
       starting -= paidCards.length * cardCost;
@@ -373,6 +375,14 @@ export default defineComponent({
   mounted() {
     setRoguelikeCardInfo(this.playerView.game.roguelikeCardInfo);
     this.validate();
+  },
+  watch: {
+    'playerView.game.roguelikeCardInfo': {
+      handler(info) {
+        setRoguelikeCardInfo(info);
+      },
+      deep: true,
+    },
   },
 });
 

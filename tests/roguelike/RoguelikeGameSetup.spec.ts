@@ -80,10 +80,10 @@ describe('RoguelikeGameSetup', () => {
     expect(settings.preludeSlots).eq(2);
     expect(settings.corporationChoices).eq(constants.CORPORATION_CARDS_DEALT_PER_PLAYER + 1);
     expect(settings.startingUpgradePoints).eq(3);
-    expect(settings.ascensionCardLevelGrants).eq(2);
+    expect(settings.cardStartingLevel).eq(2);
   });
 
-  it('run length uses only upgrade-tree generation bonuses', () => {
+  it('run length uses upgrade-tree and ascension generation bonuses', () => {
     const profile = createProfile('generation-test');
     profile.upgradeTree.unlockedNodes = ['generation_1'];
     profile.ascensionTree.unlockedNodes = ['asc_gen_1', 'asc_buff_gen'];
@@ -91,18 +91,24 @@ describe('RoguelikeGameSetup', () => {
 
     const settings = getRoguelikeSettings(profile.id)!;
     expect(settings.totalGenerations).eq(9);
+
+    profile.ascensionTree.unlockedNodes = ['asc_mandate_1'];
+    expect(getRoguelikeSettings(profile.id)!.totalGenerations).eq(10);
+
+    profile.upgradeTree.unlockedNodes = [];
+    expect(getRoguelikeSettings(profile.id)!.totalGenerations).eq(9);
   });
 });
 
 describe('ProfileManager ascend', () => {
-  it('resets the cycle with starting upgrade points and grants card levels', () => {
+  it('resets the cycle with starting upgrade points', () => {
     const profile = createProfile('ascend-test');
     profile.upgradeTree.unlockedNodes = ['ascension_unlock'];
     profile.totalXP = 1000;
     profile.ascensionTree.unlockedNodes = ['asc_cycle_1', 'asc_cycle_2', 'asc_blueprint_1'];
     (ProfileManager.getInstance() as unknown as {profiles: Map<string, unknown>}).profiles.set(profile.id, profile);
 
-    const result = ProfileManager.getInstance().ascend(profile.id, CardName.ANTS);
+    const result = ProfileManager.getInstance().ascend(profile.id);
     expect(result.success).eq(true);
     expect(result.pointsEarned).eq(1);
     expect(result.profile!.totalXP).eq(getXPForUpgradePoints(2));
@@ -110,20 +116,32 @@ describe('ProfileManager ascend', () => {
     expect(result.profile!.upgradeTree.unlockedNodes).to.deep.equal([]);
     expect(result.profile!.ascensionCount).eq(1);
     expect(result.profile!.ascensionPoints).eq(1);
-
-    const cardProgress = result.profile!.cardProgress.find((entry) => entry.cardName === CardName.ANTS);
-    expect(cardProgress?.progress.level).eq(1);
+    expect(result.profile!.cardProgress).to.deep.equal([]);
   });
 
-  it('requires a boost card when Master Blueprint is unlocked', () => {
-    const profile = createProfile('ascend-missing-card');
-    profile.upgradeTree.unlockedNodes = ['ascension_unlock'];
-    profile.totalXP = 1000;
+  it('applies card starting level when recording card progress', () => {
+    const profile = createProfile('ascend-starting-level');
     profile.ascensionTree.unlockedNodes = ['asc_blueprint_1'];
     (ProfileManager.getInstance() as unknown as {profiles: Map<string, unknown>}).profiles.set(profile.id, profile);
 
-    const result = ProfileManager.getInstance().ascend(profile.id);
-    expect(result.success).eq(false);
-    expect(result.error).includes('Choose a card');
+    const updated = ProfileManager.getInstance().applyRunRewards(profile.id, {
+      profileXP: {total: 0} as any,
+      runStats: {
+        finalVP: 0,
+        startingVP: 0,
+        won: false,
+        cardsPlayed: 1,
+        cardsPlayedList: [CardName.ANTS],
+        tilesPlaced: 0,
+        temperatureMaxed: false,
+        oxygenMaxed: false,
+        oceansMaxed: false,
+        venusMaxed: false,
+        winStreak: 0,
+      },
+      cardsProgressed: [CardName.ANTS],
+    });
+    const cardProgress = updated!.cardProgress.find((entry) => entry.cardName === CardName.ANTS);
+    expect(cardProgress?.progress.level).eq(1);
   });
 });

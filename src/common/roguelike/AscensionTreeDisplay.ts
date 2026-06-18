@@ -98,7 +98,7 @@ export function getAscensionTileCurrentEffects(
     totals.upgradePointsBonus += node.effects.upgradePointsBonus ?? 0;
     totals.preludeSlotsBonus += node.effects.preludeSlotsBonus ?? 0;
     totals.corporationChoicesBonus += node.effects.corporationChoicesBonus ?? 0;
-    totals.ascensionCardLevelGrants += node.effects.ascensionCardLevelGrants ?? 0;
+    totals.cardStartingLevel = Math.max(totals.cardStartingLevel, node.effects.cardStartingLevel ?? 0);
   }
   return totals;
 }
@@ -145,8 +145,8 @@ export function formatAscensionEffectsSummary(effects: AscensionEffects): string
   if ((effects.corporationChoicesBonus ?? 0) !== 0) {
     parts.push(`+${effects.corporationChoicesBonus} corporation option${effects.corporationChoicesBonus === 1 ? '' : 's'}`);
   }
-  if ((effects.ascensionCardLevelGrants ?? 0) !== 0) {
-    parts.push(`+${effects.ascensionCardLevelGrants} card level${effects.ascensionCardLevelGrants === 1 ? '' : 's'} when ascending`);
+  if ((effects.cardStartingLevel ?? 0) !== 0) {
+    parts.push(`Cards start at level ${effects.cardStartingLevel}`);
   }
   return parts.join(' · ');
 }

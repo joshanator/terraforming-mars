@@ -2,7 +2,7 @@
   <div class="card-container filterDiv hover-hide-res" :class="cardClasses">
       <div class="card-content-wrapper" v-i18n @mouseover="hovering = true" @mouseleave="hovering = false">
           <div v-if="!isStandardProject" class="card-cost-and-tags">
-              <CardCost :amount="displayCardCost" :newCost="displayReducedCost" />
+              <CardCost :amount="cost" :newCost="reducedCost" />
               <div v-if="showPlayerCube" :class="playerCubeClass"></div>
               <CardHelp v-if="hasHelpText" :name="card.name" :hovering="hovering" />
               <CardTags :tags="tags" />
@@ -18,15 +18,18 @@
       <CardResourceCounter v-if="hasResourceType" :amount="resourceAmount" :type="resourceType" />
       <CardVictoryPoints v-if="cardMetadata.victoryPoints" :victoryPoints="cardMetadata.victoryPoints" />
       <CardExtraContent :card="card" />
-      <div v-if="roguelikeBadge"
+      <div v-if="showRoguelikeProgressBadge"
         :style="roguelikeBadgeStyle"
         :title="roguelikeBadgeTitle">
-        L{{ roguelikeBadge.level }} <span style="opacity: 0.85;">×{{ roguelikeBadge.timesPlayed }}</span><span v-if="roguelikeBadge.mastered"> ★</span>
+        L{{ roguelikeBadge!.level }} <span style="opacity: 0.85;">×{{ roguelikeBadge!.timesPlayed }}</span>
       </div>
-      <div v-if="showFreeDeckPurchaseBadge"
-        style="position: absolute; bottom: 4px; left: 4px; z-index: 12; padding: 2px 6px; border-radius: 3px; font-size: 10px; font-weight: bold; line-height: 1.2; pointer-events: none; background: #2a6; color: #fff; box-shadow: 0 0 2px rgba(0,0,0,0.6);"
-        title="Free to keep when buying starting project cards">
-        FREE
+      <div v-if="roguelikeBonusChips.length > 0"
+        style="position: absolute; bottom: 4px; left: 4px; right: 4px; z-index: 12; display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; pointer-events: none;">
+        <span v-for="chip in roguelikeBonusChips" :key="chip.label"
+          :style="chip.style"
+          :title="chip.title">
+          {{ chip.label }}
+        </span>
       </div>
       <slot></slot>
   </div>
@@ -144,24 +147,6 @@ export default defineComponent({
     reducedCost(): number | undefined {
       return this.isProjectCard ? this.card.calculatedCost : undefined;
     },
-    freeDeckPurchase(): boolean {
-      return this.roguelikeBadge?.freeDeckPurchase === true;
-    },
-    showFreeDeckPurchaseBadge(): boolean {
-      return this.freeDeckPurchase && this.isProjectCard;
-    },
-    displayCardCost(): number | undefined {
-      if (this.showFreeDeckPurchaseBadge) {
-        return 0;
-      }
-      return this.cost;
-    },
-    displayReducedCost(): number | undefined {
-      if (this.showFreeDeckPurchaseBadge && this.cost !== undefined) {
-        return this.cost;
-      }
-      return this.reducedCost;
-    },
     cardType(): CardType {
       return this.cardInstance.type;
     },
@@ -239,6 +224,55 @@ export default defineComponent({
     roguelikeBadge(): RoguelikeCardInfoModel | undefined {
       return getRoguelikeCardInfo(this.card.name);
     },
+    showRoguelikeProgressBadge(): boolean {
+      const badge = this.roguelikeBadge;
+      return badge !== undefined && (badge.level > 0 || badge.timesPlayed > 0);
+    },
+    roguelikeBonusChips(): Array<{label: string; title: string; style: string}> {
+      const badge = this.roguelikeBadge;
+      if (!badge) {
+        return [];
+      }
+      const chipStyle = 'padding: 2px 6px; border-radius: 3px; font-size: 10px; font-weight: bold; line-height: 1.2; box-shadow: 0 0 2px rgba(0,0,0,0.6);';
+      const chips: Array<{label: string; title: string; style: string}> = [];
+
+      if (badge.mastered) {
+        chips.push({
+          label: '★ MASTERED',
+          title: 'Guaranteed in your starting hand',
+          style: chipStyle + 'background: #f4a460; color: #000;',
+        });
+      }
+      if (badge.freeDeckPurchase && this.isProjectCard) {
+        chips.push({
+          label: 'FREE',
+          title: 'Free when purchasing this project card into your hand',
+          style: chipStyle + 'background: #2a6; color: #fff;',
+        });
+      }
+      if (badge.costReduction > 0 && this.isProjectCard) {
+        chips.push({
+          label: `-${badge.costReduction} M€`,
+          title: `Roguelike upgrade: -${badge.costReduction} M€ to this card's cost`,
+          style: chipStyle + 'background: rgba(20,20,30,0.9); color: #7d7;',
+        });
+      }
+      if (badge.startingMegaCreditsBonus > 0 && this.isCorporationCard) {
+        chips.push({
+          label: `+${badge.startingMegaCreditsBonus} M€`,
+          title: `Roguelike upgrade: +${badge.startingMegaCreditsBonus} M€ starting cash`,
+          style: chipStyle + 'background: rgba(20,20,30,0.9); color: #7d7;',
+        });
+      }
+      if (badge.deckPositionBonus > 0) {
+        chips.push({
+          label: `+${badge.deckPositionBonus} deck`,
+          title: `Roguelike upgrade: +${badge.deckPositionBonus} deck priority (more likely in opening hand)`,
+          style: chipStyle + 'background: rgba(20,20,30,0.9); color: #8cf;',
+        });
+      }
+      return chips;
+    },
     roguelikeBadgeTitle(): string {
       const badge = this.roguelikeBadge;
       if (!badge) {
@@ -249,7 +283,16 @@ export default defineComponent({
         title += ' (Mastered)';
       }
       if (badge.freeDeckPurchase) {
-        title += ' (Free starting purchase)';
+        title += ' (Free purchase)';
+      }
+      if (badge.costReduction > 0) {
+        title += ` (-${badge.costReduction} M€ cost)`;
+      }
+      if (badge.startingMegaCreditsBonus > 0) {
+        title += ` (+${badge.startingMegaCreditsBonus} M€ starting)`;
+      }
+      if (badge.deckPositionBonus > 0) {
+        title += ` (+${badge.deckPositionBonus} deck priority)`;
       }
       return title;
     },
@@ -257,10 +300,7 @@ export default defineComponent({
       const base = 'position: absolute; top: 2px; right: 2px; z-index: 12; padding: 1px 4px; ' +
         'border-radius: 3px; font-size: 9px; font-weight: bold; line-height: 1.2; pointer-events: none; ' +
         'box-shadow: 0 0 2px rgba(0,0,0,0.6);';
-      const theme = this.roguelikeBadge?.mastered ?
-        'background: #f4a460; color: #000;' :
-        'background: rgba(20,20,30,0.9); color: #7d7;';
-      return base + theme;
+      return base + 'background: rgba(20,20,30,0.9); color: #7d7;';
     },
   },
 });

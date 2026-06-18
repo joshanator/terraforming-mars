@@ -60,8 +60,8 @@ export interface AscensionEffects {
   preludeSlotsBonus: number;
   /** Extra starting corporation options per run. */
   corporationChoicesBonus: number;
-  /** Free card levels granted to one chosen card each time you ascend. */
-  ascensionCardLevelGrants: number;
+  /** Minimum level every card begins at (0 = default). */
+  cardStartingLevel: number;
 }
 
 /** Definition of an ascension tree node. */
@@ -147,11 +147,11 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     id: 'asc_buff_mc',
     name: 'Veteran Stipend I',
     displayName: 'Veteran Stipend',
-    description: '+8 Starting M€ (permanent buff)',
+    description: '+3 Starting M€ (permanent buff)',
     type: AscensionNodeType.BUFF,
-    cost: 4,
+    cost: 2,
     prerequisites: [],
-    effects: {mcBonus: 8},
+    effects: {mcBonus: 3},
     position: {x: 2, y: 0},
     chainId: 'asc_stipend',
     chainLevel: 1,
@@ -159,24 +159,60 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
   {
     id: 'asc_stipend_2',
     name: 'Veteran Stipend II',
-    description: '+4 Starting M€',
+    description: '+3 Starting M€',
     type: AscensionNodeType.BUFF,
-    cost: 7,
+    cost: 8,
     prerequisites: ['asc_buff_mc'],
-    effects: {mcBonus: 4},
+    effects: {mcBonus: 3},
     position: {x: 2, y: 1},
     chainId: 'asc_stipend',
     chainLevel: 2,
   },
+  {
+    id: 'asc_stipend_3',
+    name: 'Veteran Stipend III',
+    description: '+3 Starting M€',
+    type: AscensionNodeType.BUFF,
+    cost: 16,
+    prerequisites: ['asc_stipend_2'],
+    effects: {mcBonus: 3},
+    position: {x: 2, y: 1},
+    chainId: 'asc_stipend',
+    chainLevel: 3,
+  },
+  {
+    id: 'asc_stipend_4',
+    name: 'Veteran Stipend IV',
+    description: '+3 Starting M€',
+    type: AscensionNodeType.BUFF,
+    cost: 32,
+    prerequisites: ['asc_stipend_3'],
+    effects: {mcBonus: 3},
+    position: {x: 2, y: 1},
+    chainId: 'asc_stipend',
+    chainLevel: 4,
+  },
+  {
+    id: 'asc_stipend_5',
+    name: 'Veteran Stipend V',
+    description: '+3 Starting M€',
+    type: AscensionNodeType.BUFF,
+    cost: 64,
+    prerequisites: ['asc_stipend_4'],
+    effects: {mcBonus: 3},
+    position: {x: 2, y: 1},
+    chainId: 'asc_stipend',
+    chainLevel: 5,
+  },
 
   // ── Branch 3: Field Research (buff) ─────────────────────────────────────
   {
-    id: 'asc_buff_card',
+    id: 'asc_field_1',
     name: 'Field Research I',
     displayName: 'Field Research',
-    description: '+1 Starting Project Card (permanent buff)',
+    description: '+1 Starting Project Card Option (permanent buff)',
     type: AscensionNodeType.BUFF,
-    cost: 4,
+    cost: 1,
     prerequisites: [],
     effects: {cardDrawBonus: 1},
     position: {x: 3, y: 0},
@@ -186,14 +222,38 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
   {
     id: 'asc_field_2',
     name: 'Field Research II',
-    description: '+1 Starting Project Card',
+    description: '+1 Starting Project Card Option',
     type: AscensionNodeType.BUFF,
-    cost: 8,
-    prerequisites: ['asc_buff_card'],
+    cost: 5,
+    prerequisites: ['asc_field_1'],
     effects: {cardDrawBonus: 1},
     position: {x: 3, y: 1},
     chainId: 'asc_field_research',
     chainLevel: 2,
+  },
+  {
+    id: 'asc_field_3',
+    name: 'Field Research III',
+    description: '+1 Starting Project Card Option',
+    type: AscensionNodeType.BUFF,
+    cost: 25,
+    prerequisites: ['asc_field_2'],
+    effects: {cardDrawBonus: 1},
+    position: {x: 3, y: 1},
+    chainId: 'asc_field_research',
+    chainLevel: 3,
+  },
+  {
+    id: 'asc_field_4',
+    name: 'Field Research IV',
+    description: '+1 Starting Project Card Option',
+    type: AscensionNodeType.BUFF,
+    cost: 100,
+    prerequisites: ['asc_field_3'],
+    effects: {cardDrawBonus: 1},
+    position: {x: 3, y: 1},
+    chainId: 'asc_field_research',
+    chainLevel: 4,
   },
 
   // ── Branch 4: Prelude Archives (buff) ─────────────────────────────────────
@@ -215,7 +275,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     name: 'Prelude Archives II',
     description: '+1 Prelude option to choose from',
     type: AscensionNodeType.BUFF,
-    cost: 6,
+    cost: 15,
     prerequisites: ['asc_buff_prelude_1'],
     effects: {preludeChoicesBonus: 1},
     position: {x: 4, y: 1},
@@ -227,12 +287,24 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     name: 'Prelude Archives III',
     description: '+1 Prelude option to choose from',
     type: AscensionNodeType.BUFF,
-    cost: 10,
+    cost: 50,
     prerequisites: ['asc_buff_prelude_2'],
     effects: {preludeChoicesBonus: 1},
     position: {x: 4, y: 2},
     chainId: 'asc_prelude_choices',
     chainLevel: 3,
+  },
+  {
+    id: 'asc_buff_prelude_4',
+    name: 'Prelude Archives III',
+    description: '+1 Prelude option to choose from',
+    type: AscensionNodeType.BUFF,
+    cost: 125,
+    prerequisites: ['asc_buff_prelude_3'],
+    effects: {preludeChoicesBonus: 1},
+    position: {x: 4, y: 2},
+    chainId: 'asc_prelude_choices',
+    chainLevel: 4,
   },
 
   // ── Branch 5: Prelude Program (buff) ────────────────────────────────────
@@ -242,7 +314,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     displayName: 'Prelude Program',
     description: '+1 Prelude slot',
     type: AscensionNodeType.BUFF,
-    cost: 8,
+    cost: 10,
     prerequisites: [],
     effects: {preludeSlotsBonus: 1},
     position: {x: 5, y: 0},
@@ -254,12 +326,24 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     name: 'Prelude Program II',
     description: '+1 Prelude slot',
     type: AscensionNodeType.BUFF,
-    cost: 14,
+    cost: 150,
     prerequisites: ['asc_prelude_slot_1'],
     effects: {preludeSlotsBonus: 1},
     position: {x: 5, y: 1},
     chainId: 'asc_prelude_slots',
     chainLevel: 2,
+  },
+  {
+    id: 'asc_prelude_slot_3',
+    name: 'Prelude Program III',
+    description: '+1 Prelude slot',
+    type: AscensionNodeType.BUFF,
+    cost: 1000,
+    prerequisites: ['asc_prelude_slot_2'],
+    effects: {preludeSlotsBonus: 1},
+    position: {x: 5, y: 1},
+    chainId: 'asc_prelude_slots',
+    chainLevel: 3,
   },
 
   // ── Branch 6: Rapid Prototyping (buff) ──────────────────────────────────
@@ -269,7 +353,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     displayName: 'Rapid Prototyping',
     description: '+25% card progress rate',
     type: AscensionNodeType.BUFF,
-    cost: 5,
+    cost: 1,
     prerequisites: [],
     effects: {cardProgressMultiplierBonus: 0.25},
     position: {x: 6, y: 0},
@@ -281,7 +365,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     name: 'Rapid Prototyping II',
     description: '+25% card progress rate',
     type: AscensionNodeType.BUFF,
-    cost: 8,
+    cost: 25,
     prerequisites: ['asc_progress_1'],
     effects: {cardProgressMultiplierBonus: 0.25},
     position: {x: 6, y: 1},
@@ -293,7 +377,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     name: 'Rapid Prototyping III',
     description: '+25% card progress rate',
     type: AscensionNodeType.BUFF,
-    cost: 12,
+    cost: 100,
     prerequisites: ['asc_progress_2'],
     effects: {cardProgressMultiplierBonus: 0.25},
     position: {x: 6, y: 2},
@@ -301,79 +385,16 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     chainLevel: 3,
   },
   {
-    id: 'asc_archivist',
-    name: 'Archivist Network',
+    id: 'asc_progress_4',
+    name: 'Rapid Prototyping IV',
     description: '+25% card progress rate',
     type: AscensionNodeType.BUFF,
-    cost: 18,
+    cost: 300,
     prerequisites: ['asc_progress_3'],
     effects: {cardProgressMultiplierBonus: 0.25},
     position: {x: 6, y: 3},
-  },
-
-  // ── Branch 7: Mentorship Program (buff) ───────────────────────────────────
-  // Escalating card-progress bonuses; maxing this branch is more aggressive
-  // than Rapid Prototyping alone, rewarding dedicated investment.
-  {
-    id: 'asc_mentor',
-    name: 'Mentorship Program I',
-    displayName: 'Mentorship Program',
-    description: '+20% card progress rate',
-    type: AscensionNodeType.BUFF,
-    cost: 5,
-    prerequisites: [],
-    effects: {cardProgressMultiplierBonus: 0.20},
-    position: {x: 7, y: 0},
-    chainId: 'asc_mentor',
-    chainLevel: 1,
-  },
-  {
-    id: 'asc_mentor_2',
-    name: 'Mentorship Program II',
-    description: '+25% card progress rate',
-    type: AscensionNodeType.BUFF,
-    cost: 8,
-    prerequisites: ['asc_mentor'],
-    effects: {cardProgressMultiplierBonus: 0.25},
-    position: {x: 7, y: 1},
-    chainId: 'asc_mentor',
-    chainLevel: 2,
-  },
-  {
-    id: 'asc_mentor_3',
-    name: 'Mentorship Program III',
-    description: '+30% card progress rate',
-    type: AscensionNodeType.BUFF,
-    cost: 12,
-    prerequisites: ['asc_mentor_2'],
-    effects: {cardProgressMultiplierBonus: 0.30},
-    position: {x: 7, y: 2},
-    chainId: 'asc_mentor',
-    chainLevel: 3,
-  },
-  {
-    id: 'asc_mentor_4',
-    name: 'Mentorship Program IV',
-    description: '+35% card progress rate',
-    type: AscensionNodeType.BUFF,
-    cost: 18,
-    prerequisites: ['asc_mentor_3'],
-    effects: {cardProgressMultiplierBonus: 0.35},
-    position: {x: 7, y: 3},
-    chainId: 'asc_mentor',
+    chainId: 'asc_progress',
     chainLevel: 4,
-  },
-  {
-    id: 'asc_mentor_5',
-    name: 'Mentorship Program V',
-    description: '+40% card progress rate',
-    type: AscensionNodeType.BUFF,
-    cost: 28,
-    prerequisites: ['asc_mentor_4'],
-    effects: {cardProgressMultiplierBonus: 0.40},
-    position: {x: 7, y: 4},
-    chainId: 'asc_mentor',
-    chainLevel: 5,
   },
 
   // ── Branch 8: Cycle Funding (buff) ────────────────────────────────────────
@@ -383,7 +404,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     displayName: 'Cycle Funding',
     description: '+1 starting upgrade point each ascension',
     type: AscensionNodeType.BUFF,
-    cost: 7,
+    cost: 1,
     prerequisites: [],
     effects: {upgradePointsBonus: 1},
     position: {x: 8, y: 0},
@@ -395,7 +416,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     name: 'Cycle Funding II',
     description: '+1 starting upgrade point each ascension',
     type: AscensionNodeType.BUFF,
-    cost: 12,
+    cost: 5,
     prerequisites: ['asc_cycle_1'],
     effects: {upgradePointsBonus: 1},
     position: {x: 8, y: 1},
@@ -407,13 +428,25 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     name: 'Cycle Funding III',
     description: '+1 starting upgrade point each ascension',
     type: AscensionNodeType.BUFF,
-    cost: 18,
+    cost: 15,
     prerequisites: ['asc_cycle_2'],
     effects: {upgradePointsBonus: 1},
     position: {x: 8, y: 2},
     chainId: 'asc_cycle_funding',
     chainLevel: 3,
   },
+  {
+    id: 'asc_cycle_4',
+    name: 'Cycle Funding IV',
+    description: '+1 starting upgrade point each ascension',
+    type: AscensionNodeType.BUFF,
+    cost: 50,
+    prerequisites: ['asc_cycle_3'],
+    effects: {upgradePointsBonus: 1},
+    position: {x: 8, y: 3},
+    chainId: 'asc_cycle_funding',
+    chainLevel: 4,
+  }, 
 
   // ── Branch 9: Corporate Outreach (buff) ───────────────────────────────────
   {
@@ -422,7 +455,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     displayName: 'Corporate Outreach',
     description: '+1 starting corporation option',
     type: AscensionNodeType.BUFF,
-    cost: 3,
+    cost: 1,
     prerequisites: [],
     effects: {corporationChoicesBonus: 1},
     position: {x: 9, y: 0},
@@ -434,7 +467,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     name: 'Corporate Outreach II',
     description: '+1 starting corporation option',
     type: AscensionNodeType.BUFF,
-    cost: 7,
+    cost: 25,
     prerequisites: ['asc_corp_1'],
     effects: {corporationChoicesBonus: 1},
     position: {x: 9, y: 1},
@@ -506,11 +539,11 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     id: 'asc_blueprint_1',
     name: 'Master Blueprint I',
     displayName: 'Master Blueprint',
-    description: '+1 card level to a chosen card each ascension',
+    description: 'Every card starts at level 1',
     type: AscensionNodeType.BUFF,
     cost: 28,
     prerequisites: ['asc_archivist', 'asc_cycle_3'],
-    effects: {ascensionCardLevelGrants: 1},
+    effects: {cardStartingLevel: 1},
     position: {x: 7, y: 4},
     chainId: 'asc_blueprint',
     chainLevel: 1,
@@ -518,14 +551,41 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
   {
     id: 'asc_blueprint_2',
     name: 'Master Blueprint II',
-    description: '+1 card level to your chosen card each ascension',
+    description: 'Every card starts at level 2',
     type: AscensionNodeType.BUFF,
     cost: 45,
     prerequisites: ['asc_blueprint_1'],
-    effects: {ascensionCardLevelGrants: 1},
+    effects: {cardStartingLevel: 2},
     position: {x: 7, y: 5},
     chainId: 'asc_blueprint',
     chainLevel: 2,
+  },
+
+  // ── Branch 12: Freebie (buff) ─────────────────────────────────────────────
+  {
+    id: 'asc_freebie',
+    name: 'Freebie',
+    description: '+25% XP multiplier (no penalty)',
+    type: AscensionNodeType.BUFF,
+    cost: 1,
+    prerequisites: [],
+    effects: {xpMultiplierBonus: 0.25},
+    position: {x: 10, y: 0},
+  },
+
+  // ── Branch 13: Extended Mandate (buff) ────────────────────────────────────
+  {
+    id: 'asc_mandate_1',
+    name: 'Extended Mandate I',
+    displayName: 'Extended Mandate',
+    description: '+1 Generation',
+    type: AscensionNodeType.BUFF,
+    cost: 14,
+    prerequisites: [],
+    effects: {generationBonus: 1},
+    position: {x: 11, y: 0},
+    chainId: 'asc_mandate',
+    chainLevel: 1,
   },
 ];
 
@@ -545,7 +605,7 @@ export function getEffectiveAscensionCost(baseCost: number, priorUnlockCount: nu
   if (priorUnlockCount <= 0) {
     return baseCost;
   }
-  return Math.ceil(baseCost * Math.pow(ASCENSION_COST_SCALING.PER_UNLOCK_MULTIPLIER, priorUnlockCount));
+  return Math.floor(baseCost * Math.pow(ASCENSION_COST_SCALING.PER_UNLOCK_MULTIPLIER, priorUnlockCount));
 }
 
 /** Cost to unlock a node next, based on current unlock order. */
@@ -592,7 +652,7 @@ export function emptyAscensionEffects(): AscensionEffects {
     upgradePointsBonus: 0,
     preludeSlotsBonus: 0,
     corporationChoicesBonus: 0,
-    ascensionCardLevelGrants: 0,
+    cardStartingLevel: 0,
   };
 }
 
@@ -615,14 +675,14 @@ export function computeAscensionEffects(unlockedNodes: ReadonlyArray<AscensionNo
     totals.upgradePointsBonus += node.effects.upgradePointsBonus ?? 0;
     totals.preludeSlotsBonus += node.effects.preludeSlotsBonus ?? 0;
     totals.corporationChoicesBonus += node.effects.corporationChoicesBonus ?? 0;
-    totals.ascensionCardLevelGrants += node.effects.ascensionCardLevelGrants ?? 0;
+    totals.cardStartingLevel = Math.max(totals.cardStartingLevel, node.effects.cardStartingLevel ?? 0);
   }
   return totals;
 }
 
-/** Free card levels granted when ascending with the current ascension tree. */
-export function getAscensionCardLevelGrants(unlockedNodes: ReadonlyArray<AscensionNodeId>): number {
-  return computeAscensionEffects(unlockedNodes).ascensionCardLevelGrants;
+/** Minimum starting level for all cards with the current ascension tree. */
+export function getCardStartingLevel(unlockedNodes: ReadonlyArray<AscensionNodeId>): number {
+  return computeAscensionEffects(unlockedNodes).cardStartingLevel;
 }
 
 /** The run card-progress multiplier for a given set of unlocked ascension nodes. */

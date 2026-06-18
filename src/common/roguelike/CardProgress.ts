@@ -4,9 +4,26 @@ import {CardName} from '../cards/CardName';
  * Per-card progression tracking for the roguelike system.
  *
  * A card levels up by being PLAYED a certain number of times (see
- * CARD_LEVEL_PLAY_THRESHOLDS). Each level grants 1 upgrade point, which the
- * player spends freely on that card's upgrades (see CardUpgrade.ts).
+ * playsForLevel). Each level grants 1 upgrade point, which the player spends
+ * freely on that card's upgrades (see CardUpgrade.ts). There is no maximum
+ * level — expensive cards need more levels to fully reduce their play cost.
  */
+
+/** Plays required to advance from level `level` to `level + 1`. */
+export function playsToAdvanceFromLevel(level: number): number {
+  return level + 2;
+}
+
+/**
+ * Cumulative plays required to reach `level` from scratch.
+ * Level 0 = 0 plays; each step adds one more play than the previous step.
+ */
+export function playsForLevel(level: number): number {
+  if (level <= 0) {
+    return 0;
+  }
+  return (level + 1) * (level + 2) / 2 - 1;
+}
 export interface CardProgress {
   /** Number of times this card has been played across all runs (drives level) */
   timesPlayed: number;
@@ -35,25 +52,13 @@ export interface CardProgress {
 }
 
 /**
- * Cumulative plays required to reach each level.
- * Index = level, value = total plays needed. Level 0 is the starting level.
+ * Legacy thresholds for levels 0–10 (matches the old fixed table).
+ * Prefer playsForLevel() for new code.
  */
-export const CARD_LEVEL_PLAY_THRESHOLDS: ReadonlyArray<number> = [
-  0,   // Level 0
-  2,   // Level 1
-  5,   // Level 2
-  9,   // Level 3
-  14,  // Level 4
-  20,  // Level 5
-  27,  // Level 6
-  35,  // Level 7
-  44,  // Level 8
-  54,  // Level 9
-  65,  // Level 10
-];
-
-/** Maximum attainable card level */
-export const MAX_CARD_LEVEL = CARD_LEVEL_PLAY_THRESHOLDS.length - 1;
+export const CARD_LEVEL_PLAY_THRESHOLDS: ReadonlyArray<number> = Array.from(
+  {length: 11},
+  (_, level) => playsForLevel(level),
+);
 
 /** Creates a new CardProgress with default values */
 export function createCardProgress(): CardProgress {
@@ -73,23 +78,27 @@ export function createCardProgress(): CardProgress {
 
 /** Calculate level from number of times played */
 export function calculateCardLevel(timesPlayed: number): number {
-  let level = 0;
-  for (let i = CARD_LEVEL_PLAY_THRESHOLDS.length - 1; i >= 0; i--) {
-    if (timesPlayed >= CARD_LEVEL_PLAY_THRESHOLDS[i]) {
-      level = i;
-      break;
-    }
+  if (timesPlayed <= 0) {
+    return 0;
   }
-  return level;
+  return Math.max(0, Math.floor((-3 + Math.sqrt(9 + 8 * timesPlayed)) / 2));
 }
 
-/** Plays needed to reach the next level, or undefined if at max level */
-export function playsToNextLevel(timesPlayed: number): number | undefined {
+/** Plays needed to reach the next level */
+export function playsToNextLevel(timesPlayed: number): number {
   const level = calculateCardLevel(timesPlayed);
-  if (level >= MAX_CARD_LEVEL) {
-    return undefined;
-  }
-  return CARD_LEVEL_PLAY_THRESHOLDS[level + 1] - timesPlayed;
+  return playsForLevel(level + 1) - timesPlayed;
+}
+
+/**
+ * Combined card-progress multiplier from upgrade-tree and ascension-tree bonuses.
+ * Each bonus is fractional (e.g. 0.25 = +25%).
+ */
+export function getCardProgressMultiplier(
+  upgradeBonus: number = 0,
+  ascensionBonus: number = 0,
+): number {
+  return 1.0 + upgradeBonus + ascensionBonus;
 }
 
 /**
@@ -103,17 +112,30 @@ export function applyCardProgressMultiplier(plays: number, multiplier: number): 
   return Math.max(plays, Math.round(plays * multiplier));
 }
 
+/** Ensure card progress meets the ascension minimum starting level. */
+export function applyCardStartingLevel(progress: CardProgress, startingLevel: number): CardProgress {
+  if (startingLevel <= 0) {
+    return progress;
+  }
+  const currentLevel = calculateCardLevel(progress.timesPlayed);
+  if (currentLevel >= startingLevel) {
+    return progress;
+  }
+  return grantCardLevels(progress, startingLevel - currentLevel);
+}
+
 /** Grant extra card levels without requiring additional plays. */
 export function grantCardLevels(progress: CardProgress, levelsToGrant: number): CardProgress {
   if (levelsToGrant <= 0) {
     return progress;
   }
-  const targetLevel = Math.min(MAX_CARD_LEVEL, progress.level + levelsToGrant);
-  const timesPlayed = Math.max(progress.timesPlayed, CARD_LEVEL_PLAY_THRESHOLDS[targetLevel]);
+  const currentLevel = calculateCardLevel(progress.timesPlayed);
+  const targetLevel = currentLevel + levelsToGrant;
+  const timesPlayed = Math.max(progress.timesPlayed, playsForLevel(targetLevel));
   return {
     ...progress,
     timesPlayed,
-    level: targetLevel,
+    level: calculateCardLevel(timesPlayed),
     upgrades: progress.upgrades ?? {},
   };
 }
