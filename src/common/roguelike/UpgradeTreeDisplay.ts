@@ -25,6 +25,7 @@ export const UPGRADE_CATEGORY_ORDER: ReadonlyArray<UpgradeCategory> = [
   UpgradeCategory.PRELUDES,
   UpgradeCategory.CARD_MANAGEMENT,
   UpgradeCategory.XP,
+  UpgradeCategory.EVENTS,
   UpgradeCategory.ASCENSION,
   UpgradeCategory.EXPANSIONS,
 ];
@@ -38,6 +39,7 @@ export const UPGRADE_TILE_ORDER: ReadonlyArray<string> = [
   'prelude_slots', 'prelude_choices',
   'card_draw', 'ban_slots', 'card_progress',
   'xp_mult', 'xp_param', 'xp_win', 'xp_streak',
+  'event_chance', 'event_reward',
   'ascension_unlock',
 ];
 
@@ -49,6 +51,7 @@ const UPGRADE_CATEGORY_LABELS: Record<UpgradeCategory, string> = {
   [UpgradeCategory.PRELUDES]: 'Preludes',
   [UpgradeCategory.CARD_MANAGEMENT]: 'Cards & Bans',
   [UpgradeCategory.XP]: 'XP Rewards',
+  [UpgradeCategory.EVENTS]: 'Random Events',
   [UpgradeCategory.EXPANSIONS]: 'Expansions',
   [UpgradeCategory.ASCENSION]: 'Ascension',
 };
@@ -61,6 +64,7 @@ const UPGRADE_CATEGORY_DESCRIPTIONS: Partial<Record<UpgradeCategory, string>> = 
   [UpgradeCategory.PRELUDES]: 'Unlock and expand prelude options.',
   [UpgradeCategory.CARD_MANAGEMENT]: 'More starting cards, wildcard ban slots, and faster card leveling.',
   [UpgradeCategory.XP]: 'Earn more profile XP from runs.',
+  [UpgradeCategory.EVENTS]: 'Boost trigger odds and salvage payouts for mid-run minigames like Mars Defense.',
   [UpgradeCategory.ASCENSION]: 'Unlock the permanent ascension tree.',
 };
 
@@ -272,6 +276,14 @@ export function formatUpgradeBonusTotal(bonusType: UpgradeBonusType, total: numb
   case UpgradeBonusType.XP_STREAK_BONUS: {
     const pct = Math.round(total * 100);
     return `+${pct}% streak bonus per win`;
+  }
+  case UpgradeBonusType.EVENT_CHANCE: {
+    const pct = Math.round(total * 100);
+    return `+${pct}% random event chance`;
+  }
+  case UpgradeBonusType.EVENT_REWARD: {
+    const pct = Math.round(total * 100);
+    return `+${pct}% event rewards`;
   }
   case UpgradeBonusType.UNLOCK_ASCENSION:
     return total > 0 ? 'Ascension tree unlocked' : '';

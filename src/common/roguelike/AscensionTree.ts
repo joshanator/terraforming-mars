@@ -73,6 +73,12 @@ export interface AscensionEffects {
   aresExpansionUnlocked: boolean;
   /** Unlocks the Pathfinders expansion in roguelike runs. */
   pathfindersExpansionUnlocked: boolean;
+  /** Extra starting M€ production. */
+  productionMCBonus: number;
+  /** Added per-generation random event chance (0.05 = +5%). */
+  eventChanceBonus: number;
+  /** Added random event reward multiplier (0.15 = +15%). */
+  eventRewardBonus: number;
 }
 
 /** Definition of an ascension tree node. */
@@ -718,12 +724,24 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     displayName: 'Extended Mandate',
     description: '+1 Generation',
     type: AscensionNodeType.BUFF,
-    cost: 14,
+    cost: 5,
     prerequisites: [],
     effects: {generationBonus: 1},
     position: {x: 11, y: 0},
     chainId: 'asc_mandate',
     chainLevel: 1,
+  },
+  {
+    id: 'asc_mandate_2',
+    name: 'Extended Mandate II',
+    description: '+1 Generation',
+    type: AscensionNodeType.BUFF,
+    cost: 12,
+    prerequisites: ['asc_mandate_1'],
+    effects: {generationBonus: 1},
+    position: {x: 11, y: 1},
+    chainId: 'asc_mandate',
+    chainLevel: 2,
   },
 
   // ── Branch 14: Expansion unlocks (buff) ─────────────────────────────────────
@@ -787,6 +805,53 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     effects: {pathfindersExpansionUnlocked: true, xpMultiplierBonus: 0.25},
     position: {x: 12, y: 5},
   },
+
+  // ── Branch 15: Terraforming Legacy (buff) ───────────────────────────────────
+  // Ascension-only starting TR. Base runs are tuned so a win needs this kind of
+  // permanent power on top of a well-developed upgrade tree.
+  ...[1, 3, 6, 10, 15].map((cost, i): AscensionNode => ({
+    id: `asc_legacy_${i + 1}`,
+    name: `Terraforming Legacy ${['I', 'II', 'III', 'IV', 'V'][i]}`,
+    ...(i === 0 ? {displayName: 'Terraforming Legacy'} : {}),
+    description: '+2 Starting TR (carries across ascensions)',
+    type: AscensionNodeType.BUFF,
+    cost,
+    prerequisites: i === 0 ? [] : [`asc_legacy_${i}`],
+    effects: {trBonus: 2},
+    position: {x: 13, y: i},
+    chainId: 'asc_legacy',
+    chainLevel: i + 1,
+  })),
+
+  // ── Branch 16: Orbital Industry (buff) ──────────────────────────────────────
+  ...[2, 5, 10].map((cost, i): AscensionNode => ({
+    id: `asc_industry_${i + 1}`,
+    name: `Orbital Industry ${['I', 'II', 'III'][i]}`,
+    ...(i === 0 ? {displayName: 'Orbital Industry'} : {}),
+    description: '+2 M€ production (carries across ascensions)',
+    type: AscensionNodeType.BUFF,
+    cost,
+    prerequisites: i === 0 ? [] : [`asc_industry_${i}`],
+    effects: {productionMCBonus: 2},
+    position: {x: 14, y: i},
+    chainId: 'asc_industry',
+    chainLevel: i + 1,
+  })),
+
+  // ── Branch 17: Defense Veterans (buff, random events) ───────────────────────
+  ...[2, 6].map((cost, i): AscensionNode => ({
+    id: `asc_defense_${i + 1}`,
+    name: `Defense Veterans ${['I', 'II'][i]}`,
+    ...(i === 0 ? {displayName: 'Defense Veterans'} : {}),
+    description: '+5% random event chance · +15% event rewards',
+    type: AscensionNodeType.BUFF,
+    cost,
+    prerequisites: i === 0 ? [] : [`asc_defense_${i}`],
+    effects: {eventChanceBonus: 0.05, eventRewardBonus: 0.15},
+    position: {x: 15, y: i},
+    chainId: 'asc_defense',
+    chainLevel: i + 1,
+  })),
 ];
 
 /** Get an ascension node by ID. */
@@ -850,6 +915,9 @@ export function emptyAscensionEffects(): AscensionEffects {
     turmoilExpansionUnlocked: false,
     aresExpansionUnlocked: false,
     pathfindersExpansionUnlocked: false,
+    productionMCBonus: 0,
+    eventChanceBonus: 0,
+    eventRewardBonus: 0,
   };
 }
 
@@ -882,6 +950,9 @@ export function computeAscensionEffects(unlockedNodes: ReadonlyArray<AscensionNo
     totals.turmoilExpansionUnlocked = totals.turmoilExpansionUnlocked || (node.effects.turmoilExpansionUnlocked ?? false);
     totals.aresExpansionUnlocked = totals.aresExpansionUnlocked || (node.effects.aresExpansionUnlocked ?? false);
     totals.pathfindersExpansionUnlocked = totals.pathfindersExpansionUnlocked || (node.effects.pathfindersExpansionUnlocked ?? false);
+    totals.productionMCBonus += node.effects.productionMCBonus ?? 0;
+    totals.eventChanceBonus += node.effects.eventChanceBonus ?? 0;
+    totals.eventRewardBonus += node.effects.eventRewardBonus ?? 0;
   }
   return totals;
 }

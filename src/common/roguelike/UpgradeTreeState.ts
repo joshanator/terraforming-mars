@@ -71,6 +71,8 @@ export interface ComputedUpgradeBonuses {
   xpParameterBonus: number;
   xpWinBonus: number;
   xpStreakBonus: number;
+  eventChanceBonus: number;
+  eventRewardBonus: number;
   ascensionUnlocked: boolean;
 }
 
@@ -104,6 +106,8 @@ export function calculateUpgradeBonuses(state: UpgradeTreeState): ComputedUpgrad
     xpParameterBonus: 0,
     xpWinBonus: 0,
     xpStreakBonus: 0,
+    eventChanceBonus: 0,
+    eventRewardBonus: 0,
     ascensionUnlocked: false,
   };
 
@@ -185,6 +189,12 @@ export function calculateUpgradeBonuses(state: UpgradeTreeState): ComputedUpgrad
       break;
     case UpgradeBonusType.XP_STREAK_BONUS:
       bonuses.xpStreakBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.EVENT_CHANCE:
+      bonuses.eventChanceBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.EVENT_REWARD:
+      bonuses.eventRewardBonus += node.bonusValue;
       break;
     case UpgradeBonusType.UNLOCK_ASCENSION:
       if (node.bonusValue > 0) {

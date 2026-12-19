@@ -32,6 +32,7 @@ import {getRoguelikeSettings, getMasteredCards, getRoguelikeLastGeneration} from
 import {ProfileManager} from '../roguelike/ProfileManager';
 import {getRunRelic} from '../../common/roguelike/RunRelics';
 import {ROGUELIKE_WIN_TR} from '../../common/roguelike/constants';
+import {computeEffectiveEventChance, computeEffectiveEventRewardMultiplier} from '../../common/roguelike/RunEvents';
 import {getLiveContractProgress} from '../roguelike/RunModifiers';
 import {escapeVelocityPenalty} from '../game/calculateVictoryPoints';
 import {providerId} from '@/server/server/auth/AuthUser';
@@ -177,7 +178,7 @@ export class Server {
       startingPlantsBonus: settings.upgradeBonuses.startingPlantsBonus,
       startingEnergyBonus: settings.upgradeBonuses.startingEnergyBonus,
       startingHeatBonus: settings.upgradeBonuses.startingHeatBonus,
-      productionMegacreditsBonus: settings.upgradeBonuses.productionMegacreditsBonus,
+      productionMegacreditsBonus: settings.upgradeBonuses.productionMegacreditsBonus + settings.ascension.effects.productionMCBonus,
       productionSteelBonus: settings.upgradeBonuses.productionSteelBonus,
       productionTitaniumBonus: settings.upgradeBonuses.productionTitaniumBonus,
       productionPlantsBonus: settings.upgradeBonuses.productionPlantsBonus,
@@ -197,6 +198,18 @@ export class Server {
       chosenRelics: chosenRelics.length > 0 ? chosenRelics : undefined,
       contracts: contracts.length > 0 ? contracts : undefined,
       seed: player?.roguelikeData?.seed,
+      pendingEvent: player?.roguelikeData?.pendingEvent,
+      eventChance: computeEffectiveEventChance(
+        settings.upgradeBonuses.eventChanceBonus,
+        settings.ascension.effects.eventChanceBonus,
+        Boolean(player?.roguelikeData?.debugEvents),
+      ),
+      eventRewardMultiplier: computeEffectiveEventRewardMultiplier(
+        settings.upgradeBonuses.eventRewardBonus,
+        settings.ascension.effects.eventRewardBonus,
+      ),
+      completedEventsCount: player?.roguelikeData?.completedEvents?.length ?? 0,
+      debugEvents: Boolean(player?.roguelikeData?.debugEvents),
     };
   }
 

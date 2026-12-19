@@ -34,6 +34,7 @@ import {StrongRandom} from '../../common/utils/Random';
 import {safeCast, isGameId, isPlayerId, isSpectatorId, SpaceId} from '../../common/Types';
 import {isIProjectCard} from '../cards/IProjectCard';
 import {buildRoguelikeGameOptions, pickRandomRoguelikeBoard, getRoguelikeSettings} from './RoguelikeGameSetup';
+import {resolvePendingRunEvent} from './RunModifiers';
 import {ProfileManager} from './ProfileManager';
 import {RunXPSummary} from '../../common/roguelike/XPReward';
 import {getLevel} from '../../common/roguelike/Leveling';
@@ -640,6 +641,11 @@ export function simulateSingleRun(options: {
   let stalled = false;
 
   while (game.phase !== Phase.END && steps < maxSteps) {
+    if (player.roguelikeData?.pendingEvent) {
+      // Simulate an average human arcade score (500–1700)
+      const simScore = 500 + game.rng.nextInt(1200);
+      resolvePendingRunEvent(game, player, player.roguelikeData.pendingEvent.id, simScore);
+    }
     const waiting = player.getWaitingFor();
     if (!waiting) {
       stalled = true;
@@ -836,6 +842,12 @@ export function autoInvestProfile(profileId: string, persona: PlaytestPersona): 
       }
       if (n.effects.preludeSlotsBonus) {
         return 200;
+      }
+      if ((n.effects.trBonus ?? 0) > 0) {
+        return 240;
+      }
+      if (n.effects.productionMCBonus) {
+        return 210;
       }
       if (n.type === 'buff') {
         return 150 - n.cost;

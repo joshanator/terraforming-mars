@@ -22,6 +22,7 @@ export const UpgradeCategory = {
   PRELUDES: 'preludes',
   CARD_MANAGEMENT: 'card_management',
   XP: 'xp',
+  EVENTS: 'events',
   EXPANSIONS: 'expansions',
   ASCENSION: 'ascension',
 } as const;
@@ -53,6 +54,8 @@ export const UpgradeBonusType = {
   XP_PARAMETER_BONUS: 'xp_parameter_bonus',
   XP_WIN_BONUS: 'xp_win_bonus',
   XP_STREAK_BONUS: 'xp_streak_bonus',
+  EVENT_CHANCE: 'event_chance',
+  EVENT_REWARD: 'event_reward',
   UNLOCK_ASCENSION: 'unlock_ascension',
   UNLOCK_EXPANSION: 'unlock_expansion',
 } as const;
@@ -1419,6 +1422,38 @@ export const UPGRADE_TREE: ReadonlyArray<UpgradeNode> = [
     chainId: 'xp_streak',
     chainLevel: 2,
   },
+
+  // ── Random Events (Orbital Defense & Salvage) ───────────────────────────
+
+  ...[1, 3, 6, 10].map((cost, i): UpgradeNode => ({
+    id: `event_chance_${i + 1}`,
+    name: `Orbital Radar Array ${['I', 'II', 'III', 'IV'][i]}`,
+    ...(i === 0 ? {displayName: 'Orbital Radar Array'} : {}),
+    description: '+5% per-generation chance to trigger a Random Event (Mars Defense)',
+    category: UpgradeCategory.EVENTS,
+    cost,
+    prerequisites: i === 0 ? [] : [`event_chance_${i}`],
+    bonusType: UpgradeBonusType.EVENT_CHANCE,
+    bonusValue: 0.05,
+    position: {x: 9, y: i},
+    chainId: 'event_chance',
+    chainLevel: i + 1,
+  })),
+
+  ...[2, 5, 9].map((cost, i): UpgradeNode => ({
+    id: `event_reward_${i + 1}`,
+    name: `Salvage Logistics ${['I', 'II', 'III'][i]}`,
+    ...(i === 0 ? {displayName: 'Salvage Logistics'} : {}),
+    description: '+15% resource rewards from Random Events',
+    category: UpgradeCategory.EVENTS,
+    cost,
+    prerequisites: i === 0 ? ['event_chance_1'] : [`event_reward_${i}`],
+    bonusType: UpgradeBonusType.EVENT_REWARD,
+    bonusValue: 0.15,
+    position: {x: 10, y: i},
+    chainId: 'event_reward',
+    chainLevel: i + 1,
+  })),
 
   // ── Ascension (capstone) ────────────────────────────────────────────────
 

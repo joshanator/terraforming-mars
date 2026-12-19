@@ -27,13 +27,35 @@
       <span v-if="game.roguelikeBonuses.xpMultiplier > 1" style="color: #8cf;" title="XP multiplier from ascension">x{{ game.roguelikeBonuses.xpMultiplier.toFixed(1) }} XP</span>
       <span v-if="game.roguelikeBonuses.startingUpgradePoints > 0" style="color: #8cf;" title="Bonus upgrade points at the start of each ascension cycle">+{{ game.roguelikeBonuses.startingUpgradePoints }} cycle pt{{ game.roguelikeBonuses.startingUpgradePoints === 1 ? '' : 's' }}</span>
       <span v-if="game.roguelikeBonuses.seed" style="color: #ffd580; font-size: 12px;" title="Deterministic run seed">Seed: {{ game.roguelikeBonuses.seed }}</span>
-      <button
-        v-if="game.phase !== 'end'"
-        @click="abortRoguelikeRun"
-        title="End run early and receive 50% of XP earned so far"
-        style="margin-left: auto; padding: 4px 10px; font-size: 12px; background: rgba(170,68,68,0.85); color: #fff; border: 1px solid #c66; border-radius: 4px; cursor: pointer;">
-        Abort Run
-      </button>
+      <span
+        v-if="game.roguelikeBonuses.eventChance !== undefined"
+        :style="game.roguelikeBonuses.debugEvents ? 'color: #d6a4ff; font-size: 12px; font-weight: 600;' : 'color: #9be7ff; font-size: 12px;'"
+        title="Per-generation chance to trigger a Random Event (Mars Defense)">
+        👾 Events: {{ Math.round(game.roguelikeBonuses.eventChance * 100) }}%{{ game.roguelikeBonuses.debugEvents ? ' (DEBUG)' : '' }}
+      </span>
+      <div v-if="game.phase !== 'end'" style="margin-left: auto; display: flex; gap: 6px; align-items: center;">
+        <button
+          type="button"
+          @click="toggleDebugEvents"
+          title="Debug mode: automatically trigger Mars Defense every generation and allow instant manual triggers"
+          :style="game.roguelikeBonuses.debugEvents ? 'padding: 4px 8px; font-size: 11px; background: rgba(160,80,255,0.45); color: #f0dcff; border: 1px solid #b57bff; border-radius: 4px; cursor: pointer;' : 'padding: 4px 8px; font-size: 11px; background: rgba(255,255,255,0.08); color: #bbb; border: 1px solid rgba(255,255,255,0.25); border-radius: 4px; cursor: pointer;'">
+          🐛 Debug: {{ game.roguelikeBonuses.debugEvents ? 'ON' : 'OFF' }}
+        </button>
+        <button
+          v-if="game.roguelikeBonuses.debugEvents"
+          type="button"
+          @click="triggerDebugEvent"
+          title="Immediately launch the Mars Defense Space Invaders event"
+          style="padding: 4px 9px; font-size: 11px; background: rgba(244,164,96,0.28); color: #ffe2b8; border: 1px solid #f4a460; border-radius: 4px; cursor: pointer; font-weight: 600;">
+          👾 Trigger Mars Defense
+        </button>
+        <button
+          @click="abortRoguelikeRun"
+          title="End run early and receive 50% of XP earned so far"
+          style="padding: 4px 10px; font-size: 12px; background: rgba(170,68,68,0.85); color: #fff; border: 1px solid #c66; border-radius: 4px; cursor: pointer;">
+          Abort Run
+        </button>
+      </div>
       <div
         v-if="game.roguelikeBonuses.chosenRelics && game.roguelikeBonuses.chosenRelics.length > 0"
         style="flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 6px; border-top: 1px solid rgba(244,164,96,0.25);">
@@ -59,6 +81,13 @@
         </span>
       </div>
     </div>
+
+    <MarsDefenseGame
+      v-if="game.roguelikeBonuses && game.roguelikeBonuses.pendingEvent && game.phase !== 'end'"
+      :event="game.roguelikeBonuses.pendingEvent"
+      :player-id="playerView.id"
+      @resolved="onRandomEventResolved"
+    />
 
     <div v-if="game.phase === 'end'">
       <div class="player-home-block">
@@ -242,6 +271,8 @@ import {setRoguelikeCardInfo} from '@/client/utils/RoguelikeCardInfo';
 import {roguelikeFetch} from '@/client/utils/firebaseAuth';
 import {setDocumentTitle} from '@/client/utils/documentTitle';
 import {vueRoot} from '@/client/components/vueRoot';
+import {paths} from '@/common/app/paths';
+import MarsDefenseGame from '@/client/components/roguelike/MarsDefenseGame.vue';
 
 type PlayerHomeModel = {
   showHand: boolean;
@@ -373,6 +404,7 @@ export default defineComponent({
     PurgeWarning,
     UndergroundTokens,
     KeyboardShortcuts,
+    MarsDefenseGame,
   },
   methods: {
     isPlayerActing(playerView: PlayerViewModel) : boolean {
@@ -420,6 +452,43 @@ export default defineComponent({
     rogueColor(value: number): string {
       const color = value > 0 ? '#7d7' : value < 0 ? '#e88' : '#ccc';
       return 'color: ' + color + ';';
+    },
+    async toggleDebugEvents() {
+      const next = !this.game.roguelikeBonuses?.debugEvents;
+      try {
+        localStorage.setItem('tm_roguelike_debug_events', next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      try {
+        const res = await roguelikeFetch(`/${paths.API_ROGUELIKE_DEBUG_EVENT}`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({playerId: this.playerView.id, action: 'toggle', enabled: next}),
+        });
+        if (res.ok) {
+          vueRoot(this).updatePlayer();
+        }
+      } catch (e) {
+        console.error('Error toggling debug events:', e);
+      }
+    },
+    async triggerDebugEvent() {
+      try {
+        const res = await roguelikeFetch(`/${paths.API_ROGUELIKE_DEBUG_EVENT}`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({playerId: this.playerView.id, action: 'trigger'}),
+        });
+        if (res.ok) {
+          vueRoot(this).updatePlayer();
+        }
+      } catch (e) {
+        console.error('Error triggering debug event:', e);
+      }
+    },
+    onRandomEventResolved() {
+      vueRoot(this).updatePlayer();
     },
     async abortRoguelikeRun() {
       if (!confirm('Are you sure you want to abort this run? You will receive 50% of the XP earned so far.')) {

@@ -24,8 +24,15 @@
             Clear
           </button>
         </div>
+        <label class="roguelike-play__debug-toggle" title="Auto-trigger Mars Defense every generation and show an instant trigger button in-game">
+          <input v-model="debugEvents" type="checkbox" @change="persistDebugEvents">
+          <span>🐛 Debug Mode: Auto-trigger Random Events (Mars Defense)</span>
+        </label>
       </div>
-      <button type="button" class="roguelike-play__start" @click="$emit('start', runSeed.trim() || undefined)">
+      <button
+        type="button"
+        class="roguelike-play__start"
+        @click="$emit('start', {seed: runSeed.trim() || undefined, debugEvents})">
         Start Roguelike Run
       </button>
     </div>
@@ -45,6 +52,10 @@
           <div class="roguelike-play__highlight">
             <span class="roguelike-play__highlight-label">Victory goal</span>
             <strong>{{ winTRTarget }} TR</strong>
+          </div>
+          <div class="roguelike-play__highlight">
+            <span class="roguelike-play__highlight-label">Random events / gen</span>
+            <strong>{{ Math.round(effectiveEventChance * 100) }}%{{ debugEvents ? ' (Debug)' : '' }}</strong>
           </div>
           <div v-if="xpMultiplier > 1" :style="bonusStyle(1)">
             XP multiplier: x{{ xpMultiplier.toFixed(1) }}
@@ -155,6 +166,7 @@
 import {defineComponent, PropType} from 'vue';
 import {ComputedUpgradeBonuses} from '@/common/roguelike/UpgradeTreeState';
 import {ROGUELIKE_WIN_TR} from '@/common/roguelike/constants';
+import {computeEffectiveEventChance} from '@/common/roguelike/RunEvents';
 
 type PlaySettings = {
   totalGenerations: number;
@@ -179,6 +191,9 @@ type PlaySettings = {
       turmoilExpansionUnlocked?: boolean;
       aresExpansionUnlocked?: boolean;
       pathfindersExpansionUnlocked?: boolean;
+      productionMCBonus?: number;
+      eventChanceBonus?: number;
+      eventRewardBonus?: number;
     };
   };
 };
@@ -213,8 +228,15 @@ export default defineComponent({
   },
   emits: ['start'],
   data() {
+    let savedDebug = false;
+    try {
+      savedDebug = localStorage.getItem('tm_roguelike_debug_events') === '1';
+    } catch {
+      savedDebug = false;
+    }
     return {
       runSeed: '',
+      debugEvents: savedDebug,
       winTRTarget: ROGUELIKE_WIN_TR,
     };
   },
@@ -247,8 +269,17 @@ export default defineComponent({
         xpParameterBonus: 0,
         xpWinBonus: 0,
         xpStreakBonus: 0,
+        eventChanceBonus: 0,
+        eventRewardBonus: 0,
         ascensionUnlocked: false,
       };
+    },
+    effectiveEventChance(): number {
+      return computeEffectiveEventChance(
+        this.bonuses.eventChanceBonus,
+        this.settings?.ascension?.effects.eventChanceBonus ?? 0,
+        this.debugEvents,
+      );
     },
     hasStartingResources(): boolean {
       const b = this.bonuses;
@@ -319,6 +350,13 @@ export default defineComponent({
     },
   },
   methods: {
+    persistDebugEvents(): void {
+      try {
+        localStorage.setItem('tm_roguelike_debug_events', this.debugEvents ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+    },
     applyDailySeed(): void {
       const today = new Date().toISOString().slice(0, 10);
       this.runSeed = `MARS-${today}`;
@@ -353,6 +391,21 @@ export default defineComponent({
   gap: 8px;
   margin-top: 10px;
   align-items: center;
+}
+
+.roguelike-play__debug-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(181, 123, 255, 0.45);
+  background: rgba(160, 80, 255, 0.12);
+  color: #e4ccff;
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
 }
 
 .roguelike-play__seed-input {

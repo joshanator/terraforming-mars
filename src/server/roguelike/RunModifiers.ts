@@ -20,6 +20,18 @@ import {
   RunContractProgress,
   evaluateAllContracts,
 } from '../../common/roguelike/RunContracts';
+import {
+  CompletedRunEvent,
+  PendingRunEvent,
+  RunEventReward,
+  RunEventType,
+  clampMarsDefenseScore,
+  computeEffectiveEventChance,
+  computeEffectiveEventRewardMultiplier,
+  computeMarsDefenseReward,
+  formatRunEventReward,
+} from '../../common/roguelike/RunEvents';
+import {getRoguelikeSettings} from './RoguelikeGameSetup';
 import {message} from '../logs/MessageBuilder';
 
 /**
@@ -188,4 +200,150 @@ export function getLiveContractProgress(game: IGame, player: IPlayer): RunContra
     return [];
   }
   return evaluateAllContracts(contractIds, collectContractMetrics(game, player));
+}
+
+/**
+ * Trigger a Mars Defense random event immediately on a solo roguelike game.
+ * Returns the newly created PendingRunEvent, or undefined if not applicable.
+ */
+export function triggerRandomEvent(
+  game: IGame,
+  options?: {forcedByDebug?: boolean},
+): PendingRunEvent | undefined {
+  if (!game.isSoloMode() || !game.gameOptions.roguelikeProfileId) {
+    return undefined;
+  }
+  const player = game.players[0];
+  if (!player?.roguelikeData) {
+    return undefined;
+  }
+  if (player.roguelikeData.pendingEvent) {
+    return player.roguelikeData.pendingEvent;
+  }
+
+  const settings = getRoguelikeSettings(game.gameOptions.roguelikeProfileId);
+  const rewardMultiplier = settings ?
+    computeEffectiveEventRewardMultiplier(
+      settings.upgradeBonuses.eventRewardBonus,
+      settings.ascension.effects.eventRewardBonus,
+    ) :
+    1;
+
+  const eventId = `evt_${game.id}_g${game.generation}_${Date.now().toString(36)}_${game.rng.nextInt(10000)}`;
+  const pending: PendingRunEvent = {
+    id: eventId,
+    type: RunEventType.MARS_DEFENSE,
+    generation: game.generation,
+    rewardMultiplier,
+    ...(options?.forcedByDebug ? {triggeredByDebug: true} : {}),
+  };
+
+  player.roguelikeData.pendingEvent = pending;
+  game.log('👾 Incoming Orbital Threat (Gen ${0}): Mars Defense initiated!', (b) => b.number(game.generation));
+  return pending;
+}
+
+/**
+ * Roll for a random event at the start of each action phase.
+ * Low base chance (6%) upgraded via Orbital Radar Array / Defense Veterans,
+ * or 100% every generation when `debugEvents` is enabled on the run.
+ */
+export function maybeTriggerRandomEvent(game: IGame): PendingRunEvent | undefined {
+  if (!game.isSoloMode() || !game.gameOptions.roguelikeProfileId) {
+    return undefined;
+  }
+  const player = game.players[0];
+  if (!player?.roguelikeData) {
+    return undefined;
+  }
+  if (player.roguelikeData.pendingEvent) {
+    return undefined;
+  }
+
+  const debugEvents = Boolean(player.roguelikeData.debugEvents);
+  const minGen = debugEvents ? 1 : 2;
+  if (game.generation < minGen) {
+    return undefined;
+  }
+
+  const triggered = player.roguelikeData.eventGensTriggered ?? [];
+  if (triggered.includes(game.generation)) {
+    return undefined;
+  }
+
+  const settings = getRoguelikeSettings(game.gameOptions.roguelikeProfileId);
+  const chance = computeEffectiveEventChance(
+    settings?.upgradeBonuses.eventChanceBonus ?? 0,
+    settings?.ascension.effects.eventChanceBonus ?? 0,
+    debugEvents,
+  );
+
+  // Mark generation as rolled so reloads/re-entries don't re-roll the same generation
+  triggered.push(game.generation);
+  player.roguelikeData.eventGensTriggered = triggered;
+
+  if (game.rng.next() >= chance) {
+    return undefined;
+  }
+
+  return triggerRandomEvent(game, {forcedByDebug: debugEvents});
+}
+
+/**
+ * Resolve a player's pending random event with a submitted score, grant tiered
+ * in-run rewards, clear the pending event, and log the result.
+ */
+export function resolvePendingRunEvent(
+  game: IGame,
+  player: IPlayer,
+  eventId: string,
+  rawScore: number,
+): {score: number; reward: RunEventReward; rewardSummary: string; completed: CompletedRunEvent} | undefined {
+  const pending = player.roguelikeData?.pendingEvent;
+  if (!pending || pending.id !== eventId || !player.roguelikeData) {
+    return undefined;
+  }
+
+  const score = clampMarsDefenseScore(rawScore);
+  const reward = computeMarsDefenseReward(score, pending.rewardMultiplier);
+  const rewardSummary = formatRunEventReward(reward);
+
+  if (reward.megacredits > 0) {
+    player.stock.add(Resource.MEGACREDITS, reward.megacredits, {log: true});
+  }
+  if (reward.steel > 0) {
+    player.stock.add(Resource.STEEL, reward.steel, {log: true});
+  }
+  if (reward.titanium > 0) {
+    player.stock.add(Resource.TITANIUM, reward.titanium, {log: true});
+  }
+  if (reward.plants > 0) {
+    player.stock.add(Resource.PLANTS, reward.plants, {log: true});
+  }
+  if (reward.heat > 0) {
+    player.stock.add(Resource.HEAT, reward.heat, {log: true});
+  }
+  if (reward.tr > 0) {
+    player.increaseTerraformRating(reward.tr, {log: true});
+  }
+
+  const completed: CompletedRunEvent = {
+    id: pending.id,
+    type: pending.type,
+    generation: pending.generation,
+    score,
+    tierLabel: reward.tierLabel,
+    rewardSummary,
+  };
+
+  const history = player.roguelikeData.completedEvents ?? [];
+  history.push(completed);
+  player.roguelikeData.completedEvents = history;
+  player.roguelikeData.pendingEvent = undefined;
+
+  game.log('🛡️ Mars Defense complete — Score ${0} (${1}): ${2}', (b) =>
+    b.number(score).string(reward.tierLabel).string(rewardSummary),
+  );
+
+  return {score, reward, rewardSummary, completed};
 }

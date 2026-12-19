@@ -15,6 +15,7 @@ import {GlobalParameter} from '../GlobalParameter';
 import {Tag} from '../cards/Tag';
 import {RunXPSummary} from '../roguelike/XPReward';
 import {RunContractProgress} from '../roguelike/RunContracts';
+import {PendingRunEvent} from '../roguelike/RunEvents';
 
 // Active roguelike run bonuses, shown in-game. Computed server-side so it
 // stays in sync with the values actually applied to the game.
@@ -48,6 +49,11 @@ export type RoguelikeBonusesModel = {
   chosenRelics?: Array<{id: string; name: string; description: string}>;
   contracts?: RunContractProgress[];
   seed?: string;
+  pendingEvent?: PendingRunEvent;
+  eventChance?: number;
+  eventRewardMultiplier?: number;
+  completedEventsCount?: number;
+  debugEvents?: boolean;
 };
 
 // Per-card roguelike progression info, keyed by card name. Used to render

@@ -217,7 +217,7 @@ export function applyRoguelikeStartingBonuses(
     startingPlantsBonus: settings.upgradeBonuses.startingPlantsBonus,
     startingEnergyBonus: settings.upgradeBonuses.startingEnergyBonus,
     startingHeatBonus: settings.upgradeBonuses.startingHeatBonus,
-    productionMegacreditsBonus: settings.upgradeBonuses.productionMegacreditsBonus,
+    productionMegacreditsBonus: settings.upgradeBonuses.productionMegacreditsBonus + settings.ascension.effects.productionMCBonus,
     productionSteelBonus: settings.upgradeBonuses.productionSteelBonus,
     productionTitaniumBonus: settings.upgradeBonuses.productionTitaniumBonus,
     productionPlantsBonus: settings.upgradeBonuses.productionPlantsBonus,

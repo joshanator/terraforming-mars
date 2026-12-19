@@ -163,6 +163,15 @@ export function formatAscensionEffectsSummary(effects: AscensionEffects): string
   if (effects.coloniesExpansionUnlocked) {
     parts.push('Colonies expansion');
   }
+  if ((effects.productionMCBonus ?? 0) !== 0) {
+    parts.push(formatSigned(effects.productionMCBonus, 'M€ production'));
+  }
+  if ((effects.eventChanceBonus ?? 0) !== 0) {
+    parts.push(`+${Math.round(effects.eventChanceBonus * 100)}% event chance`);
+  }
+  if ((effects.eventRewardBonus ?? 0) !== 0) {
+    parts.push(`+${Math.round(effects.eventRewardBonus * 100)}% event rewards`);
+  }
   return parts.join(' · ');
 }
 

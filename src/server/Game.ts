@@ -93,7 +93,7 @@ import {ICard} from './cards/ICard';
 import {generateGameName} from './GameName';
 import {XPCalculator} from './roguelike/XPCalculator';
 import {applyRoguelikeStartingBonuses, drawRoguelikeInitialCards, getRoguelikeCardDealCount, getRoguelikeCorporationCount, getRoguelikePreludeConfig, getRoguelikeLastGeneration, getBannedCards} from './roguelike/RoguelikeGameSetup';
-import {maybeQueueSupplyDrop} from './roguelike/RunModifiers';
+import {maybeQueueSupplyDrop, maybeTriggerRandomEvent} from './roguelike/RunModifiers';
 import {rollRunContracts} from '../common/roguelike/RunContracts';
 import {ROGUELIKE_WIN_TR} from '../common/roguelike/constants';
 import {RunXPSummary} from '../common/roguelike/XPReward';
@@ -1131,6 +1131,7 @@ export class Game implements IGame, Logger {
 
   public playerIsFinishedWithResearchPhase(player: IPlayer): void {
     maybeQueueSupplyDrop(this);
+    maybeTriggerRandomEvent(this);
     this.deferredActions.runAllFor(player, () => {
       this.researchedPlayers.add(player.id);
       if (this.researchedPlayers.size === this.players.length) {

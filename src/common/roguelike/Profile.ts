@@ -10,6 +10,7 @@ import {
 } from './AscensionPoints';
 import {RunRelicId} from './RunRelics';
 import {RunContractId} from './RunContracts';
+import {CompletedRunEvent, PendingRunEvent} from './RunEvents';
 
 /**
  * Player's persistent roguelike progression profile.
@@ -48,6 +49,14 @@ export interface RoguelikePlayerData {
   completedContracts?: RunContractId[];
   /** Optional deterministic run seed label */
   seed?: string;
+  /** Currently active random event awaiting minigame resolution */
+  pendingEvent?: PendingRunEvent;
+  /** Generations where a random event has already fired */
+  eventGensTriggered?: number[];
+  /** Completed random events this run */
+  completedEvents?: CompletedRunEvent[];
+  /** Debug mode: auto-trigger random events every generation & expose manual trigger */
+  debugEvents?: boolean;
 }
 
 /** Summary record of a completed roguelike run stored in profile.runHistory */

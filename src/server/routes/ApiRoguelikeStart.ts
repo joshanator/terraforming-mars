@@ -25,9 +25,9 @@ export class ApiRoguelikeStart extends Handler {
   public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
     try {
       const rawBody = await readBody(req);
-      let parsed: {profileId?: unknown; seed?: unknown};
+      let parsed: {profileId?: unknown; seed?: unknown; debugEvents?: unknown};
       try {
-        parsed = JSON.parse(rawBody) as {profileId?: unknown; seed?: unknown};
+        parsed = JSON.parse(rawBody) as {profileId?: unknown; seed?: unknown; debugEvents?: unknown};
       } catch {
         responses.badRequest(req, res, 'Invalid JSON body');
         return;
@@ -41,6 +41,7 @@ export class ApiRoguelikeStart extends Handler {
 
       const rawSeed = typeof parsed.seed === 'string' ? parsed.seed.trim().slice(0, MAX_SEED_LENGTH) : '';
       const seed = rawSeed.length > 0 ? rawSeed : undefined;
+      const debugEvents = parsed.debugEvents === true;
 
       const profile = await authorizeProfileAccess(req, res, profileId);
       if (!profile) {
@@ -69,8 +70,13 @@ export class ApiRoguelikeStart extends Handler {
       }
 
       const game = Game.newInstance(gameId, [player], player.id, spectatorId, gameOptions, rng);
-      if (seed && player.roguelikeData) {
-        player.roguelikeData.seed = seed;
+      if (player.roguelikeData) {
+        if (seed) {
+          player.roguelikeData.seed = seed;
+        }
+        if (debugEvents) {
+          player.roguelikeData.debugEvents = true;
+        }
       }
       ctx.gameLoader.add(game);
       ProfileManager.getInstance().setActiveRun(profileId, {
