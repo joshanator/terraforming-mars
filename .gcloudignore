@@ -23,3 +23,9 @@ vite.config.*
 vitest.config.*
 build/tests/
 build/**/*.map
+node_modules/firebase/
+node_modules/@firebase/
+node_modules/better-sqlite3/
+node_modules/typescript/
+node_modules/@types/
+
