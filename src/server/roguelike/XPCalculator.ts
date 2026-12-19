@@ -12,6 +12,9 @@ import {ProfileManager} from './ProfileManager';
 import {getRoguelikeSettings} from './RoguelikeGameSetup';
 import {RoguelikeProfile, createProfileStats} from '../../common/roguelike/Profile';
 import {getGlobalParameterMaximums} from '../../common/boards/GlobalParameterMaximums';
+import * as constants from '../../common/constants';
+import {CardType} from '../../common/cards/CardType';
+import {getLiveContractProgress} from './RunModifiers';
 
 /**
  * Calculates XP rewards at the end of a solo game.
@@ -75,7 +78,9 @@ export class XPCalculator {
     const vpb = player.getVictoryPoints();
 
     // Collect cards played (from playedCards tableau)
-    const cardsPlayedList: CardName[] = player.playedCards.asArray().map((card) => card.name);
+    const playedArray = player.playedCards.asArray();
+    const cardsPlayedList: CardName[] = playedArray.map((card) => card.name);
+    const corporationName = playedArray.find((card) => card.type === CardType.CORPORATION)?.name ?? 'None';
 
     // Count tiles placed by the player
     const tilesPlaced = game.board.spaces.filter((space) =>
@@ -88,11 +93,27 @@ export class XPCalculator {
     const oxygenMaxed = game.getOxygenLevel() >= max.oxygen;
     const oceansMaxed = game.board.getOceanSpaces().length >= max.oceans;
 
+    const tempSteps = Math.max(0, Math.floor((game.getTemperature() - constants.MIN_TEMPERATURE) / 2));
+    const oxygenSteps = Math.max(0, game.getOxygenLevel() - constants.MIN_OXYGEN_LEVEL);
+    const oceanSteps = game.board.getOceanSpaces().length;
+
     // Venus (if applicable)
     let venusMaxed = false;
+    let venusSteps = 0;
     if (game.gameOptions.expansions.venus) {
       venusMaxed = game.getVenusScaleLevel() >= max.venus;
+      venusSteps = Math.max(0, Math.floor((game.getVenusScaleLevel() - constants.MIN_VENUS_SCALE) / 2));
     }
+
+    const globalParameterSteps = tempSteps + oxygenSteps + oceanSteps + venusSteps;
+
+    // Evaluate per-run Mission Contracts
+    const contractProgress = getLiveContractProgress(game, player);
+    const completedList = contractProgress.filter((c) => c.completed);
+    if (player.roguelikeData) {
+      player.roguelikeData.completedContracts = completedList.map((c) => c.id);
+    }
+    const contractBonusXP = completedList.reduce((sum, c) => sum + c.xpBonus, 0);
 
     // Aborted runs never count as wins or extend win streaks.
     const won = aborted ? false : game.isSoloModeWin();
@@ -109,9 +130,18 @@ export class XPCalculator {
       oceansMaxed,
       venusMaxed,
       won,
+      aborted,
       winStreak,
       cardsPlayedList,
       generations: game.generation,
+      globalParameterSteps,
+      contractBonusXP,
+      contractsCompleted: completedList.length,
+      contractsTotal: contractProgress.length,
+      relicsChosen: [...(player.roguelikeData?.chosenRelics ?? [])],
+      boardName: game.gameOptions.boardName,
+      corporationName,
+      seed: player.roguelikeData?.seed,
     };
   }
 

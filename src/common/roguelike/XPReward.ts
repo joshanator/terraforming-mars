@@ -48,7 +48,11 @@ export interface XPReward {
   tilesPlacedXP: number;
   /** XP bonus for each completed global parameter */
   parameterBonusXP: number;
-  /** Base XP before win / streak multipliers (VP + cards + tiles + parameters) */
+  /** XP from individual global parameter steps raised during the run */
+  parameterStepsXP: number;
+  /** XP earned from completed Mission Contracts */
+  contractBonusXP: number;
+  /** Base XP before win / streak multipliers */
   baseXP: number;
   /** Multiplier applied to base XP when the run is a win (1 if lost) */
   winMultiplier: number;
@@ -92,11 +96,13 @@ export const XP_CONSTANTS = {
   /** Cards curve: ~20 cards played is good, ~35 is exceptional. */
   CARDS_XP_REFERENCE_COUNT: 20,
   CARDS_XP_REFERENCE_XP: 20,
-  /** Tiles curve: ~12 tiles placed is good, ~20 is exceptional. */
+  /** Tiles curve: ~8 tiles placed is good, ~20 is exceptional. */
   TILES_XP_REFERENCE_COUNT: 8,
   TILES_XP_REFERENCE_XP: 24,
   /** XP per completed global parameter (temp, oxygen, ocean) */
   XP_PER_PARAMETER: 50,
+  /** XP per individual global parameter step raised (rewards early terraforming progress) */
+  XP_PER_PARAMETER_STEP: 2,
   /** Multiplier applied to base XP when the run is a win */
   WIN_XP_MULTIPLIER: 2,
   /** Additional streak multiplier per consecutive win beyond the first */
@@ -117,11 +123,23 @@ export interface RunStats {
   oceansMaxed: boolean;
   venusMaxed: boolean;
   won: boolean;
+  /** Whether the player aborted this run early */
+  aborted?: boolean;
   /** Consecutive wins after this run (0 if the run was not a win) */
   winStreak: number;
   cardsPlayedList: CardName[];
   /** Number of generations completed in this run */
   generations?: number;
+  /** Total global parameter steps raised during the run (temp + oxygen + oceans + venus) */
+  globalParameterSteps?: number;
+  /** Bonus XP earned from completed Mission Contracts */
+  contractBonusXP?: number;
+  contractsCompleted?: number;
+  contractsTotal?: number;
+  relicsChosen?: string[];
+  boardName?: string;
+  corporationName?: string;
+  seed?: string;
 }
 
 /** Streak multiplier on base XP (2+ consecutive wins in the current ascension cycle). */
@@ -329,7 +347,9 @@ export function calculateXPReward(
   }
 
   const parameterBonusXP = completedParams * (XP_CONSTANTS.XP_PER_PARAMETER + upgradeXP.xpParameterBonus);
-  const baseXP = vpXP + cardsPlayedXP + tilesPlacedXP + parameterBonusXP;
+  const parameterStepsXP = Math.max(0, stats.globalParameterSteps ?? 0) * XP_CONSTANTS.XP_PER_PARAMETER_STEP;
+  const contractBonusXP = Math.max(0, stats.contractBonusXP ?? 0);
+  const baseXP = vpXP + cardsPlayedXP + tilesPlacedXP + parameterBonusXP + parameterStepsXP + contractBonusXP;
   const winMultiplier = stats.won ? XP_CONSTANTS.WIN_XP_MULTIPLIER + upgradeXP.xpWinBonus : 1;
   const winStreakMultiplier = calculateWinStreakMultiplier(stats.won, stats.winStreak, upgradeXP.xpStreakBonus);
 
@@ -348,6 +368,8 @@ export function calculateXPReward(
     cardsPlayedXP,
     tilesPlacedXP,
     parameterBonusXP,
+    parameterStepsXP,
+    contractBonusXP,
     baseXP,
     winMultiplier,
     winStreakMultiplier,

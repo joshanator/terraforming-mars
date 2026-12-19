@@ -28,8 +28,11 @@ import {cardsToModel, coloniesToModel} from './ModelUtils';
 import {toName} from '../../common/utils/utils';
 import {MAX_AWARDS, MAX_MILESTONES} from '../../common/constants';
 import {RoguelikeBonusesModel, RoguelikeCardInfoModel} from '../../common/models/GameModel';
-import {getRoguelikeSettings, getMasteredCards} from '../roguelike/RoguelikeGameSetup';
+import {getRoguelikeSettings, getMasteredCards, getRoguelikeLastGeneration} from '../roguelike/RoguelikeGameSetup';
 import {ProfileManager} from '../roguelike/ProfileManager';
+import {getRunRelic} from '../../common/roguelike/RunRelics';
+import {ROGUELIKE_WIN_TR} from '../../common/roguelike/constants';
+import {getLiveContractProgress} from '../roguelike/RunModifiers';
 import {escapeVelocityPenalty} from '../game/calculateVictoryPoints';
 import {providerId} from '@/server/server/auth/AuthUser';
 
@@ -155,6 +158,13 @@ export class Server {
     if (!settings) {
       return undefined;
     }
+    const player = game.players[0];
+    const chosenRelics = (player?.roguelikeData?.chosenRelics ?? [])
+      .map((id) => getRunRelic(id))
+      .filter((r): r is NonNullable<typeof r> => r !== undefined)
+      .map((r) => ({id: r.id, name: r.name, description: r.description}));
+    const contracts = player ? getLiveContractProgress(game, player) : [];
+
     return {
       baseTR: settings.baseTR,
       startingTR: settings.baseTR + settings.netTRBonus,
@@ -177,12 +187,16 @@ export class Server {
       preludeSlots: settings.preludeSlots,
       corporationChoices: settings.corporationChoices,
       cardCostIncrease: settings.cardCostIncrease,
-      totalGenerations: settings.totalGenerations,
+      totalGenerations: getRoguelikeLastGeneration(game.gameOptions),
       xpMultiplier: settings.ascension.xpMultiplier *
         settings.ascension.highestAscensionRecordXPMultiplier *
         settings.upgradeBonuses.xpMultiplier,
       startingUpgradePoints: settings.startingUpgradePoints,
       masteredCount: getMasteredCards(profileId).size,
+      winTRTarget: ROGUELIKE_WIN_TR,
+      chosenRelics: chosenRelics.length > 0 ? chosenRelics : undefined,
+      contracts: contracts.length > 0 ? contracts : undefined,
+      seed: player?.roguelikeData?.seed,
     };
   }
 

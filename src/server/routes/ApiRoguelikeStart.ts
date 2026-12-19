@@ -9,9 +9,15 @@ import {Request} from '../Request';
 import {Response} from '../Response';
 import {readBody} from './readBody';
 import {ProfileManager} from '../roguelike/ProfileManager';
-import {buildRoguelikeGameOptions, pickRandomRoguelikeBoard} from '../roguelike/RoguelikeGameSetup';
+import {
+  buildRoguelikeGameOptions,
+  createDeterministicRoguelikeRng,
+  pickRandomRoguelikeBoard,
+} from '../roguelike/RoguelikeGameSetup';
 import {StrongRandom} from '../../common/utils/Random';
 import {authorizeProfileAccess} from './ApiRoguelike';
+
+const MAX_SEED_LENGTH = 48;
 
 export class ApiRoguelikeStart extends Handler {
   public static readonly INSTANCE = new ApiRoguelikeStart();
@@ -19,9 +25,9 @@ export class ApiRoguelikeStart extends Handler {
   public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
     try {
       const rawBody = await readBody(req);
-      let parsed: {profileId?: unknown};
+      let parsed: {profileId?: unknown; seed?: unknown};
       try {
-        parsed = JSON.parse(rawBody) as {profileId?: unknown};
+        parsed = JSON.parse(rawBody) as {profileId?: unknown; seed?: unknown};
       } catch {
         responses.badRequest(req, res, 'Invalid JSON body');
         return;
@@ -32,6 +38,9 @@ export class ApiRoguelikeStart extends Handler {
         return;
       }
       const profileId = parsed.profileId;
+
+      const rawSeed = typeof parsed.seed === 'string' ? parsed.seed.trim().slice(0, MAX_SEED_LENGTH) : '';
+      const seed = rawSeed.length > 0 ? rawSeed : undefined;
 
       const profile = await authorizeProfileAccess(req, res, profileId);
       if (!profile) {
@@ -50,7 +59,7 @@ export class ApiRoguelikeStart extends Handler {
         playerId,
       );
 
-      const rng = StrongRandom.newInstance();
+      const rng = seed ? createDeterministicRoguelikeRng(seed) : StrongRandom.newInstance();
       const boardName = pickRandomRoguelikeBoard(rng);
 
       const gameOptions = buildRoguelikeGameOptions(profileId, boardName);
@@ -60,6 +69,9 @@ export class ApiRoguelikeStart extends Handler {
       }
 
       const game = Game.newInstance(gameId, [player], player.id, spectatorId, gameOptions, rng);
+      if (seed && player.roguelikeData) {
+        player.roguelikeData.seed = seed;
+      }
       ctx.gameLoader.add(game);
       ProfileManager.getInstance().setActiveRun(profileId, {
         gameId: game.id,
@@ -71,6 +83,7 @@ export class ApiRoguelikeStart extends Handler {
         id: game.id,
         playerId: player.id,
         url: `/player?id=${player.id}`,
+        seed,
       });
     } catch (error) {
       responses.internalServerError(req, res, error);

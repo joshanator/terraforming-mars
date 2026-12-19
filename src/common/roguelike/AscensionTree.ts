@@ -67,6 +67,12 @@ export interface AscensionEffects {
   venusExpansionUnlocked: boolean;
   /** Unlocks the Colonies expansion in roguelike runs. */
   coloniesExpansionUnlocked: boolean;
+  /** Unlocks the Turmoil expansion in roguelike runs. */
+  turmoilExpansionUnlocked: boolean;
+  /** Unlocks the Ares expansion in roguelike runs. */
+  aresExpansionUnlocked: boolean;
+  /** Unlocks the Pathfinders expansion in roguelike runs. */
+  pathfindersExpansionUnlocked: boolean;
 }
 
 /** Definition of an ascension tree node. */
@@ -751,6 +757,36 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     effects: {coloniesExpansionUnlocked: true},
     position: {x: 12, y: 2},
   },
+  {
+    id: 'asc_turmoil',
+    name: 'Political Mandate',
+    description: 'Unlock Turmoil expansion · +0.25 XP multiplier',
+    type: AscensionNodeType.BUFF,
+    cost: 10,
+    prerequisites: [],
+    effects: {turmoilExpansionUnlocked: true, xpMultiplierBonus: 0.25},
+    position: {x: 12, y: 3},
+  },
+  {
+    id: 'asc_ares',
+    name: 'Hazardous Frontier',
+    description: 'Unlock Ares expansion (hazards & adjacency) · +0.2 XP multiplier',
+    type: AscensionNodeType.BUFF,
+    cost: 10,
+    prerequisites: [],
+    effects: {aresExpansionUnlocked: true, xpMultiplierBonus: 0.2},
+    position: {x: 12, y: 4},
+  },
+  {
+    id: 'asc_pathfinders',
+    name: 'Planetary Tracks',
+    description: 'Unlock Pathfinders expansion · +0.25 XP multiplier',
+    type: AscensionNodeType.BUFF,
+    cost: 12,
+    prerequisites: [],
+    effects: {pathfindersExpansionUnlocked: true, xpMultiplierBonus: 0.25},
+    position: {x: 12, y: 5},
+  },
 ];
 
 /** Get an ascension node by ID. */
@@ -811,6 +847,9 @@ export function emptyAscensionEffects(): AscensionEffects {
     moonExpansionUnlocked: false,
     venusExpansionUnlocked: false,
     coloniesExpansionUnlocked: false,
+    turmoilExpansionUnlocked: false,
+    aresExpansionUnlocked: false,
+    pathfindersExpansionUnlocked: false,
   };
 }
 
@@ -840,6 +879,9 @@ export function computeAscensionEffects(unlockedNodes: ReadonlyArray<AscensionNo
     totals.moonExpansionUnlocked = totals.moonExpansionUnlocked || (node.effects.moonExpansionUnlocked ?? false);
     totals.venusExpansionUnlocked = totals.venusExpansionUnlocked || (node.effects.venusExpansionUnlocked ?? false);
     totals.coloniesExpansionUnlocked = totals.coloniesExpansionUnlocked || (node.effects.coloniesExpansionUnlocked ?? false);
+    totals.turmoilExpansionUnlocked = totals.turmoilExpansionUnlocked || (node.effects.turmoilExpansionUnlocked ?? false);
+    totals.aresExpansionUnlocked = totals.aresExpansionUnlocked || (node.effects.aresExpansionUnlocked ?? false);
+    totals.pathfindersExpansionUnlocked = totals.pathfindersExpansionUnlocked || (node.effects.pathfindersExpansionUnlocked ?? false);
   }
   return totals;
 }

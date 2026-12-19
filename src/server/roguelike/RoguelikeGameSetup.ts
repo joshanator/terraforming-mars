@@ -3,7 +3,7 @@ import {DEFAULT_GAME_OPTIONS, GameOptions} from '../game/GameOptions';
 import {DEFAULT_EXPANSIONS} from '../../common/cards/GameModule';
 import {BoardName} from '../../common/boards/BoardName';
 import {CardName} from '../../common/cards/CardName';
-import {Random} from '../../common/utils/Random';
+import {Random, StrongRandom} from '../../common/utils/Random';
 import {Deck} from '../cards/Deck';
 import {Logger} from '../logs/Logger';
 import {Named} from '../../common/Types';
@@ -14,6 +14,29 @@ import {getProfileHighestAscensionRecordXPMultiplier} from '../../common/rogueli
 import {getCardProgressMultiplier} from '../../common/roguelike/CardProgress';
 import {ROGUELIKE_BASE_TR, ROGUELIKE_BASE_STARTING_CARDS, ROGUELIKE_MAX_UPGRADE_PRELUDE_CHOICES} from '../../common/roguelike/constants';
 import * as constants from '../../common/constants';
+
+/**
+ * Create a deterministic StrongRandom instance from a user-supplied string seed
+ * (e.g. a Daily Mars Seed like "2026-12-19" or a custom challenge code).
+ */
+export function createDeterministicRoguelikeRng(seed: string): StrongRandom {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  let h3 = 0x85ebca6b;
+  let h4 = 0xc2b2ae35;
+  for (let i = 0; i < seed.length; i++) {
+    const ch = seed.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 16777619) >>> 0;
+    h2 = Math.imul(h2 ^ (ch + i), 2246822519) >>> 0;
+    h3 = Math.imul(h3 ^ (ch * 31), 3266489917) >>> 0;
+    h4 = ((h4 ^ h1 ^ h2 ^ h3) + 0x27d4eb2d) >>> 0;
+  }
+  const rng = new StrongRandom(h1, h2, h3, h4);
+  for (let i = 0; i < 15; i++) {
+    rng.next();
+  }
+  return rng;
+}
 
 /** Summary of the active ascension-tree effects for a run. */
 export interface AscensionSummary {
@@ -65,7 +88,7 @@ export interface RoguelikeGameSettings {
 }
 
 /** Base number of generations for a solo roguelike run before upgrades and ascension penalties. */
-export const ROGUELIKE_BASE_GENERATIONS = 8;
+export const ROGUELIKE_BASE_GENERATIONS = 10;
 
 /** A run can never be shortened below this many generations by ascension penalties. */
 export const ROGUELIKE_MIN_GENERATIONS = 4;
@@ -89,6 +112,9 @@ export function buildRoguelikeGameOptions(profileId: string, boardName: BoardNam
   const moon = effects.moonExpansionUnlocked;
   const venus = effects.venusExpansionUnlocked;
   const colonies = effects.coloniesExpansionUnlocked;
+  const turmoil = effects.turmoilExpansionUnlocked;
+  const ares = effects.aresExpansionUnlocked;
+  const pathfinders = effects.pathfindersExpansionUnlocked;
 
   return {
     ...DEFAULT_GAME_OPTIONS,
@@ -104,7 +130,9 @@ export function buildRoguelikeGameOptions(profileId: string, boardName: BoardNam
       venus,
       colonies,
       moon,
-      turmoil: false,
+      turmoil,
+      ares,
+      pathfinders,
     },
     // Expansion unlocks add modules and their rules only — never run length.
     requiresMoonTrackCompletion: moon,
@@ -368,16 +396,22 @@ export function getRoguelikePreludeConfig(gameOptions: GameOptions): {
  * change generation count.
  */
 export function getRoguelikeLastGeneration(gameOptions: GameOptions): number {
+  // Match upstream: Amazonis Planitia grants +1 generation in full-terraforming mode, not TR-target mode.
+  const amazonisBonus =
+    !gameOptions.soloTR &&
+    (gameOptions.boardName === BoardName.AMAZONIS_PLANITIA ||
+      gameOptions.boardName === BoardName.AMAZONIS_PLANITIA_FAN) ? 1 : 0;
+
   if (!gameOptions.roguelikeProfileId) {
-    return ROGUELIKE_BASE_GENERATIONS;
+    return ROGUELIKE_BASE_GENERATIONS + amazonisBonus;
   }
 
   const settings = getRoguelikeSettings(gameOptions.roguelikeProfileId);
   if (!settings) {
-    return ROGUELIKE_BASE_GENERATIONS;
+    return ROGUELIKE_BASE_GENERATIONS + amazonisBonus;
   }
 
-  return settings.totalGenerations;
+  return settings.totalGenerations + amazonisBonus;
 }
 
 /**

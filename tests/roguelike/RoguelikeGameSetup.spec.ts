@@ -93,33 +93,39 @@ describe('RoguelikeGameSetup', () => {
     (ProfileManager.getInstance() as unknown as {profiles: Map<string, unknown>}).profiles.set(profile.id, profile);
 
     const settings = getRoguelikeSettings(profile.id)!;
-    expect(settings.totalGenerations).eq(9);
+    expect(settings.totalGenerations).eq(11);
 
     profile.ascensionTree.unlockedNodes = ['asc_mandate_1'];
-    expect(getRoguelikeSettings(profile.id)!.totalGenerations).eq(10);
+    expect(getRoguelikeSettings(profile.id)!.totalGenerations).eq(12);
 
     profile.upgradeTree.unlockedNodes = [];
-    expect(getRoguelikeSettings(profile.id)!.totalGenerations).eq(9);
+    expect(getRoguelikeSettings(profile.id)!.totalGenerations).eq(11);
   });
 
   it('enables expansions from ascension unlocks when starting a run', () => {
     const profile = createProfile('expansion-test');
-    profile.ascensionTree.unlockedNodes = ['asc_moon', 'asc_venus', 'asc_colonies'];
+    profile.ascensionTree.unlockedNodes = ['asc_moon', 'asc_venus', 'asc_colonies', 'asc_turmoil', 'asc_ares', 'asc_pathfinders'];
     (ProfileManager.getInstance() as unknown as {profiles: Map<string, unknown>}).profiles.set(profile.id, profile);
 
     const gameOptions = buildRoguelikeGameOptions(profile.id, BoardName.THARSIS)!;
     expect(gameOptions.expansions.moon).eq(true);
     expect(gameOptions.expansions.venus).eq(true);
     expect(gameOptions.expansions.colonies).eq(true);
+    expect(gameOptions.expansions.turmoil).eq(true);
+    expect(gameOptions.expansions.ares).eq(true);
+    expect(gameOptions.expansions.pathfinders).eq(true);
     expect(gameOptions.requiresMoonTrackCompletion).eq(true);
     expect(gameOptions.requiresVenusTrackCompletion).eq(true);
-    expect(getRoguelikeSettings(profile.id)!.totalGenerations).eq(8);
+    expect(getRoguelikeSettings(profile.id)!.totalGenerations).eq(10);
 
     profile.ascensionTree.unlockedNodes = [];
     const baseOptions = buildRoguelikeGameOptions(profile.id, BoardName.THARSIS)!;
     expect(baseOptions.expansions.moon).eq(false);
     expect(baseOptions.expansions.venus).eq(false);
     expect(baseOptions.expansions.colonies).eq(false);
+    expect(baseOptions.expansions.turmoil).eq(false);
+    expect(baseOptions.expansions.ares).eq(false);
+    expect(baseOptions.expansions.pathfinders).eq(false);
     expect(baseOptions.requiresMoonTrackCompletion).eq(false);
     expect(baseOptions.requiresVenusTrackCompletion).eq(false);
   });
