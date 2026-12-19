@@ -2,6 +2,7 @@ import {existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync
 import * as path from 'path';
 import {
   RoguelikeProfile,
+  RoguelikeActiveRun,
   ProfileStats,
   createProfile,
   createProfileStats,
@@ -55,6 +56,8 @@ import {RunXPSummary} from '../../common/roguelike/XPReward';
 import {CardName} from '../../common/cards/CardName';
 import {CardType} from '../../common/cards/CardType';
 import {newCard} from '../createCard';
+import {FirestoreProfileStore, IProfileStore} from './FirestoreProfileStore';
+import {getFirebaseProjectId} from './FirebaseAuthVerifier';
 
 const defaultProfilesFolder = path.resolve(process.cwd(), './db/roguelike-profiles');
 const SAFE_PROFILE_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
@@ -77,17 +80,26 @@ function getCardMetadata(cardName: CardName): CardMetadata {
 }
 
 /**
- * Manages roguelike player profiles with JSON file persistence.
- * Each profile is stored as a separate JSON file.
+ * Manages roguelike player profiles with either Firestore persistence
+ * (when FIRESTORE_DATABASE_ID is set) or atomic JSON file persistence.
  */
 export class ProfileManager {
   private static instance: ProfileManager | undefined;
   private readonly profilesFolder: string;
+  private readonly store: IProfileStore | undefined;
   private profiles: Map<string, RoguelikeProfile> = new Map();
   private cardProgressIndex: Map<string, Map<CardName, CardProgress>> = new Map();
 
-  constructor(profilesFolder: string = defaultProfilesFolder) {
-    this.profilesFolder = path.resolve(profilesFolder);
+  constructor(profilesFolder?: string, store?: IProfileStore) {
+    this.profilesFolder = path.resolve(profilesFolder ?? defaultProfilesFolder);
+    if (store) {
+      this.store = store;
+    } else if (!profilesFolder && process.env.FIRESTORE_DATABASE_ID) {
+      this.store = new FirestoreProfileStore({
+        projectId: getFirebaseProjectId(),
+        databaseId: process.env.FIRESTORE_DATABASE_ID,
+      });
+    }
   }
 
   public static getInstance(): ProfileManager {
@@ -124,7 +136,21 @@ export class ProfileManager {
   }
 
   /** Initialize the profile manager and load existing profiles */
-  public initialize(): Promise<void> {
+  public async initialize(): Promise<void> {
+    if (this.store) {
+      console.log('Initializing roguelike profiles from Firestore');
+      const rawProfiles = await this.store.loadAll();
+      for (const raw of rawProfiles) {
+        if (isValidProfile(raw)) {
+          const migratedProfile = this.migrateProfile(raw);
+          this.profiles.set(migratedProfile.id, migratedProfile);
+          this.indexProfileCards(migratedProfile);
+        }
+      }
+      console.log(`Loaded ${this.profiles.size} roguelike profiles from Firestore`);
+      return;
+    }
+
     console.log(`Initializing roguelike profiles at ${this.profilesFolder}`);
 
     if (!existsSync(this.profilesFolder)) {
@@ -132,7 +158,13 @@ export class ProfileManager {
     }
 
     this.loadAllProfiles();
-    return Promise.resolve();
+  }
+
+  /** Flush any pending async persistence writes (used in tests/shutdown). */
+  public async flush(): Promise<void> {
+    if (this.store) {
+      await this.store.flush();
+    }
   }
 
   /** Load all profiles from disk */
@@ -184,6 +216,9 @@ export class ProfileManager {
   public reloadProfile(profileId: string): RoguelikeProfile | undefined {
     if (!ProfileManager.isSafeProfileId(profileId)) {
       return undefined;
+    }
+    if (this.store) {
+      return this.profiles.get(profileId);
     }
     const filePath = this.getFilename(profileId);
     if (!existsSync(filePath)) {
@@ -355,9 +390,17 @@ export class ProfileManager {
     return resolved;
   }
 
-  /** Save a profile atomically to disk */
+  /** Save a profile to Firestore (when configured) or atomically to disk */
   private saveProfile(profile: RoguelikeProfile): void {
     profile.updatedAt = Date.now();
+    this.profiles.set(profile.id, profile);
+    this.indexProfileCards(profile);
+
+    if (this.store) {
+      this.store.save(profile);
+      return;
+    }
+
     if (!existsSync(this.profilesFolder)) {
       mkdirSync(this.profilesFolder, {recursive: true});
     }
@@ -365,13 +408,14 @@ export class ProfileManager {
     const tmpPath = `${targetPath}.${process.pid}.tmp`;
     writeFileSync(tmpPath, JSON.stringify(profile));
     renameSync(tmpPath, targetPath);
-    this.profiles.set(profile.id, profile);
-    this.indexProfileCards(profile);
   }
 
-  /** Create a new profile */
-  public createProfile(name: string): RoguelikeProfile {
+  /** Create a new profile (optionally bound to a Firebase Auth ownerUid) */
+  public createProfile(name: string, ownerUid?: string): RoguelikeProfile {
     const profile = createProfile(name);
+    if (ownerUid) {
+      profile.ownerUid = ownerUid;
+    }
     this.saveProfile(profile);
     return profile;
   }
@@ -386,6 +430,42 @@ export class ProfileManager {
     return Array.from(this.profiles.values());
   }
 
+  /**
+   * List profiles visible to a caller:
+   * - Signed-in caller (ownerUid defined): profiles owned by ownerUid.
+   * - Anonymous/guest caller (ownerUid undefined): unclaimed profiles without an ownerUid.
+   */
+  public getProfilesForOwner(ownerUid?: string): RoguelikeProfile[] {
+    return Array.from(this.profiles.values()).filter((p) => {
+      if (ownerUid) {
+        return p.ownerUid === ownerUid;
+      }
+      return !p.ownerUid;
+    });
+  }
+
+  /** Attach an unclaimed guest profile to a signed-in user's UID */
+  public claimProfile(profileId: string, ownerUid: string): RoguelikeProfile | undefined {
+    const profile = this.profiles.get(profileId);
+    if (!profile || (profile.ownerUid && profile.ownerUid !== ownerUid)) {
+      return undefined;
+    }
+    profile.ownerUid = ownerUid;
+    this.saveProfile(profile);
+    return profile;
+  }
+
+  /** Record or clear an active in-progress run for cross-device resume */
+  public setActiveRun(profileId: string, activeRun: RoguelikeActiveRun | undefined): RoguelikeProfile | undefined {
+    const profile = this.profiles.get(profileId);
+    if (!profile) {
+      return undefined;
+    }
+    profile.activeRun = activeRun;
+    this.saveProfile(profile);
+    return profile;
+  }
+
   /** Delete a profile */
   public deleteProfile(profileId: string): boolean {
     const profile = this.profiles.get(profileId);
@@ -394,12 +474,16 @@ export class ProfileManager {
     }
 
     try {
+      this.profiles.delete(profileId);
+      this.cardProgressIndex.delete(profileId);
+      if (this.store) {
+        this.store.delete(profileId);
+        return true;
+      }
       const filePath = this.getFilename(profileId);
       if (existsSync(filePath)) {
         unlinkSync(filePath);
       }
-      this.profiles.delete(profileId);
-      this.cardProgressIndex.delete(profileId);
       return true;
     } catch (e) {
       console.error(`Error deleting profile ${profileId}:`, e);
@@ -461,6 +545,7 @@ export class ProfileManager {
     }
     ProfileManager.recordRunInStats(profile.stats, rewards.runStats);
     ProfileManager.recordRunInStats(profile.ascensionStats, rewards.runStats);
+    profile.activeRun = undefined;
 
     this.saveProfile(profile);
     return profile;

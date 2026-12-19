@@ -2,6 +2,7 @@ import {PostgreSQL} from './PostgreSQL';
 import {SQLite} from './SQLite';
 import {IDatabase} from './IDatabase';
 import {LocalFilesystem} from './LocalFilesystem';
+import {FirestoreDatabase} from './FirestoreDatabase';
 import {MetricsDelegate} from './MetricsDelegate';
 import {stringToBoolean} from './utils';
 
@@ -21,6 +22,10 @@ export class Database {
     if (process.env.POSTGRES_HOST !== undefined) {
       console.log('Connecting to Postgres database.');
       return new PostgreSQL();
+    }
+    if (process.env.FIRESTORE_DATABASE_ID) {
+      console.log(`Connecting to Firestore database (${process.env.FIRESTORE_DATABASE_ID}).`);
+      return new FirestoreDatabase();
     }
     if (stringToBoolean(process.env.LOCAL_FS_DB, false)) {
       console.log('Connecting to local filesystem database.');

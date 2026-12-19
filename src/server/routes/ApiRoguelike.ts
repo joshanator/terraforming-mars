@@ -5,10 +5,11 @@ import {Request} from '../Request';
 import {Response} from '../Response';
 import {readBody} from './readBody';
 import {ProfileManager} from '../roguelike/ProfileManager';
+import {extractRequestFirebaseUser} from '../roguelike/FirebaseAuthVerifier';
 import {CardName} from '../../common/cards/CardName';
 import {UpgradeNodeId} from '../../common/roguelike/UpgradeNode';
 import {AscensionNodeId} from '../../common/roguelike/AscensionTree';
-import {getAvailableAscensionPoints} from '../../common/roguelike/Profile';
+import {RoguelikeProfile, getAvailableAscensionPoints} from '../../common/roguelike/Profile';
 import {getLevel} from '../../common/roguelike/Leveling';
 import {getRoguelikeSettings} from '../roguelike/RoguelikeGameSetup';
 
@@ -36,7 +37,33 @@ function validateProfileName(name: unknown): string | undefined {
 }
 
 /**
- * GET /api/roguelike/profiles - List all profiles
+ * Verifies the caller is authorized to read/mutate the target profile.
+ * - Unclaimed profiles (no ownerUid) remain accessible for guest/local play.
+ * - Owned profiles require a verified Firebase Bearer token matching ownerUid.
+ */
+export async function authorizeProfileAccess(
+  req: Request,
+  res: Response,
+  profileId: string,
+): Promise<RoguelikeProfile | undefined> {
+  const profile = ProfileManager.getInstance().getProfile(profileId);
+  if (!profile) {
+    responses.notFound(req, res);
+    return undefined;
+  }
+  if (!profile.ownerUid) {
+    return profile;
+  }
+  const user = await extractRequestFirebaseUser(req);
+  if (!user || user.uid !== profile.ownerUid) {
+    responses.forbidden(req, res, 'Sign in as the profile owner to access this profile');
+    return undefined;
+  }
+  return profile;
+}
+
+/**
+ * GET /api/roguelike/profiles - List profiles visible to the caller
  */
 export class ApiRoguelikeProfiles extends Handler {
   public static readonly INSTANCE = new ApiRoguelikeProfiles();
@@ -45,11 +72,13 @@ export class ApiRoguelikeProfiles extends Handler {
     super();
   }
 
-  public override get(_req: Request, res: Response, _ctx: Context): Promise<void> {
-    const profiles = ProfileManager.getInstance().getAllProfiles();
+  public override async get(req: Request, res: Response, _ctx: Context): Promise<void> {
+    const user = await extractRequestFirebaseUser(req);
+    const profiles = ProfileManager.getInstance().getProfilesForOwner(user?.uid);
     const summaries = profiles.map((p) => ({
       id: p.id,
       name: p.name,
+      ownerUid: p.ownerUid,
       totalXP: p.totalXP,
       level: getLevel(p.totalXP),
       ascensionPoints: getAvailableAscensionPoints(p),
@@ -57,9 +86,9 @@ export class ApiRoguelikeProfiles extends Handler {
       ascensionNodes: p.ascensionTree?.unlockedNodes.length ?? 0,
       totalRuns: p.stats.totalRuns,
       totalWins: p.stats.totalWins,
+      activeRun: p.activeRun,
     }));
     responses.writeJson(res, summaries);
-    return Promise.resolve();
   }
 
   public override async post(req: Request, res: Response, _ctx: Context): Promise<void> {
@@ -70,7 +99,8 @@ export class ApiRoguelikeProfiles extends Handler {
       return;
     }
 
-    const profile = ProfileManager.getInstance().createProfile(validName);
+    const user = await extractRequestFirebaseUser(req);
+    const profile = ProfileManager.getInstance().createProfile(validName, user?.uid);
     responses.writeJson(res, profile);
   }
 }
@@ -85,27 +115,30 @@ export class ApiRoguelikeProfile extends Handler {
     super();
   }
 
-  public override get(req: Request, res: Response, ctx: Context): Promise<void> {
+  public override async get(req: Request, res: Response, ctx: Context): Promise<void> {
     const profileId = ctx.url.searchParams.get('id');
     if (!profileId) {
       responses.badRequest(req, res, 'missing id parameter');
-      return Promise.resolve();
+      return;
     }
 
-    const profile = ProfileManager.getInstance().getProfile(profileId);
+    const profile = await authorizeProfileAccess(req, res, profileId);
     if (!profile) {
-      responses.notFound(req, res);
-      return Promise.resolve();
+      return;
     }
 
     responses.writeJson(res, profile);
-    return Promise.resolve();
   }
 
   public override async put(req: Request, res: Response, ctx: Context): Promise<void> {
     const profileId = ctx.url.searchParams.get('id');
     if (!profileId) {
       responses.badRequest(req, res, 'missing id parameter');
+      return;
+    }
+
+    const existing = await authorizeProfileAccess(req, res, profileId);
+    if (!existing) {
       return;
     }
 
@@ -128,26 +161,45 @@ export class ApiRoguelikeProfile extends Handler {
     }
   }
 
-  public override post(req: Request, res: Response, ctx: Context): Promise<void> {
+  public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
     const profileId = ctx.url.searchParams.get('id');
     const action = ctx.url.searchParams.get('action');
 
     if (!profileId) {
       responses.badRequest(req, res, 'missing id parameter');
-      return Promise.resolve();
+      return;
+    }
+
+    if (action === 'claim') {
+      const user = await extractRequestFirebaseUser(req);
+      if (!user) {
+        responses.forbidden(req, res, 'Sign in to claim a profile');
+        return;
+      }
+      const claimed = ProfileManager.getInstance().claimProfile(profileId, user.uid);
+      if (!claimed) {
+        responses.forbidden(req, res, 'Profile not found or already claimed');
+        return;
+      }
+      responses.writeJson(res, claimed);
+      return;
+    }
+
+    const existing = await authorizeProfileAccess(req, res, profileId);
+    if (!existing) {
+      return;
     }
 
     if (action === 'delete') {
       const success = ProfileManager.getInstance().deleteProfile(profileId);
       if (!success) {
         responses.notFound(req, res);
-        return Promise.resolve();
+        return;
       }
       responses.writeJson(res, {success: true});
     } else {
       responses.badRequest(req, res, 'unknown action');
     }
-    return Promise.resolve();
   }
 }
 
@@ -165,6 +217,11 @@ export class ApiRoguelikeUpgrade extends Handler {
     const body = await parseJsonBody<{profileId?: string; nodeId?: UpgradeNodeId}>(req);
     if (!body?.profileId || !body?.nodeId) {
       responses.badRequest(req, res, 'missing profileId or nodeId');
+      return;
+    }
+
+    const existing = await authorizeProfileAccess(req, res, body.profileId);
+    if (!existing) {
       return;
     }
 
@@ -197,6 +254,11 @@ export class ApiRoguelikeBan extends Handler {
     const body = await parseJsonBody<{profileId?: string; cardName?: CardName; action?: 'ban' | 'unban'}>(req);
     if (!body?.profileId || !body?.cardName || !body?.action) {
       responses.badRequest(req, res, 'missing profileId, cardName, or action');
+      return;
+    }
+
+    const existing = await authorizeProfileAccess(req, res, body.profileId);
+    if (!existing) {
       return;
     }
 
@@ -241,6 +303,11 @@ export class ApiRoguelikeAscension extends Handler {
       return;
     }
 
+    const existing = await authorizeProfileAccess(req, res, body.profileId);
+    if (!existing) {
+      return;
+    }
+
     const result = ProfileManager.getInstance().unlockAscensionNode(body.profileId, body.nodeId);
     if (!result.success) {
       responses.badRequest(req, res, result.error ?? 'Unknown error');
@@ -270,6 +337,11 @@ export class ApiRoguelikeCardUpgrade extends Handler {
     const body = await parseJsonBody<{profileId?: string; cardName?: CardName; upgradeId?: string}>(req);
     if (!body?.profileId || !body?.cardName || !body?.upgradeId) {
       responses.badRequest(req, res, 'missing profileId, cardName, or upgradeId');
+      return;
+    }
+
+    const existing = await authorizeProfileAccess(req, res, body.profileId);
+    if (!existing) {
       return;
     }
 
@@ -306,6 +378,11 @@ export class ApiRoguelikeAscend extends Handler {
       return;
     }
 
+    const existing = await authorizeProfileAccess(req, res, body.profileId);
+    if (!existing) {
+      return;
+    }
+
     const result = ProfileManager.getInstance().ascend(body.profileId);
     if (!result.success) {
       responses.badRequest(req, res, result.error ?? 'Unknown error');
@@ -326,20 +403,24 @@ export class ApiRoguelikeSettings extends Handler {
     super();
   }
 
-  public override get(req: Request, res: Response, ctx: Context): Promise<void> {
+  public override async get(req: Request, res: Response, ctx: Context): Promise<void> {
     const profileId = ctx.url.searchParams.get('id');
     if (!profileId) {
       responses.badRequest(req, res, 'missing id parameter');
-      return Promise.resolve();
+      return;
+    }
+
+    const existing = await authorizeProfileAccess(req, res, profileId);
+    if (!existing) {
+      return;
     }
 
     const settings = getRoguelikeSettings(profileId);
     if (!settings) {
       responses.notFound(req, res);
-      return Promise.resolve();
+      return;
     }
 
     responses.writeJson(res, settings);
-    return Promise.resolve();
   }
 }

@@ -1,0 +1,187 @@
+{
+  "entities": {
+    "RoguelikeProfileDoc": {
+      "title": "Roguelike Profile Document",
+      "description": "Server-managed persistent roguelike profile with optional Firebase Auth ownerUid.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Profile identifier",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning player, or null for local/guest profiles",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Profile display name",
+          "maxLength": 40
+        },
+        "totalXP": {
+          "type": "number",
+          "description": "Cumulative XP earned on this profile"
+        },
+        "totalRuns": {
+          "type": "number",
+          "description": "Total runs completed"
+        },
+        "totalWins": {
+          "type": "number",
+          "description": "Total solo victories"
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Unix epoch ms of last update"
+        },
+        "profileJson": {
+          "type": "string",
+          "description": "Serialized RoguelikeProfile JSON payload",
+          "maxLength": 500000
+        }
+      },
+      "required": ["id", "name", "totalXP", "totalRuns", "totalWins", "updatedAt", "profileJson"]
+    },
+    "GameDoc": {
+      "title": "Terraforming Mars Game Document",
+      "description": "Server-authoritative serialized Terraforming Mars game state.",
+      "type": "object",
+      "properties": {
+        "gameId": {
+          "type": "string",
+          "description": "Game identifier",
+          "maxLength": 64
+        },
+        "lastSaveId": {
+          "type": "number",
+          "description": "Most recent save point index"
+        },
+        "players": {
+          "type": "number",
+          "description": "Number of players"
+        },
+        "participantIds": {
+          "type": "array",
+          "description": "Player and spectator IDs participating in the game"
+        },
+        "finished": {
+          "type": "boolean",
+          "description": "Whether the game has ended"
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Unix epoch ms of last save"
+        },
+        "gameJson": {
+          "type": "string",
+          "description": "SerializedGame JSON payload",
+          "maxLength": 900000
+        }
+      },
+      "required": ["gameId", "lastSaveId", "players", "participantIds", "finished", "updatedAt", "gameJson"]
+    },
+    "GameHistoryDoc": {
+      "title": "Game Save History Snapshot",
+      "description": "Server-authoritative historical save point for undo/reset.",
+      "type": "object",
+      "properties": {
+        "saveId": {
+          "type": "number",
+          "description": "Monotonic save index"
+        },
+        "gameJson": {
+          "type": "string",
+          "description": "SerializedGame JSON snapshot",
+          "maxLength": 900000
+        },
+        "savedAt": {
+          "type": "number",
+          "description": "Unix epoch ms when saved"
+        }
+      },
+      "required": ["saveId", "gameJson", "savedAt"]
+    },
+    "GameResultDoc": {
+      "title": "Completed Game Result",
+      "description": "Server-recorded summary of a finished game.",
+      "type": "object",
+      "properties": {
+        "gameId": {
+          "type": "string",
+          "description": "Game identifier",
+          "maxLength": 64
+        },
+        "players": {
+          "type": "number",
+          "description": "Player count"
+        },
+        "generations": {
+          "type": "number",
+          "description": "Final generation count"
+        },
+        "gameOptionsJson": {
+          "type": "string",
+          "description": "Serialized GameOptions JSON",
+          "maxLength": 50000
+        },
+        "scoresJson": {
+          "type": "string",
+          "description": "Serialized scores JSON",
+          "maxLength": 50000
+        },
+        "completedAt": {
+          "type": "number",
+          "description": "Unix epoch ms of completion"
+        }
+      },
+      "required": ["gameId", "players", "generations", "gameOptionsJson", "scoresJson", "completedAt"]
+    },
+    "SessionDoc": {
+      "title": "Auth Session Document",
+      "description": "Server-only session record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Session identifier",
+          "maxLength": 128
+        },
+        "expirationTimeMillis": {
+          "type": "number",
+          "description": "Unix epoch ms expiration timestamp"
+        },
+        "sessionJson": {
+          "type": "string",
+          "description": "Serialized session JSON",
+          "maxLength": 20000
+        }
+      },
+      "required": ["id", "expirationTimeMillis", "sessionJson"]
+    }
+  },
+  "firestore": {
+    "/roguelike_profiles/{profileId}": {
+      "schema": "RoguelikeProfileDoc",
+      "description": "Roguelike player progression profiles (server-written; owner-readable)."
+    },
+    "/tm_games/{gameId}": {
+      "schema": "GameDoc",
+      "description": "Active and completed Terraforming Mars games (server-only)."
+    },
+    "/tm_games/{gameId}/history/{saveId}": {
+      "schema": "GameHistoryDoc",
+      "description": "Game save snapshots for undo/reset (server-only)."
+    },
+    "/tm_results/{gameId}": {
+      "schema": "GameResultDoc",
+      "description": "Completed game results archive (server-only)."
+    },
+    "/tm_sessions/{sessionId}": {
+      "schema": "SessionDoc",
+      "description": "Server authentication sessions (server-only)."
+    }
+  }
+}

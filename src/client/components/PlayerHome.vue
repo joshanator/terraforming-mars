@@ -213,6 +213,7 @@ import {CardModel} from '@/common/models/CardModel';
 import {getCardOrThrow} from '../cards/ClientCardManifest';
 import {HomeMixin} from '@/client/mixins/HomeMixin';
 import {setRoguelikeCardInfo} from '@/client/utils/RoguelikeCardInfo';
+import {roguelikeFetch} from '@/client/utils/firebaseAuth';
 import {setDocumentTitle} from '@/client/utils/documentTitle';
 import {vueRoot} from '@/client/components/vueRoot';
 
@@ -399,7 +400,7 @@ export default defineComponent({
         return;
       }
       try {
-        const response = await fetch('/api/roguelike/abort', {
+        const response = await roguelikeFetch('/api/roguelike/abort', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({playerId: this.playerView.id}),

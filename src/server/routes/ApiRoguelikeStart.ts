@@ -11,6 +11,7 @@ import {readBody} from './readBody';
 import {ProfileManager} from '../roguelike/ProfileManager';
 import {buildRoguelikeGameOptions, pickRandomRoguelikeBoard} from '../roguelike/RoguelikeGameSetup';
 import {StrongRandom} from '../../common/utils/Random';
+import {authorizeProfileAccess} from './ApiRoguelike';
 
 export class ApiRoguelikeStart extends Handler {
   public static readonly INSTANCE = new ApiRoguelikeStart();
@@ -32,9 +33,8 @@ export class ApiRoguelikeStart extends Handler {
       }
       const profileId = parsed.profileId;
 
-      const profile = ProfileManager.getInstance().getProfile(profileId);
+      const profile = await authorizeProfileAccess(req, res, profileId);
       if (!profile) {
-        responses.badRequest(req, res, 'Profile not found');
         return;
       }
 
@@ -61,6 +61,11 @@ export class ApiRoguelikeStart extends Handler {
 
       const game = Game.newInstance(gameId, [player], player.id, spectatorId, gameOptions, rng);
       ctx.gameLoader.add(game);
+      ProfileManager.getInstance().setActiveRun(profileId, {
+        gameId: game.id,
+        playerId: player.id,
+        startedAt: Date.now(),
+      });
 
       responses.writeJson(res, {
         id: game.id,

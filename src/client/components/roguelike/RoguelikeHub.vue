@@ -2,7 +2,38 @@
   <div class="rl-hub">
     <div class="rl-hub__top-bar">
       <h1 class="rl-hub__brand">🚀 Terraforming Mars Roguelike</h1>
-      <a class="rl-hub__classic-link" href="/new-game">Classic TM →</a>
+      <div class="rl-hub__top-actions">
+        <div v-if="isFirebaseEnabled" class="rl-hub__auth-bar">
+          <template v-if="authUser">
+            <span class="rl-hub__auth-badge" :title="authUser.email ?? ''">
+              ☁️ {{ authUser.displayName || authUser.email || 'Signed in' }}
+            </span>
+            <button type="button" class="rl-hub__secondary-btn" @click="handleSignOut">
+              Sign out
+            </button>
+          </template>
+          <template v-else>
+            <button
+              type="button"
+              class="rl-hub__google-btn"
+              :disabled="authBusy"
+              @click="handleGoogleSignIn"
+            >
+              {{ authBusy ? 'Signing in...' : 'Sign in with Google' }}
+            </button>
+            <a
+              v-if="showExternalBrowserSignIn"
+              class="rl-hub__open-browser-link"
+              :href="standaloneSignInUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open in Browser to Sign In
+            </a>
+          </template>
+        </div>
+        <a class="rl-hub__classic-link" href="/new-game">Classic TM →</a>
+      </div>
     </div>
 
     <div v-if="statusNotice" class="rl-hub__notice" role="status">
@@ -12,7 +43,14 @@
 
     <!-- Profile Selection -->
     <div v-if="!selectedProfile">
-      <p class="rl-hub__subtitle">Solo roguelike with persistent progression</p>
+      <p class="rl-hub__subtitle">
+        <template v-if="authUser">
+          Cloud-synced roguelike profiles for {{ authUser.displayName || authUser.email }}
+        </template>
+        <template v-else>
+          Solo roguelike with persistent progression — sign in with Google to sync across devices
+        </template>
+      </p>
 
       <div class="rl-hub__create-row">
         <input
@@ -41,7 +79,10 @@
           @click="selectProfile(p)"
         >
           <div>
-            <div class="rl-hub__profile-name">{{ p.name }}</div>
+            <div class="rl-hub__profile-name">
+              {{ p.name }}
+              <span v-if="p.activeRun" class="rl-hub__active-pill">In-Progress Run</span>
+            </div>
             <div class="rl-hub__profile-meta">
               Level {{ profileLevel(p) }} | {{ p.totalXP }} XP | {{ p.ascensionNodes }} ascensions | {{ p.totalWins }}/{{ p.totalRuns }} wins
             </div>
@@ -76,6 +117,16 @@
       </div>
 
       <template v-else>
+        <div v-if="selectedProfile.activeRun" class="rl-hub__resume-banner">
+          <span>You have an active run in progress on this profile.</span>
+          <a
+            class="rl-hub__primary-btn rl-hub__resume-link"
+            :href="'/player?id=' + encodeURIComponent(selectedProfile.activeRun.playerId)"
+          >
+            Resume Active Run →
+          </a>
+        </div>
+
         <div class="rl-hub__dashboard-header">
           <div class="rl-hub__dashboard-identity">
             <span class="rl-hub__profile-heading">{{ selectedProfile.name }}</span>
@@ -180,14 +231,27 @@ import {computeAscensionEffects} from '@/common/roguelike/AscensionTree';
 import {getUpgradeableCards} from '@/common/roguelike/CardUpgradeQueue';
 import {
   RoguelikeProfile,
+  RoguelikeActiveRun,
   getAvailableUpgradePoints,
   getPendingAscensionPoints,
 } from '@/common/roguelike/Profile';
 import {ComputedUpgradeBonuses} from '@/common/roguelike/UpgradeTreeState';
+import {
+  FirebaseAuthUser,
+  getStandaloneSignInUrl,
+  isEmbeddedWebview,
+  isFirebaseConfigured,
+  roguelikeFetch,
+  signInWithGoogle,
+  signOutGoogle,
+  subscribeAuthState,
+  waitForAuthReady,
+} from '@/client/utils/firebaseAuth';
 
 interface ProfileSummary {
   id: string;
   name: string;
+  ownerUid?: string;
   totalXP: number;
   level: number;
   ascensionPoints: number;
@@ -195,6 +259,7 @@ interface ProfileSummary {
   ascensionNodes: number;
   totalRuns: number;
   totalWins: number;
+  activeRun?: RoguelikeActiveRun;
 }
 
 interface PlaySettingsModel {
@@ -233,6 +298,7 @@ function toProfileSummary(profile: RoguelikeProfile | ProfileSummary): ProfileSu
   return {
     id: full.id,
     name: full.name,
+    ownerUid: full.ownerUid,
     totalXP: full.totalXP,
     level: getLevel(full.totalXP),
     ascensionPoints: full.ascensionPoints ?? 0,
@@ -240,6 +306,7 @@ function toProfileSummary(profile: RoguelikeProfile | ProfileSummary): ProfileSu
     ascensionNodes: full.ascensionTree?.unlockedNodes.length ?? 0,
     totalRuns: full.stats?.totalRuns ?? 0,
     totalWins: full.stats?.totalWins ?? 0,
+    activeRun: full.activeRun,
   };
 }
 
@@ -264,6 +331,12 @@ export default defineComponent({
       settings: null as PlaySettingsModel | null,
       settingsRequestSeq: 0,
       statusNotice: '',
+      authUser: null as FirebaseAuthUser | null,
+      authBusy: false,
+      isFirebaseEnabled: isFirebaseConfigured(),
+      showExternalBrowserSignIn: isEmbeddedWebview(),
+      standaloneSignInUrl: getStandaloneSignInUrl(),
+      unsubscribeAuth: null as (() => void) | null,
       tabs: [
         {id: 'play' as RoguelikeTabId, label: 'Play'},
         {id: 'upgrades' as RoguelikeTabId, label: 'Upgrades'},
@@ -319,6 +392,20 @@ export default defineComponent({
     },
   },
   async mounted() {
+    this.authUser = await waitForAuthReady();
+    let lastUid = this.authUser?.uid ?? null;
+    this.unsubscribeAuth = subscribeAuthState((user) => {
+      const nextUid = user?.uid ?? null;
+      this.authUser = user;
+      if (nextUid !== lastUid) {
+        lastUid = nextUid;
+        this.selectedProfile = null;
+        this.settings = null;
+        this.showUpgradeQueue = false;
+        void this.loadProfiles();
+      }
+    });
+
     await this.loadProfiles();
     const profileId = new URLSearchParams(window.location.search).get('id');
     if (!profileId) {
@@ -329,9 +416,39 @@ export default defineComponent({
       await this.selectProfile(found);
     }
   },
+  beforeUnmount() {
+    this.unsubscribeAuth?.();
+    this.unsubscribeAuth = null;
+  },
   methods: {
     showNotice(message: string): void {
       this.statusNotice = message;
+    },
+    async handleGoogleSignIn(): Promise<void> {
+      this.authBusy = true;
+      this.statusNotice = '';
+      try {
+        const result = await signInWithGoogle();
+        if (result.user) {
+          this.authUser = result.user;
+          this.showExternalBrowserSignIn = false;
+          await this.loadProfiles();
+        } else if (result.errorMessage) {
+          if (result.needsExternalBrowser) {
+            this.showExternalBrowserSignIn = true;
+            this.showNotice('Pop-up sign-in was blocked. Use "Open in Browser to Sign In" to continue.');
+          } else {
+            this.showNotice('Sign-in failed: ' + result.errorMessage);
+          }
+        }
+      } finally {
+        this.authBusy = false;
+      }
+    },
+    async handleSignOut(): Promise<void> {
+      await signOutGoogle();
+      this.authUser = null;
+      this.clearProfile();
     },
     profileLevel(profile: ProfileSummary): number {
       return getLevel(profile.totalXP || 0);
@@ -341,7 +458,7 @@ export default defineComponent({
     },
     async loadProfiles(): Promise<void> {
       try {
-        const res = await fetch('/api/roguelike/profiles');
+        const res = await roguelikeFetch('/api/roguelike/profiles');
         if (res.ok) {
           const data = await res.json();
           this.profiles = Array.isArray(data) ? data.map(toProfileSummary) : [];
@@ -366,7 +483,7 @@ export default defineComponent({
         return;
       }
       try {
-        const res = await fetch('/api/roguelike/profiles', {
+        const res = await roguelikeFetch('/api/roguelike/profiles', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({name}),
@@ -389,7 +506,7 @@ export default defineComponent({
         return;
       }
       try {
-        const res = await fetch('/api/roguelike/profile?id=' + encodeURIComponent(profile.id) + '&action=delete', {
+        const res = await roguelikeFetch('/api/roguelike/profile?id=' + encodeURIComponent(profile.id) + '&action=delete', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
         });
@@ -410,7 +527,7 @@ export default defineComponent({
       this.statusNotice = '';
       let loaded: RoguelikeProfile;
       try {
-        const res = await fetch('/api/roguelike/profile?id=' + encodeURIComponent(profile.id));
+        const res = await roguelikeFetch('/api/roguelike/profile?id=' + encodeURIComponent(profile.id));
         if (!res.ok) {
           this.showNotice('Failed to load profile.');
           return;
@@ -437,7 +554,7 @@ export default defineComponent({
       const seq = ++this.settingsRequestSeq;
       const profileId = this.selectedProfile.id;
       try {
-        const res = await fetch('/api/roguelike/settings?id=' + encodeURIComponent(profileId));
+        const res = await roguelikeFetch('/api/roguelike/settings?id=' + encodeURIComponent(profileId));
         if (res.ok && seq === this.settingsRequestSeq && this.selectedProfile?.id === profileId) {
           this.settings = await res.json();
         }
@@ -450,7 +567,7 @@ export default defineComponent({
         return;
       }
       try {
-        const res = await fetch('/api/roguelike/upgrade', {
+        const res = await roguelikeFetch('/api/roguelike/upgrade', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({profileId: this.selectedProfile.id, nodeId}),
@@ -472,7 +589,7 @@ export default defineComponent({
         return;
       }
       try {
-        const res = await fetch('/api/roguelike/ascension', {
+        const res = await roguelikeFetch('/api/roguelike/ascension', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({profileId: this.selectedProfile.id, nodeId}),
@@ -506,7 +623,7 @@ export default defineComponent({
         return;
       }
       try {
-        const res = await fetch('/api/roguelike/ascend', {
+        const res = await roguelikeFetch('/api/roguelike/ascend', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({profileId: this.selectedProfile.id}),
@@ -555,7 +672,7 @@ export default defineComponent({
         return;
       }
       try {
-        const res = await fetch('/api/roguelike/card-upgrade', {
+        const res = await roguelikeFetch('/api/roguelike/card-upgrade', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({profileId: this.selectedProfile.id, cardName, upgradeId}),
@@ -576,7 +693,7 @@ export default defineComponent({
         return;
       }
       try {
-        const res = await fetch('/api/roguelike/ban', {
+        const res = await roguelikeFetch('/api/roguelike/ban', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({profileId: this.selectedProfile.id, cardName, action}),
@@ -597,7 +714,7 @@ export default defineComponent({
         return;
       }
       try {
-        const res = await fetch('/api/roguelike/start', {
+        const res = await roguelikeFetch('/api/roguelike/start', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({profileId: this.selectedProfile.id}),
@@ -876,6 +993,83 @@ export default defineComponent({
 
 .rl-hub__points-inline {
   color: #7d7;
+}
+
+.rl-hub__top-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.rl-hub__auth-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rl-hub__auth-badge {
+  font-size: 13px;
+  color: #cfe8ff;
+  background: rgba(66, 133, 244, 0.2);
+  border: 1px solid rgba(66, 133, 244, 0.45);
+  border-radius: 999px;
+  padding: 5px 12px;
+}
+
+.rl-hub__google-btn {
+  padding: 7px 14px;
+  background: #fff;
+  color: #1f1f1f;
+  border: 1px solid #dadce0;
+  border-radius: 4px;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.rl-hub__google-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.rl-hub__open-browser-link {
+  color: #8ab4f8;
+  font-size: 13px;
+  text-decoration: underline;
+}
+
+.rl-hub__active-pill {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(125, 221, 125, 0.2);
+  border: 1px solid #7d7;
+  color: #7d7;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.rl-hub__resume-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  background: rgba(125, 221, 125, 0.14);
+  border: 1px solid rgba(125, 221, 125, 0.5);
+  border-radius: 8px;
+  color: #e6ffe6;
+}
+
+.rl-hub__resume-link {
+  text-decoration: none;
+  display: inline-block;
 }
 
 @media (max-width: 640px) {
