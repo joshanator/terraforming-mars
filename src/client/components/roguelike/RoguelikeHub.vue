@@ -112,7 +112,7 @@
           :cards="upgradeQueueCards"
           @buy="buyCardUpgradeFromQueue"
           @skip="skipCardUpgrade"
-          @done="finishCardUpgradeQueue"
+          @skip-all="finishCardUpgradeQueue"
         />
       </div>
 

@@ -85,9 +85,21 @@
           </select>
         </label>
         <label class="rl-cards-tab__filter-label">
+          Min upgrade pts
+          <input
+            v-model.number="minUpgradePoints"
+            type="number"
+            min="0"
+            step="1"
+            class="rl-cards-tab__number-input"
+            title="Show only cards with at least this many available upgrade points (0 = all)"
+          >
+        </label>
+        <label class="rl-cards-tab__filter-label">
           Sort
           <select v-model="cardLevelSort" class="rl-cards-tab__select">
-            <option value="default">Upgrade points</option>
+            <option value="default">Upgrade points (high → low)</option>
+            <option value="points_asc">Upgrade points (low → high)</option>
             <option value="level_desc">Most levels</option>
             <option value="level_asc">Least levels</option>
           </select>
@@ -187,7 +199,8 @@ export default defineComponent({
       banDropdownSelection: '',
       cardSearch: '',
       cardTypeFilter: 'all' as 'all' | 'project' | 'corporation' | 'prelude',
-      cardLevelSort: 'default' as 'default' | 'level_desc' | 'level_asc',
+      minUpgradePoints: 0,
+      cardLevelSort: 'default' as 'default' | 'points_asc' | 'level_desc' | 'level_asc',
       visibleLimit: PAGE_SIZE,
       bannedOpen: false,
       pageSize: PAGE_SIZE,
@@ -198,6 +211,9 @@ export default defineComponent({
       this.visibleLimit = PAGE_SIZE;
     },
     cardTypeFilter() {
+      this.visibleLimit = PAGE_SIZE;
+    },
+    minUpgradePoints() {
       this.visibleLimit = PAGE_SIZE;
     },
     cardLevelSort() {
@@ -288,9 +304,12 @@ export default defineComponent({
     },
     sortCardProgressEntries(entries: ReadonlyArray<CardProgressItem>): Array<CardProgressItem> {
       const search = this.cardSearch.trim().toLowerCase();
+      const rawMin = Number(this.minUpgradePoints);
+      const minPts = Number.isFinite(rawMin) && rawMin > 0 ? Math.floor(rawMin) : 0;
       const filtered = entries
         .filter((cp) => this.matchesCardTypeFilter(cp.cardName))
-        .filter((cp) => search === '' || cp.cardName.toLowerCase().includes(search));
+        .filter((cp) => search === '' || cp.cardName.toLowerCase().includes(search))
+        .filter((cp) => minPts === 0 || getAvailablePoints(cp.progress, this.cardTypeFor(cp.cardName)) >= minPts);
 
       if (this.cardLevelSort === 'level_desc') {
         return [...filtered].sort((a, b) => {
@@ -302,6 +321,13 @@ export default defineComponent({
         return [...filtered].sort((a, b) => {
           const levelDiff = calculateCardLevel(a.progress.timesPlayed || 0) - calculateCardLevel(b.progress.timesPlayed || 0);
           return levelDiff !== 0 ? levelDiff : (a.progress.timesPlayed || 0) - (b.progress.timesPlayed || 0);
+        });
+      }
+      if (this.cardLevelSort === 'points_asc') {
+        return [...filtered].sort((a, b) => {
+          const ap = getAvailablePoints(a.progress, this.cardTypeFor(a.cardName));
+          const bp = getAvailablePoints(b.progress, this.cardTypeFor(b.cardName));
+          return ap !== bp ? ap - bp : a.cardName.localeCompare(b.cardName);
         });
       }
 
@@ -471,6 +497,15 @@ export default defineComponent({
 
 .rl-cards-tab__select {
   padding: 7px 10px;
+  background: #222;
+  color: white;
+  border: 1px solid #555;
+  border-radius: 4px;
+}
+
+.rl-cards-tab__number-input {
+  width: 64px;
+  padding: 7px 8px;
   background: #222;
   color: white;
   border: 1px solid #555;
