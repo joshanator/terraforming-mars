@@ -401,6 +401,17 @@ export function getRunRelic(id: RunRelicId): RunRelicDef | undefined {
   return RELIC_MAP.get(id);
 }
 
+const CUSTOM_CARD_RARITY_MAP = new Map<CardName, RelicRarity>(
+  RUN_RELICS
+    .filter((r): r is RunRelicDef & {unlockedCardName: CardName} => r.unlockedCardName !== undefined)
+    .map((r) => [r.unlockedCardName, r.rarity]),
+);
+
+/** Returns the Blueprint Relic rarity for custom roguelike cards added by relics, or undefined for standard cards. */
+export function getCustomCardRarity(cardName: CardName): RelicRarity | undefined {
+  return CUSTOM_CARD_RARITY_MAP.get(cardName);
+}
+
 /**
  * Compute rarity roll weights given total Luck (0 = base, 100+ = max shift).
  * Higher luck dramatically boosts Rare, Epic, and Legendary odds.

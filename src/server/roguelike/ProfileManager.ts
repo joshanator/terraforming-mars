@@ -32,6 +32,8 @@ import {
   getCardProgressMultiplier,
 } from '../../common/roguelike/CardProgress';
 import {
+  AutoUpgradeStrategy,
+  applyAutoCardUpgrade,
   purchaseCardUpgrade as purchaseCardUpgradeOnProgress,
   recomputeCardBonuses,
 } from '../../common/roguelike/CardUpgrade';
@@ -656,6 +658,55 @@ export class ProfileManager {
 
     this.saveProfile(profile);
     return {success: true};
+  }
+
+  /**
+   * Bulk auto-upgrade cards on a profile using a single-category strict strategy
+   * or smart 'auto' priority. Skips banned cards and leaves leftover points unspent
+   * when a specific upgrade category is chosen.
+   */
+  public autoUpgradeCards(
+    profileId: string,
+    strategy: AutoUpgradeStrategy,
+    cardNames?: ReadonlyArray<CardName>,
+  ): {success: boolean; cardsUpgraded: number; ranksPurchased: number; error?: string} {
+    const profile = this.profiles.get(profileId);
+    if (!profile) {
+      return {success: false, cardsUpgraded: 0, ranksPurchased: 0, error: 'Profile not found'};
+    }
+
+    const wildcardBanned = new Set<CardName>(profile.upgradeTree?.bannedCards ?? []);
+    const targetNames: ReadonlyArray<CardName> = cardNames && cardNames.length > 0 ?
+      cardNames :
+      profile.cardProgress.map((cp) => cp.cardName);
+
+    let cardsUpgraded = 0;
+    let ranksPurchased = 0;
+
+    for (const cardName of targetNames) {
+      const existing = getCardProgress(profile, cardName);
+      if (!existing || existing.canBan || wildcardBanned.has(cardName)) {
+        continue;
+      }
+      const progress = this.applyCardStartingLevel(profile, existing);
+      let card;
+      try {
+        card = newCard(cardName);
+      } catch {
+        continue;
+      }
+      const bought = applyAutoCardUpgrade(progress, strategy, card.type, card.cost);
+      if (bought > 0) {
+        setCardProgress(profile, cardName, progress);
+        cardsUpgraded++;
+        ranksPurchased += bought;
+      }
+    }
+
+    if (ranksPurchased > 0) {
+      this.saveProfile(profile);
+    }
+    return {success: true, cardsUpgraded, ranksPurchased};
   }
 
   /**

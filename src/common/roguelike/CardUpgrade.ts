@@ -285,3 +285,64 @@ export function purchaseCardUpgrade(
   recomputeCardBonuses(progress, cardType, cardCost);
   return {ok: true};
 }
+
+/**
+ * Strategy for Auto-Upgrade All / Max-Row spending.
+ * - 'auto': smart priority order (never buys ban_eligibility).
+ * - specific upgrade id: spends points ONLY on that exact upgrade, leaving
+ *   any leftover points unspent (never spilling into another category).
+ */
+export type AutoUpgradeStrategy =
+  | 'auto'
+  | 'cost_reduction'
+  | 'starting_cash'
+  | 'deck_priority'
+  | 'free_deck_purchase'
+  | 'mastery';
+
+export const AUTO_UPGRADE_STRATEGIES: ReadonlyArray<AutoUpgradeStrategy> = [
+  'auto',
+  'cost_reduction',
+  'starting_cash',
+  'deck_priority',
+  'free_deck_purchase',
+  'mastery',
+];
+
+const SMART_AUTO_ORDER: ReadonlyArray<string> = [
+  'cost_reduction',
+  'starting_cash',
+  'free_deck_purchase',
+  'mastery',
+  'deck_priority',
+];
+
+/**
+ * Spend available card upgrade points according to `strategy`, mutating `progress`.
+ * Returns the number of upgrade ranks purchased.
+ */
+export function applyAutoCardUpgrade(
+  progress: CardProgress,
+  strategy: AutoUpgradeStrategy,
+  cardType?: CardType,
+  cardCost?: number,
+): number {
+  const order = strategy === 'auto' ? SMART_AUTO_ORDER : [strategy];
+  let bought = 0;
+
+  for (const upgradeId of order) {
+    // Safety cap to prevent any infinite loop
+    let guard = 0;
+    while (guard < 100) {
+      guard++;
+      const res = purchaseCardUpgrade(progress, upgradeId, cardType, cardCost);
+      if (!res.ok) {
+        break;
+      }
+      bought++;
+    }
+  }
+
+  return bought;
+}
+

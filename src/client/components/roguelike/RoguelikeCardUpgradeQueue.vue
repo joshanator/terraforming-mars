@@ -49,6 +49,30 @@
       </button>
     </div>
 
+    <div v-if="filteredCards.length > 0" class="rl-upgrade-queue__auto-bar">
+      <label class="rl-upgrade-queue__control-label">
+        ⚡ Auto-Upgrade Target
+        <select v-model="autoStrategy" class="rl-upgrade-queue__select">
+          <option value="auto">✨ Auto (Smart Priority)</option>
+          <option value="cost_reduction">💰 Cost Reduction only (keep leftovers)</option>
+          <option value="starting_cash">💵 Starting Cash only (keep leftovers)</option>
+          <option value="deck_priority">🃏 Deck Priority only (keep leftovers)</option>
+          <option value="free_deck_purchase">🆓 Free Deck Purchase only (keep leftovers)</option>
+          <option value="mastery">★ Mastery only (keep leftovers)</option>
+        </select>
+      </label>
+      <button
+        type="button"
+        class="rl-upgrade-queue__auto-btn"
+        @click="triggerAutoUpgradeAll"
+      >
+        ⚡ Auto-Upgrade All ({{ filteredCards.length }})
+      </button>
+      <span class="rl-upgrade-queue__auto-hint">
+        {{ autoStrategy === 'auto' ? 'Spends points in smart priority order (never bans cards).' : 'Spends points ONLY on the selected upgrade — leftover points are kept.' }}
+      </span>
+    </div>
+
     <div v-if="filteredCards.length > 0" class="rl-upgrade-queue__grid">
       <RoguelikeCardUpgradeCard
         v-for="entry in filteredCards"
@@ -56,6 +80,7 @@
         :card-name="entry.cardName"
         :progress="entry.progress"
         @buy="$emit('buy', entry.cardName, $event)"
+        @buy-max="$emit('auto-upgrade', {strategy: $event, cardNames: [entry.cardName]})"
         @skip="$emit('skip', entry.cardName)"
       />
     </div>
@@ -72,7 +97,7 @@ import {CardProgressEntry} from '@/common/roguelike/CardUpgradeQueue';
 import {CardName} from '@/common/cards/CardName';
 import {CardType} from '@/common/cards/CardType';
 import {getCard} from '@/client/cards/ClientCardManifest';
-import {getAvailablePoints} from '@/common/roguelike/CardUpgrade';
+import {AutoUpgradeStrategy, getAvailablePoints} from '@/common/roguelike/CardUpgrade';
 
 export default defineComponent({
   name: 'RoguelikeCardUpgradeQueue',
@@ -83,12 +108,21 @@ export default defineComponent({
       required: true,
     },
   },
-  emits: ['buy', 'skip', 'skip-all'],
+  emits: ['buy', 'auto-upgrade', 'skip', 'skip-all'],
   data() {
     return {
       minUpgradePoints: 1,
       sortOrder: 'points_desc' as 'points_desc' | 'points_asc' | 'name_asc',
+      autoStrategy: 'auto' as AutoUpgradeStrategy,
     };
+  },
+  methods: {
+    triggerAutoUpgradeAll(): void {
+      this.$emit('auto-upgrade', {
+        strategy: this.autoStrategy,
+        cardNames: this.filteredCards.map((c) => c.cardName),
+      });
+    },
   },
   computed: {
     effectiveMinPoints(): number {
@@ -216,6 +250,38 @@ export default defineComponent({
   border-radius: 4px;
   font-size: 12px;
   cursor: pointer;
+}
+
+.rl-upgrade-queue__auto-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 6px;
+}
+
+.rl-upgrade-queue__auto-btn {
+  padding: 6px 14px;
+  background: linear-gradient(90deg, #0284c7, #2563eb);
+  color: #fff;
+  border: 1px solid #60a5fa;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.rl-upgrade-queue__auto-btn:hover {
+  filter: brightness(1.12);
+}
+
+.rl-upgrade-queue__auto-hint {
+  color: #93c5fd;
+  font-size: 12px;
 }
 
 .rl-upgrade-queue__grid {

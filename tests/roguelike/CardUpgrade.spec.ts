@@ -3,6 +3,7 @@ import {CardName} from '../../src/common/cards/CardName';
 import {CardType} from '../../src/common/cards/CardType';
 import {createCardProgress} from '../../src/common/roguelike/CardProgress';
 import {
+  applyAutoCardUpgrade,
   canPurchaseCardUpgrade,
   getAvailablePoints,
   getCardUpgradeMaxRank,
@@ -12,6 +13,7 @@ import {
   recomputeCardBonuses,
 } from '../../src/common/roguelike/CardUpgrade';
 import {grantCardLevels, calculateCardLevel} from '../../src/common/roguelike/CardProgress';
+import {getCustomCardRarity} from '../../src/common/roguelike/RunRelics';
 import {newCard} from '../../src/server/createCard';
 
 describe('CardUpgrade corporation and prelude starting cash', () => {
@@ -145,3 +147,41 @@ describe('CardUpgrade free deck purchase', () => {
     expect(result.reason).eq('Upgrade not available for this card type');
   });
 });
+
+describe('CardUpgrade auto-upgrade & relic card rarity', () => {
+  it('spends points ONLY on the selected category and keeps leftover points unspent', () => {
+    const cardCost = 3;
+    const progress = grantCardLevels(createCardProgress(), 8);
+    const bought = applyAutoCardUpgrade(progress, 'cost_reduction', CardType.ACTIVE, cardCost);
+
+    expect(bought).eq(3);
+    expect(progress.costReduction).eq(3);
+    expect(progress.deckPositionBonus).eq(0);
+    expect(progress.freeDeckPurchase).eq(false);
+    expect(progress.mastered).eq(false);
+    expect(progress.canBan).eq(false);
+    expect(getAvailablePoints(progress, CardType.ACTIVE)).eq(5);
+  });
+
+  it('spends points in smart priority order for auto mode without ever banning cards', () => {
+    const cardCost = 2;
+    const progress = grantCardLevels(createCardProgress(), 12);
+    const bought = applyAutoCardUpgrade(progress, 'auto', CardType.ACTIVE, cardCost);
+
+    expect(bought).eq(9); // 2 cost + 1 free (2pt) + 1 mastery (3pt) + 5 deck (5pt) = 12 pts
+    expect(progress.costReduction).eq(2);
+    expect(progress.freeDeckPurchase).eq(true);
+    expect(progress.mastered).eq(true);
+    expect(progress.deckPositionBonus).eq(5);
+    expect(progress.canBan).eq(false);
+    expect(getAvailablePoints(progress, CardType.ACTIVE)).eq(0);
+  });
+
+  it('maps Blueprint Relic custom cards to their Fortnite-style rarity tiers', () => {
+    expect(getCustomCardRarity(CardName.ORBITAL_SOLAR_HARVESTER)).eq('rare');
+    expect(getCustomCardRarity(CardName.BIO_GENESIS_VAULT)).eq('epic');
+    expect(getCustomCardRarity(CardName.MARTIAN_SINGULARITY_CORE)).eq('legendary');
+    expect(getCustomCardRarity(CardName.ALGAE)).eq(undefined);
+  });
+});
+

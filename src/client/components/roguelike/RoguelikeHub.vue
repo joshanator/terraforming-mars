@@ -111,6 +111,7 @@
         <RoguelikeCardUpgradeQueue
           :cards="upgradeQueueCards"
           @buy="buyCardUpgradeFromQueue"
+          @auto-upgrade="(payload) => autoUpgradeCards(payload.strategy, payload.cardNames, true)"
           @skip="skipCardUpgrade"
           @skip-all="finishCardUpgradeQueue"
         />
@@ -191,6 +192,7 @@
             v-else-if="activeTab === 'cards'"
             :profile="selectedProfile"
             @buy-upgrade="buyCardUpgrade"
+            @auto-upgrade="(payload) => autoUpgradeCards(payload.strategy, payload.cardNames, false)"
             @ban="(name) => setBanState(name, 'ban')"
             @unban="(name) => setBanState(name, 'unban')"
             @error="(msg) => showNotice(msg)"
@@ -689,6 +691,44 @@ export default defineComponent({
       } catch (e) {
         console.error('Failed to buy card upgrade:', e);
         this.showNotice('Failed to buy card upgrade.');
+      }
+    },
+    async autoUpgradeCards(strategy: string, cardNames: string[], fromQueue: boolean): Promise<void> {
+      if (!this.selectedProfile || cardNames.length === 0) {
+        return;
+      }
+      try {
+        const res = await roguelikeFetch('/api/roguelike/card-upgrade', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            profileId: this.selectedProfile.id,
+            mode: 'auto_all',
+            strategy,
+            cardNames,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.profile) {
+            this.selectedProfile = data.profile;
+          }
+          const ranks = Number(data.ranksPurchased ?? 0);
+          const cardsCount = Number(data.cardsUpgraded ?? 0);
+          if (ranks > 0) {
+            this.showNotice(`Auto-upgraded ${ranks} rank${ranks === 1 ? '' : 's'} across ${cardsCount} card${cardsCount === 1 ? '' : 's'}.`);
+          } else {
+            this.showNotice('No eligible upgrades could be purchased with the selected target.');
+          }
+          if (fromQueue && this.upgradeQueueCards.length === 0) {
+            this.finishCardUpgradeQueue();
+          }
+        } else {
+          this.showNotice('Auto-upgrade failed: ' + await res.text());
+        }
+      } catch (e) {
+        console.error('Failed to auto-upgrade cards:', e);
+        this.showNotice('Failed to auto-upgrade cards.');
       }
     },
     async setBanState(cardName: string, action: 'ban' | 'unban'): Promise<void> {

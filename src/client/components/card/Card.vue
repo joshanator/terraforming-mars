@@ -1,5 +1,5 @@
 <template>
-  <div class="card-container filter-div hover-hide-res" :class="cardClasses">
+  <div class="card-container filter-div hover-hide-res" :class="cardClasses" :style="cardContainerStyle">
     <div class="card-content-wrapper" v-i18n @mouseover="hovering = true" @mouseleave="hovering = false">
       <div v-if="!isStandardProject" class="card-cost-and-tags">
         <CardCost :amount="cost" :newCost="reducedCost" />
@@ -18,10 +18,15 @@
     <CardResourceCounter v-if="hasResourceType" :amount="resourceAmount" :type="resourceType" />
     <CardVictoryPoints v-if="cardMetadata.victoryPoints" :victoryPoints="cardMetadata.victoryPoints" />
     <CardExtraContent :card="card" />
+    <div v-if="customCardRarity"
+      :style="relicRarityBadgeStyle"
+      :title="relicRarityTitle">
+      {{ relicRarityLabel }}
+    </div>
     <div v-if="showRoguelikeProgressBadge"
       :style="roguelikeBadgeStyle"
       :title="roguelikeBadgeTitle">
-      L{{ roguelikeBadge!.level }} <span style="opacity: 0.85;">×{{ roguelikeBadge!.timesPlayed }}</span>
+      <span v-if="upgradeRankCount > 0" style="color: #fde047; margin-right: 2px;">✦</span>L{{ roguelikeBadge!.level }} <span style="opacity: 0.85;">×{{ roguelikeBadge!.timesPlayed }}</span>
     </div>
     <div v-if="roguelikeBonusChips.length > 0"
       style="position: absolute; bottom: 4px; left: 4px; right: 4px; z-index: 12; display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; pointer-events: none;">
@@ -61,6 +66,7 @@ import {CardRequirementDescriptor} from '@/common/cards/CardRequirementDescripto
 import {GameModule} from '@/common/cards/GameModule';
 import {getRoguelikeCardInfo} from '@/client/utils/RoguelikeCardInfo';
 import {RoguelikeCardInfoModel} from '@/common/models/GameModel';
+import {RELIC_RARITY_LABELS, RelicRarity, getCustomCardRarity} from '@/common/roguelike/RunRelics';
 
 
 export default defineComponent({
@@ -101,6 +107,12 @@ export default defineComponent({
       type: Boolean,
       required: false,
       default: false,
+    },
+    // Optional direct roguelike progression info (used outside live games, e.g. Cards tab).
+    roguelikeInfo: {
+      type: Object as () => RoguelikeCardInfoModel | undefined,
+      required: false,
+      default: undefined,
     },
   },
   data() {
@@ -224,7 +236,90 @@ export default defineComponent({
       return `board-cube board-cube--${this.cubeColor}`;
     },
     roguelikeBadge(): RoguelikeCardInfoModel | undefined {
-      return getRoguelikeCardInfo(this.card.name);
+      return this.roguelikeInfo ?? getRoguelikeCardInfo(this.card.name);
+    },
+    customCardRarity(): RelicRarity | undefined {
+      return getCustomCardRarity(this.card.name);
+    },
+    relicRarityLabel(): string {
+      const rarity = this.customCardRarity;
+      if (!rarity) {
+        return '';
+      }
+      const prefix = rarity === 'legendary' ? '★ ' : '◆ ';
+      return `${prefix}${RELIC_RARITY_LABELS[rarity].toUpperCase()} RELIC`;
+    },
+    relicRarityTitle(): string {
+      const rarity = this.customCardRarity;
+      if (!rarity) {
+        return '';
+      }
+      return `${RELIC_RARITY_LABELS[rarity]} Relic Blueprint Card`;
+    },
+    relicRarityBadgeStyle(): string {
+      const rarity = this.customCardRarity;
+      const base = 'position: absolute; top: -9px; left: 50%; transform: translateX(-50%); z-index: 14; ' +
+        'padding: 1px 7px; border-radius: 999px; font-size: 9px; font-weight: 800; letter-spacing: 0.6px; ' +
+        'white-space: nowrap; pointer-events: none; box-shadow: 0 2px 6px rgba(0,0,0,0.65); ';
+      switch (rarity) {
+      case 'common':
+        return base + 'background: #4b5563; color: #f3f4f6; border: 1px solid #9ca3af;';
+      case 'uncommon':
+        return base + 'background: #15803d; color: #dcfce7; border: 1px solid #4ade80;';
+      case 'rare':
+        return base + 'background: #1d4ed8; color: #dbeafe; border: 1px solid #60a5fa;';
+      case 'epic':
+        return base + 'background: #7e22ce; color: #f3e8ff; border: 1px solid #c084fc;';
+      case 'legendary':
+        return base + 'background: linear-gradient(90deg, #b45309, #f59e0b); color: #fffbeb; border: 1px solid #fde047;';
+      default:
+        return base;
+      }
+    },
+    upgradeRankCount(): number {
+      const badge = this.roguelikeBadge;
+      if (!badge) {
+        return 0;
+      }
+      return (badge.costReduction || 0) +
+        (badge.startingMegaCreditsBonus || 0) +
+        (badge.deckPositionBonus || 0) +
+        (badge.freeDeckPurchase ? 1 : 0) +
+        (badge.mastered ? 1 : 0);
+    },
+    cardContainerStyle(): string {
+      // Fortnite-style rarity colors for cards added to the deck by Blueprint Relics
+      const rarity = this.customCardRarity;
+      if (rarity) {
+        switch (rarity) {
+        case 'common':
+          return 'box-shadow: 0 0 0 2px #9ca3af, 0 0 10px rgba(156,163,175,0.45); border-radius: 10px;';
+        case 'uncommon':
+          return 'box-shadow: 0 0 0 2px #22c55e, 0 0 12px rgba(34,197,94,0.55); border-radius: 10px;';
+        case 'rare':
+          return 'box-shadow: 0 0 0 2.5px #3b82f6, 0 0 15px rgba(59,130,246,0.68); border-radius: 10px;';
+        case 'epic':
+          return 'box-shadow: 0 0 0 2.5px #a855f7, 0 0 16px rgba(168,85,247,0.72); border-radius: 10px;';
+        case 'legendary':
+          return 'box-shadow: 0 0 0 3px #f59e0b, 0 0 18px rgba(245,158,11,0.82); border-radius: 10px;';
+        }
+      }
+      // Visual upgrade hue/glow around upgraded standard cards
+      const badge = this.roguelikeBadge;
+      if (!badge) {
+        return '';
+      }
+      if (badge.mastered) {
+        return 'box-shadow: 0 0 0 2.5px #f59e0b, 0 0 14px rgba(245,158,11,0.58); border-radius: 10px;';
+      }
+      const ranks = this.upgradeRankCount;
+      if (ranks >= 4) {
+        return 'box-shadow: 0 0 0 2px #2dd4bf, 0 0 13px rgba(45,212,191,0.52); border-radius: 10px;';
+      }
+      if (ranks >= 1) {
+        return 'box-shadow: 0 0 0 2px #4ade80, 0 0 9px rgba(74,222,128,0.42); border-radius: 10px;';
+      }
+      return '';
     },
     showRoguelikeProgressBadge(): boolean {
       const badge = this.roguelikeBadge;
@@ -299,9 +394,15 @@ export default defineComponent({
       return title;
     },
     roguelikeBadgeStyle(): string {
-      const base = 'position: absolute; top: 2px; right: 2px; z-index: 12; padding: 1px 4px; ' +
-        'border-radius: 3px; font-size: 9px; font-weight: bold; line-height: 1.2; pointer-events: none; ' +
-        'box-shadow: 0 0 2px rgba(0,0,0,0.6);';
+      const base = 'position: absolute; top: 2px; right: 2px; z-index: 12; padding: 1px 5px; ' +
+        'border-radius: 4px; font-size: 9px; font-weight: bold; line-height: 1.2; pointer-events: none; ' +
+        'box-shadow: 0 0 3px rgba(0,0,0,0.7);';
+      if (this.roguelikeBadge?.mastered) {
+        return base + 'background: rgba(180,83,9,0.94); color: #fef3c7; border: 1px solid #fbbf24;';
+      }
+      if (this.upgradeRankCount > 0) {
+        return base + 'background: rgba(16,60,46,0.94); color: #6ee7b7; border: 1px solid #34d399;';
+      }
       return base + 'background: rgba(20,20,30,0.9); color: #7d7;';
     },
   },

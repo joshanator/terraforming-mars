@@ -11,6 +11,7 @@ import {UpgradeNodeId} from '../../common/roguelike/UpgradeNode';
 import {AscensionNodeId} from '../../common/roguelike/AscensionTree';
 import {RoguelikeProfile, getAvailableAscensionPoints} from '../../common/roguelike/Profile';
 import {getLevel} from '../../common/roguelike/Leveling';
+import {AutoUpgradeStrategy, AUTO_UPGRADE_STRATEGIES} from '../../common/roguelike/CardUpgrade';
 import {getRoguelikeSettings} from '../roguelike/RoguelikeGameSetup';
 
 const MAX_PROFILE_NAME_LENGTH = 40;
@@ -334,14 +335,50 @@ export class ApiRoguelikeCardUpgrade extends Handler {
   }
 
   public override async post(req: Request, res: Response, _ctx: Context): Promise<void> {
-    const body = await parseJsonBody<{profileId?: string; cardName?: CardName; upgradeId?: string}>(req);
-    if (!body?.profileId || !body?.cardName || !body?.upgradeId) {
-      responses.badRequest(req, res, 'missing profileId, cardName, or upgradeId');
+    const body = await parseJsonBody<{
+      profileId?: string;
+      cardName?: CardName;
+      upgradeId?: string;
+      mode?: 'single' | 'auto_all';
+      strategy?: AutoUpgradeStrategy;
+      cardNames?: CardName[];
+    }>(req);
+    if (!body?.profileId) {
+      responses.badRequest(req, res, 'missing profileId');
       return;
     }
 
     const existing = await authorizeProfileAccess(req, res, body.profileId);
     if (!existing) {
+      return;
+    }
+
+    if (body.mode === 'auto_all') {
+      const strategy = body.strategy ?? 'auto';
+      if (!AUTO_UPGRADE_STRATEGIES.includes(strategy)) {
+        responses.badRequest(req, res, 'invalid auto-upgrade strategy');
+        return;
+      }
+      const bulkResult = ProfileManager.getInstance().autoUpgradeCards(body.profileId, strategy, body.cardNames);
+      if (!bulkResult.success) {
+        responses.badRequest(req, res, bulkResult.error ?? 'Unknown error');
+        return;
+      }
+      const profile = ProfileManager.getInstance().getProfile(body.profileId);
+      if (!profile) {
+        responses.notFound(req, res);
+        return;
+      }
+      responses.writeJson(res, {
+        profile,
+        cardsUpgraded: bulkResult.cardsUpgraded,
+        ranksPurchased: bulkResult.ranksPurchased,
+      });
+      return;
+    }
+
+    if (!body.cardName || !body.upgradeId) {
+      responses.badRequest(req, res, 'missing cardName or upgradeId');
       return;
     }
 

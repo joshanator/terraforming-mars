@@ -109,6 +109,30 @@
         </span>
       </div>
 
+      <div v-if="upgradableFilteredCards.length > 0" class="rl-cards-tab__auto-bar">
+        <label class="rl-cards-tab__filter-label">
+          ⚡ Auto-Upgrade Target
+          <select v-model="autoStrategy" class="rl-cards-tab__select">
+            <option value="auto">✨ Auto (Smart Priority)</option>
+            <option value="cost_reduction">💰 Cost Reduction only (keep leftovers)</option>
+            <option value="starting_cash">💵 Starting Cash only (keep leftovers)</option>
+            <option value="deck_priority">🃏 Deck Priority only (keep leftovers)</option>
+            <option value="free_deck_purchase">🆓 Free Deck Purchase only (keep leftovers)</option>
+            <option value="mastery">★ Mastery only (keep leftovers)</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          class="rl-cards-tab__auto-btn"
+          @click="triggerAutoUpgradeAll"
+        >
+          ⚡ Auto-Upgrade All ({{ upgradableFilteredCards.length }})
+        </button>
+        <span class="rl-cards-tab__auto-hint">
+          {{ autoStrategy === 'auto' ? 'Smart priority (never bans cards).' : 'Only buys selected upgrade — leftovers stay unspent.' }}
+        </span>
+      </div>
+
       <div v-if="activeCardProgress.length > 0">
         <div class="rl-cards-tab__grid">
           <RoguelikeCardUpgradeCard
@@ -119,6 +143,7 @@
             :show-skip="false"
             :show-title="false"
             @buy="(upgradeId) => $emit('buy-upgrade', entry.cardName, upgradeId)"
+            @buy-max="(upgradeId) => $emit('auto-upgrade', {strategy: upgradeId, cardNames: [entry.cardName]})"
           />
         </div>
         <div v-if="hasMoreActiveCards" class="rl-cards-tab__pagination">
@@ -170,7 +195,7 @@ import {getCard, getCards, byType} from '@/client/cards/ClientCardManifest';
 import {toName} from '@/common/utils/utils';
 import {RoguelikeProfile} from '@/common/roguelike/Profile';
 import {CardProgress, calculateCardLevel} from '@/common/roguelike/CardProgress';
-import {getAvailablePoints, isProjectCardType} from '@/common/roguelike/CardUpgrade';
+import {AutoUpgradeStrategy, getAvailablePoints, isProjectCardType} from '@/common/roguelike/CardUpgrade';
 import {calculateUpgradeBonuses} from '@/common/roguelike/UpgradeTreeState';
 import {computeAscensionEffects} from '@/common/roguelike/AscensionTree';
 
@@ -193,7 +218,7 @@ export default defineComponent({
       required: true,
     },
   },
-  emits: ['buy-upgrade', 'ban', 'unban', 'error'],
+  emits: ['buy-upgrade', 'auto-upgrade', 'ban', 'unban', 'error'],
   data() {
     return {
       banDropdownSelection: '',
@@ -201,6 +226,7 @@ export default defineComponent({
       cardTypeFilter: 'all' as 'all' | 'project' | 'corporation' | 'prelude',
       minUpgradePoints: 0,
       cardLevelSort: 'default' as 'default' | 'points_asc' | 'level_desc' | 'level_asc',
+      autoStrategy: 'auto' as AutoUpgradeStrategy,
       visibleLimit: PAGE_SIZE,
       bannedOpen: false,
       pageSize: PAGE_SIZE,
@@ -285,8 +311,19 @@ export default defineComponent({
     nextBatchSize(): number {
       return Math.min(PAGE_SIZE, this.remainingActiveCards);
     },
+    upgradableFilteredCards(): ReadonlyArray<CardProgressItem> {
+      return this.activeCardProgress.filter(
+        (cp) => getAvailablePoints(cp.progress, this.cardTypeFor(cp.cardName)) > 0,
+      );
+    },
   },
   methods: {
+    triggerAutoUpgradeAll(): void {
+      this.$emit('auto-upgrade', {
+        strategy: this.autoStrategy,
+        cardNames: this.upgradableFilteredCards.map((c) => c.cardName),
+      });
+    },
     cardTypeFor(cardName: string): CardType {
       return getCard(cardName as CardName)?.type ?? CardType.ACTIVE;
     },
@@ -364,6 +401,38 @@ export default defineComponent({
 </script>
 
 <style scoped>
+.rl-cards-tab__auto-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 6px;
+}
+
+.rl-cards-tab__auto-btn {
+  padding: 6px 14px;
+  background: linear-gradient(90deg, #0284c7, #2563eb);
+  color: #fff;
+  border: 1px solid #60a5fa;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.rl-cards-tab__auto-btn:hover {
+  filter: brightness(1.12);
+}
+
+.rl-cards-tab__auto-hint {
+  color: #93c5fd;
+  font-size: 12px;
+}
+
 .rl-cards-tab__title {
   color: #f4a460;
   margin: 0 0 12px;
