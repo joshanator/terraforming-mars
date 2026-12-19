@@ -50,8 +50,8 @@
             <strong>{{ settings.totalGenerations }} generations</strong>
           </div>
           <div class="roguelike-play__highlight">
-            <span class="roguelike-play__highlight-label">Victory goal</span>
-            <strong>{{ winTRTarget }} TR</strong>
+            <span class="roguelike-play__highlight-label">Victory goals</span>
+            <strong>{{ winTRTarget }} TR · 🌍 Full Terraform (Bonus XP!)</strong>
           </div>
           <div class="roguelike-play__highlight">
             <span class="roguelike-play__highlight-label">Random events / gen</span>
@@ -77,6 +77,31 @@
           <div v-if="settings.cardProgressMultiplier > 1" :style="bonusStyle(1)">
             Card progress: x{{ settings.cardProgressMultiplier.toFixed(2) }}
           </div>
+        </div>
+      </section>
+
+      <section class="roguelike-play__section">
+        <h4 class="roguelike-play__section-title">🍀 Luck Impact (Luck {{ totalLuck }})</h4>
+        <div class="roguelike-play__luck-bars">
+          <span class="roguelike-play__rarity-pill roguelike-play__rarity-pill--common">
+            Common {{ luckOdds.common }}%
+          </span>
+          <span class="roguelike-play__rarity-pill roguelike-play__rarity-pill--uncommon">
+            Uncommon {{ luckOdds.uncommon }}%
+          </span>
+          <span class="roguelike-play__rarity-pill roguelike-play__rarity-pill--rare">
+            Rare {{ luckOdds.rare }}%
+          </span>
+          <span class="roguelike-play__rarity-pill roguelike-play__rarity-pill--epic">
+            Epic {{ luckOdds.epic }}%
+          </span>
+          <span class="roguelike-play__rarity-pill roguelike-play__rarity-pill--legendary">
+            Legendary {{ luckOdds.legendary }}%
+          </span>
+        </div>
+        <div class="roguelike-play__luck-meta">
+          <span>Minigame frequency boost: <strong>+{{ luckEventBonusPercent }}% / gen</strong></span>
+          <span>Hidden Relic spawn (Sweeper / Solar Flare): <strong>{{ hiddenRelicPercent }}%</strong></span>
         </div>
       </section>
 
@@ -177,8 +202,8 @@
 import {defineComponent, PropType} from 'vue';
 import {ComputedUpgradeBonuses} from '@/common/roguelike/UpgradeTreeState';
 import {ROGUELIKE_WIN_TR} from '@/common/roguelike/constants';
-import {computeEffectiveEventChance} from '@/common/roguelike/RunEvents';
-import {BASE_SUPPLY_DROPS, MAX_SUPPLY_DROPS} from '@/common/roguelike/RunRelics';
+import {LUCK_EVENT_CHANCE_PER_POINT, computeEffectiveEventChance, computeHiddenRelicSpawnChance} from '@/common/roguelike/RunEvents';
+import {BASE_SUPPLY_DROPS, MAX_SUPPLY_DROPS, getRelicRarityWeights} from '@/common/roguelike/RunRelics';
 
 type PlaySettings = {
   totalGenerations: number;
@@ -296,6 +321,7 @@ export default defineComponent({
         this.bonuses.eventChanceBonus,
         this.settings?.ascension?.effects.eventChanceBonus ?? 0,
         this.debugEvents,
+        this.totalLuck,
       );
     },
     totalSupplyDrops(): number {
@@ -304,6 +330,15 @@ export default defineComponent({
     },
     totalLuck(): number {
       return this.bonuses.luckBonus + (this.settings?.ascension?.effects.luckBonus ?? 0);
+    },
+    luckOdds(): {common: number; uncommon: number; rare: number; epic: number; legendary: number} {
+      return getRelicRarityWeights(this.totalLuck);
+    },
+    luckEventBonusPercent(): string {
+      return (this.totalLuck * LUCK_EVENT_CHANCE_PER_POINT * 100).toFixed(1);
+    },
+    hiddenRelicPercent(): number {
+      return Math.round(computeHiddenRelicSpawnChance(this.totalLuck) * 100);
     },
     hasStartingResources(): boolean {
       const b = this.bonuses;
@@ -551,5 +586,57 @@ export default defineComponent({
 .roguelike-play__highlight strong {
   color: #fff;
   font-size: 18px;
+}
+
+.roguelike-play__luck-bars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.roguelike-play__rarity-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.roguelike-play__rarity-pill--common {
+  background: rgba(148, 163, 184, 0.16);
+  border: 1px solid #94a3b8;
+  color: #cbd5e1;
+}
+
+.roguelike-play__rarity-pill--uncommon {
+  background: rgba(74, 222, 128, 0.16);
+  border: 1px solid #4ade80;
+  color: #86efac;
+}
+
+.roguelike-play__rarity-pill--rare {
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid #38bdf8;
+  color: #7dd3fc;
+}
+
+.roguelike-play__rarity-pill--epic {
+  background: rgba(192, 132, 252, 0.18);
+  border: 1px solid #c084fc;
+  color: #e9d5ff;
+}
+
+.roguelike-play__rarity-pill--legendary {
+  background: rgba(251, 191, 36, 0.2);
+  border: 1px solid #fbbf24;
+  color: #fde68a;
+}
+
+.roguelike-play__luck-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 12px;
+  color: #c5d0e6;
 }
 </style>

@@ -204,6 +204,7 @@ export class Server {
         settings.upgradeBonuses.eventChanceBonus,
         settings.ascension.effects.eventChanceBonus,
         Boolean(player?.roguelikeData?.debugEvents),
+        player ? getPlayerTotalLuck(game, player) : 0,
       ),
       eventRewardMultiplier: computeEffectiveEventRewardMultiplier(
         settings.upgradeBonuses.eventRewardBonus,

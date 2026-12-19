@@ -102,20 +102,20 @@ export const SUPPLY_DROP_GENERATIONS: ReadonlyArray<number> = [3, 6, 9];
 /** Number of relic choices offered per draft. */
 export const SUPPLY_DROP_CHOICES = 3;
 
-/** Map total supply drop count (0..4) to milestone generation numbers. */
+/** Map total supply drop count (0..4) to milestone generation numbers (fits 8+ gen runs). */
 export function getSupplyDropGenerations(dropCount: number): ReadonlyArray<number> {
   const clamped = Math.max(0, Math.min(MAX_SUPPLY_DROPS, Math.floor(dropCount)));
   switch (clamped) {
   case 0:
     return [];
   case 1:
-    return [5];
+    return [4];
   case 2:
-    return [4, 8];
+    return [3, 6];
   case 3:
-    return [3, 6, 9];
+    return [2, 5, 8];
   default:
-    return [2, 5, 8, 10];
+    return [2, 4, 6, 8];
   }
 }
 

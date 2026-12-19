@@ -117,6 +117,7 @@ export class XPCalculator {
 
     // Aborted runs never count as wins or extend win streaks.
     const won = aborted ? false : game.isSoloModeWin();
+    const fullTerraformWin = !aborted && game.marsIsTerraformed();
     const ascensionStats = profile.ascensionStats ?? createProfileStats();
     const winStreak = won ? ascensionStats.currentWinStreak + 1 : 0;
 
@@ -130,6 +131,7 @@ export class XPCalculator {
       oceansMaxed,
       venusMaxed,
       won,
+      fullTerraformWin,
       aborted,
       winStreak,
       cardsPlayedList,

@@ -90,7 +90,7 @@ export interface RoguelikeGameSettings {
 }
 
 /** Base number of generations for a solo roguelike run before upgrades and ascension penalties. */
-export const ROGUELIKE_BASE_GENERATIONS = 10;
+export const ROGUELIKE_BASE_GENERATIONS = 8;
 
 /** A run can never be shortened below this many generations by ascension penalties. */
 export const ROGUELIKE_MIN_GENERATIONS = 4;

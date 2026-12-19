@@ -70,7 +70,7 @@ describe('Phase 4 Roguelike Features', () => {
       ]);
     });
 
-    it('queues a pendingRelicDraft once on the base milestone generation (Gen 5)', () => {
+    it('queues a pendingRelicDraft once on the base milestone generation (Gen 4)', () => {
       const [game, player] = testGame(1, {soloTR: true, roguelikeProfileId: 'test-profile'});
       player.roguelikeData = {startingVP: player.terraformRating};
 
@@ -78,7 +78,7 @@ describe('Phase 4 Roguelike Features', () => {
       maybeQueueSupplyDrop(game);
       expect(player.roguelikeData.pendingRelicDraft).to.be.undefined;
 
-      game.generation = 5;
+      game.generation = 4;
       const draft = maybeQueueSupplyDrop(game);
       expect(draft).to.not.be.undefined;
       expect(draft?.choices).to.have.length(3);
@@ -271,7 +271,7 @@ describe('Phase 4 Roguelike Features', () => {
           persona: 'terraformer',
         });
         expect(result.stalled).to.eq(false);
-        expect(result.generations).to.be.at.least(10);
+        expect(result.generations).to.be.at.least(8);
         expect(result.finalTR).to.be.greaterThan(10);
         expect(result.chosenRelics.length).to.be.at.least(1);
         expect(result.xpEarned).to.be.greaterThan(0);

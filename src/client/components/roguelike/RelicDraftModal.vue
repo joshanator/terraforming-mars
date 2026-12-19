@@ -18,6 +18,15 @@
         </div>
       </div>
 
+      <div class="relic-draft-odds-bar">
+        <span class="relic-odds-label">Current Rarity Odds:</span>
+        <span class="relic-odds-item relic-odds-item--common">Common {{ rarityOdds.common }}%</span>
+        <span class="relic-odds-item relic-odds-item--uncommon">Uncommon {{ rarityOdds.uncommon }}%</span>
+        <span class="relic-odds-item relic-odds-item--rare">Rare {{ rarityOdds.rare }}%</span>
+        <span class="relic-odds-item relic-odds-item--epic">Epic {{ rarityOdds.epic }}%</span>
+        <span class="relic-odds-item relic-odds-item--legendary">Legendary {{ rarityOdds.legendary }}%</span>
+      </div>
+
       <div class="relic-draft-cards">
         <button
           v-for="relic in relicChoices"
@@ -197,6 +206,7 @@ import {
   RelicRarity,
   RunRelicDef,
   RunRelicId,
+  getRelicRarityWeights,
   getRunRelic,
 } from '@/common/roguelike/RunRelics';
 import {paths} from '@/common/app/paths';
@@ -226,6 +236,9 @@ export default defineComponent({
       return this.draft.choices
         .map((id) => getRunRelic(id))
         .filter((r): r is RunRelicDef => r !== undefined);
+    },
+    rarityOdds(): {common: number; uncommon: number; rare: number; epic: number; legendary: number} {
+      return getRelicRarityWeights(this.draft.luck);
     },
     sourceBanner(): string {
       if (this.draft.source === 'mars_defense') {
@@ -372,6 +385,49 @@ export default defineComponent({
   font-weight: 800;
   color: #e4ffef;
   line-height: 1.1;
+}
+
+.relic-draft-odds-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 18px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+}
+
+.relic-odds-label {
+  color: #9aa7c4;
+  font-weight: 700;
+  margin-right: 4px;
+}
+
+.relic-odds-item {
+  font-weight: 700;
+}
+
+.relic-odds-item--common {
+  color: #cbd5e1;
+}
+
+.relic-odds-item--uncommon {
+  color: #86efac;
+}
+
+.relic-odds-item--rare {
+  color: #7dd3fc;
+}
+
+.relic-odds-item--epic {
+  color: #e9d5ff;
+}
+
+.relic-odds-item--legendary {
+  color: #fde68a;
 }
 
 .relic-draft-cards {

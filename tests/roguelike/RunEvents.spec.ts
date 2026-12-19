@@ -34,6 +34,7 @@ import {
 import {ProfileManager} from '../../src/server/roguelike/ProfileManager';
 import {testGame} from '../TestGame';
 import {Resource} from '../../src/common/Resource';
+import {calculateXPReward} from '../../src/common/roguelike/XPReward';
 
 describe('Roguelike Random Events, Relics & Mars Defense', () => {
   it('computes effective event chance with upgrade & ascension bonuses and debug override', () => {
@@ -71,10 +72,33 @@ describe('Roguelike Random Events, Relics & Mars Defense', () => {
     expect(luckyWeights.epic).to.be.greaterThan(baseWeights.epic);
     expect(luckyWeights.common).to.be.lessThan(baseWeights.common);
 
-    expect(getSupplyDropGenerations(1)).to.deep.equal([5]);
-    expect(getSupplyDropGenerations(2)).to.deep.equal([4, 8]);
-    expect(getSupplyDropGenerations(3)).to.deep.equal([3, 6, 9]);
-    expect(getSupplyDropGenerations(4)).to.deep.equal([2, 5, 8, 10]);
+    expect(getSupplyDropGenerations(1)).to.deep.equal([4]);
+    expect(getSupplyDropGenerations(2)).to.deep.equal([3, 6]);
+    expect(getSupplyDropGenerations(3)).to.deep.equal([2, 5, 8]);
+    expect(getSupplyDropGenerations(4)).to.deep.equal([2, 4, 6, 8]);
+
+    // Luck increases per-generation minigame frequency (+1% per 10 Luck)
+    expect(computeEffectiveEventChance(0, 0, false, 50)).to.be.closeTo(0.07, 1e-6);
+
+    // Full Terraform Win awards +100 base XP and +0.5x win multiplier over a standard TR win
+    const baseStats = {
+      finalVP: 60,
+      startingVP: 8,
+      cardsPlayed: 15,
+      tilesPlaced: 6,
+      temperatureMaxed: true,
+      oxygenMaxed: true,
+      oceansMaxed: true,
+      venusMaxed: false,
+      won: true,
+      winStreak: 1,
+      cardsPlayedList: [],
+    };
+    const trWinXP = calculateXPReward({...baseStats, fullTerraformWin: false}, 1);
+    const fullTfWinXP = calculateXPReward({...baseStats, fullTerraformWin: true}, 1);
+    expect(fullTfWinXP.fullTerraformBonusXP).to.equal(100);
+    expect(fullTfWinXP.winMultiplier).to.be.closeTo(trWinXP.winMultiplier + 0.5, 1e-6);
+    expect(fullTfWinXP.total).to.be.greaterThan(trWinXP.total);
 
     expect(computeMarsDefenseRelicDropChance(1000, 0)).to.equal(0);
     expect(computeMarsDefenseRelicDropChance(2000, 0)).to.be.closeTo(0.25, 1e-6);

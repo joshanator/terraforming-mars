@@ -38,6 +38,11 @@
 
       <!-- Roguelike XP Summary -->
       <div v-if="game.roguelikeXPSummary" class="roguelike-xp-summary" style="background: rgba(244,164,96,0.15); border: 2px solid #f4a460; border-radius: 8px; padding: 20px; margin: 20px 0; color: white;">
+        <div
+          v-if="game.roguelikeXPSummary.runStats.fullTerraformWin"
+          style="margin-bottom: 12px; padding: 10px 14px; border-radius: 8px; background: linear-gradient(90deg, rgba(251,191,36,0.28), rgba(74,222,128,0.22)); border: 1px solid #fbbf24; color: #fef08a; font-weight: 800; font-size: 16px;">
+          🌍 FULL TERRAFORM VICTORY! (+100 Base XP · +0.5× Win Multiplier)
+        </div>
         <h2 style="color: #f4a460; margin-bottom: 15px;">Run Summary</h2>
         <table style="width: 100%; margin-bottom: 15px; border-collapse: collapse;">
           <thead>

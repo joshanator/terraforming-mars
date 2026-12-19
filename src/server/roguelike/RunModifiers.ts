@@ -418,10 +418,12 @@ export function maybeTriggerRandomEvent(game: IGame): PendingRunEvent | undefine
   }
 
   const settings = getRoguelikeSettings(game.gameOptions.roguelikeProfileId);
+  const totalLuck = getPlayerTotalLuck(game, player);
   const chance = computeEffectiveEventChance(
     settings?.upgradeBonuses.eventChanceBonus ?? 0,
     settings?.ascension.effects.eventChanceBonus ?? 0,
     debugEvents,
+    totalLuck,
   );
 
   // Mark generation as rolled so reloads/re-entries don't re-roll the same generation

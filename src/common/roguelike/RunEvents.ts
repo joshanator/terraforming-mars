@@ -130,16 +130,21 @@ export function getEventTiers(eventType: RunEventType): ReadonlyArray<EventTierD
   }
 }
 
-/** Compute effective per-generation event chance from upgrade + ascension bonuses. */
+/** Additional per-generation random event chance per point of Luck (+1% per 10 Luck). */
+export const LUCK_EVENT_CHANCE_PER_POINT = 0.001;
+
+/** Compute effective per-generation event chance from upgrade, ascension, and Luck bonuses. */
 export function computeEffectiveEventChance(
   upgradeChanceBonus: number,
   ascensionChanceBonus: number,
   debugEvents: boolean = false,
+  luck: number = 0,
 ): number {
   if (debugEvents) {
     return 1;
   }
-  const raw = BASE_RANDOM_EVENT_CHANCE + Math.max(0, upgradeChanceBonus) + Math.max(0, ascensionChanceBonus);
+  const luckEventBonus = Math.max(0, luck) * LUCK_EVENT_CHANCE_PER_POINT;
+  const raw = BASE_RANDOM_EVENT_CHANCE + Math.max(0, upgradeChanceBonus) + Math.max(0, ascensionChanceBonus) + luckEventBonus;
   return Math.min(MAX_RANDOM_EVENT_CHANCE, Math.max(0, raw));
 }
 

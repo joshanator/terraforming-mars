@@ -5,7 +5,7 @@
     <div v-if="game.roguelikeBonuses" style="margin: 6px auto; max-width: 1200px; padding: 8px 14px; background: rgba(244,164,96,0.1); border: 1px solid #f4a460; border-radius: 6px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 13px; color: #eee;">
       <span style="color: #f4a460; font-weight: bold;">Roguelike Run</span>
       <span title="Total generations this run">{{ game.roguelikeBonuses.totalGenerations }} gens</span>
-      <span v-if="game.roguelikeBonuses.winTRTarget" style="color: #ffd580; font-weight: 600;" title="Reach this TR by the end of the final generation to win">Goal: {{ game.roguelikeBonuses.winTRTarget }} TR</span>
+      <span v-if="game.roguelikeBonuses.winTRTarget" style="color: #ffd580; font-weight: 600;" title="Reach this TR by the end of the final generation to win, OR fully terraform Mars for a Bonus XP Victory!">Goal: {{ game.roguelikeBonuses.winTRTarget }} TR / 🌍 Full TF</span>
       <span :style="rogueColor(game.roguelikeBonuses.netTRBonus)" title="Starting TR">TR {{ game.roguelikeBonuses.startingTR }}</span>
       <span :style="rogueColor(game.roguelikeBonuses.netMCBonus)" title="Starting M€ adjustment">M€ {{ delta(game.roguelikeBonuses.netMCBonus) }}</span>
       <span v-if="game.roguelikeBonuses.startingSteelBonus > 0" :style="rogueColor(game.roguelikeBonuses.startingSteelBonus)">Steel +{{ game.roguelikeBonuses.startingSteelBonus }}</span>

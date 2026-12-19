@@ -712,10 +712,12 @@ export class Game implements IGame, Logger {
   }
 
   public isSoloModeWin(): boolean {
-    // Solo TR victory condition
+    // Solo TR victory condition (roguelike runs also win on Full Mars Terraforming, with bonus XP)
     if (this.gameOptions.soloTR) {
-      const targetTR = this.gameOptions.roguelikeProfileId ? ROGUELIKE_WIN_TR : 63;
-      return this.players[0].terraformRating >= targetTR;
+      if (this.gameOptions.roguelikeProfileId) {
+        return this.players[0].terraformRating >= ROGUELIKE_WIN_TR || this.marsIsTerraformed();
+      }
+      return this.players[0].terraformRating >= 63;
     }
 
     // Complete terraforming victory condition.
