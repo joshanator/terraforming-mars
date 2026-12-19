@@ -58,9 +58,9 @@ Standard/multiplayer Terraforming Mars remains accessible via `/new-game` (or th
 ## Tracked Roadmap ("Next Up")
 
 ### 1. Hosted Multi-Device Access & Persistence
-- [ ] **Database-backed profiles**: Migrate `ProfileManager` storage from local `./db/roguelike-profiles/*.json` to persistent cloud storage (Firestore / PostgreSQL) so container redeploys never lose saves.
-- [ ] **User authentication & profile isolation**: Gate `/api/roguelike/*` behind authenticated user accounts (Firebase Auth or upstream Google/Discord OAuth) so profiles are private per user across phone, tablet, and desktop.
-- [ ] **Live deployment**: Deploy containerized app to **Google Cloud Run** with automatic HTTPS and custom/friendly URL.
+- [x] **Database-backed profiles & games**: Added `FirestoreProfileStore` and `FirestoreDatabase` (`IDatabase`) activated via `FIRESTORE_DATABASE_ID` so roguelike profiles, active runs, and game history survive Cloud Run cold starts and redeploys cleanly.
+- [x] **User authentication & profile isolation**: Added Firebase Auth Google Sign-In (`src/client/utils/firebaseAuth.ts`) + stateless RS256 Bearer verification (`FirebaseAuthVerifier.ts`), per-user `ownerUid` isolation, `activeRun` cross-device resume banners, and strict server-authoritative `firestore.rules`.
+- [x] **Live deployment**: Packaged with `Procfile` + `.gcloudignore` and deployed to **Google Cloud Run** (`us-west2`) with automatic HTTPS.
 
 ### 2. Cross-Device UI Scaling (Desktop / Tablet / Phone)
 - [ ] **Responsive viewport**: Replace fixed `width=1260` in `assets/index.html` with `width=device-width, initial-scale=1` plus adaptive CSS scale containers for the Mars hex board and card rows.

@@ -7,6 +7,7 @@ import {readBody} from './readBody';
 import {isPlayerId} from '../../common/Types';
 import {XPCalculator} from '../roguelike/XPCalculator';
 import {Phase} from '../../common/Phase';
+import {authorizeProfileAccess} from './ApiRoguelike';
 
 export class ApiRoguelikeAbort extends Handler {
   public static readonly INSTANCE = new ApiRoguelikeAbort();
@@ -34,8 +35,14 @@ export class ApiRoguelikeAbort extends Handler {
         return;
       }
 
-      if (!game.gameOptions.roguelikeProfileId) {
+      const profileId = game.gameOptions.roguelikeProfileId;
+      if (!profileId) {
         responses.badRequest(req, res, 'Not a roguelike game');
+        return;
+      }
+
+      const authorized = await authorizeProfileAccess(req, res, profileId);
+      if (!authorized) {
         return;
       }
 
@@ -48,7 +55,7 @@ export class ApiRoguelikeAbort extends Handler {
       game.phase = Phase.END;
 
       // Calculate XP based on current state (aborted runs never count as wins).
-      const xpSummary = XPCalculator.processGameEnd(game, game.gameOptions.roguelikeProfileId, true);
+      const xpSummary = XPCalculator.processGameEnd(game, profileId, true);
       if (xpSummary) {
         game.roguelikeXPSummary = xpSummary;
       }

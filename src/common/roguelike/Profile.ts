@@ -65,12 +65,21 @@ export function createProfileStats(): ProfileStats {
   };
 }
 
+/** Tracks an in-progress roguelike run so players can resume across devices. */
+export interface RoguelikeActiveRun {
+  gameId: string;
+  playerId: string;
+  startedAt: number;
+}
+
 /** Complete roguelike profile */
 export interface RoguelikeProfile {
   /** Schema version for migrations */
   version: number;
   /** Profile unique identifier */
   id: string;
+  /** Optional Firebase Auth UID of the user who owns this profile */
+  ownerUid?: string;
   /** Display name */
   name: string;
   /** Total XP accumulated */
@@ -113,6 +122,8 @@ export interface RoguelikeProfile {
    * used for a permanent XP multiplier on future runs.
    */
   highestAscensionPointsRecord?: number;
+  /** Optional active run metadata for cross-device resume */
+  activeRun?: RoguelikeActiveRun;
   /** Timestamp of profile creation */
   createdAt: number;
   /** Timestamp of last update */

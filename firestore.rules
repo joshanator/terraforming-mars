@@ -1,0 +1,59 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection roguelike_profiles (ID: ^[a-zA-Z0-9_-]{1,64}$) -> fields:
+//   id: string (required, immutable, size <= 64), ownerUid: string|null (optional, immutable, size <= 128),
+//   name: string (required, size <= 40), totalXP: number (required, >= 0),
+//   totalRuns: number (required, >= 0), totalWins: number (required, >= 0),
+//   updatedAt: number (required), profileJson: string (required, size <= 500000).
+// - Collection tm_games (ID: gameId) -> server-authoritative game state (gameId, lastSaveId, players, participantIds, finished, updatedAt, gameJson).
+// - Subcollection tm_games/{gameId}/history (ID: padded saveId) -> server-authoritative save snapshots (saveId, gameJson, savedAt).
+// - Collection tm_results (ID: gameId) -> server-authoritative completed game results.
+// - Collection tm_sessions (ID: sessionId) -> server-only auth sessions.
+//
+// Access Matrix:
+// All Firestore writes and game mutations are executed exclusively by the authoritative
+// Cloud Run Node.js backend via IAM/ADC (which bypasses client rules) so XP, upgrades,
+// ascension points, active games, and sessions cannot be forged from the client.
+// - roguelike_profiles -> get/list: owner only (resource.data.ownerUid == request.auth.uid);
+//   create/update/delete: server only (denied for client SDK).
+// - tm_games, tm_games/*/history, tm_results, tm_sessions -> read/write: server only (denied for client SDK).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isProfileOwner() {
+      return isAuthenticated()
+        && resource.data.ownerUid is string
+        && resource.data.ownerUid == request.auth.uid;
+    }
+
+    match /roguelike_profiles/{profileId} {
+      allow get, list: if isProfileOwner();
+      allow create, update, delete: if false;
+    }
+
+    match /tm_games/{gameId} {
+      allow read, write: if false;
+
+      match /history/{saveId} {
+        allow read, write: if false;
+      }
+    }
+
+    match /tm_results/{gameId} {
+      allow read, write: if false;
+    }
+
+    match /tm_sessions/{sessionId} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
