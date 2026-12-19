@@ -178,6 +178,9 @@ export function formatAscensionEffectsSummary(effects: AscensionEffects): string
   if ((effects.luckBonus ?? 0) !== 0) {
     parts.push(`+${effects.luckBonus} Luck`);
   }
+  if ((effects.unlockedCustomCards?.length ?? 0) > 0) {
+    parts.push(`Adds ${effects.unlockedCustomCards.join(', ')} to deck`);
+  }
   return parts.join(' · ');
 }
 

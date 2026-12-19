@@ -15,7 +15,11 @@ import {
   getRelicRarityWeights,
   getRunRelic,
   getSupplyDropGenerations,
+  rollSupplyDropRelics,
 } from '../../src/common/roguelike/RunRelics';
+import {CardName} from '../../src/common/cards/CardName';
+import {newProjectCard} from '../../src/server/createCard';
+import {getUnlockedCustomCards} from '../../src/server/roguelike/RoguelikeGameSetup';
 import {calculateUpgradeBonuses, createUpgradeTreeState} from '../../src/common/roguelike/UpgradeTreeState';
 import {computeAscensionEffects} from '../../src/common/roguelike/AscensionTree';
 import {
@@ -194,6 +198,76 @@ describe('Roguelike Random Events, Relics & Mars Defense', () => {
       const manual = triggerRandomEvent(game, {forcedByDebug: true});
       expect(manual).to.not.be.undefined;
       expect(player.roguelikeData.pendingEvent?.id).to.equal(manual?.id);
+    } finally {
+      pm.deleteProfile(profile.id);
+    }
+  });
+
+  it('unlocks custom cards via Ascension Tree & Blueprint Relics, injects them into roguelike decks, and resets relic unlocks on ascend()', () => {
+    const customNames: CardName[] = [
+      CardName.ORBITAL_SOLAR_HARVESTER,
+      CardName.QUANTUM_FORGE,
+      CardName.BIO_GENESIS_VAULT,
+      CardName.AETHER_OCEAN_ENGINE,
+      CardName.TERRAFORMING_OVERDRIVE,
+      CardName.MARTIAN_SINGULARITY_CORE,
+    ];
+    for (const name of customNames) {
+      expect(newProjectCard(name)).to.not.be.undefined;
+    }
+
+    const pm = ProfileManager.getInstance();
+    const profile = pm.createProfile('BlueprintTestPilot');
+    try {
+      // Standard non-roguelike game does NOT include custom roguelike cards
+      const [stdGame] = testGame(1, {soloTR: true});
+      const stdNames = new Set(stdGame.projectDeck.drawPile.map((c) => c.name));
+      expect(stdNames.has(CardName.MARTIAN_SINGULARITY_CORE)).to.be.false;
+
+      // Unlock one card permanently in Ascension Tree
+      profile.ascensionTree.unlockedNodes.push('asc_card_harvester');
+      expect(getUnlockedCustomCards(profile.id)).to.include(CardName.ORBITAL_SOLAR_HARVESTER);
+
+      // Start a roguelike game and claim a Blueprint Relic mid-run
+      const [rlGame, rlPlayer] = testGame(1, {roguelikeProfileId: profile.id, soloTR: true});
+      const rlDeckNames = new Set([
+        ...rlGame.projectDeck.drawPile.map((c) => c.name),
+        ...rlPlayer.dealtProjectCards.map((c) => c.name),
+        ...rlPlayer.cardsInHand.map((c) => c.name),
+      ]);
+      expect(rlDeckNames.has(CardName.ORBITAL_SOLAR_HARVESTER)).to.be.true;
+
+      const bpRelic = getRunRelic('relic_bp_singularity');
+      expect(bpRelic).to.not.be.undefined;
+      if (bpRelic) {
+        applyRunRelic(rlPlayer, bpRelic);
+      }
+      // Added immediately to hand AND unlocked for the entire ascension
+      expect(rlPlayer.cardsInHand.some((c) => c.name === CardName.MARTIAN_SINGULARITY_CORE)).to.be.true;
+      expect(getUnlockedCustomCards(profile.id)).to.include(CardName.MARTIAN_SINGULARITY_CORE);
+
+      // Already-unlocked custom cards are excluded from future blueprint relic rolls
+      const unlockedSet = new Set(getUnlockedCustomCards(profile.id));
+      const rolled = rollSupplyDropRelics(() => 0, [], 28, 100, unlockedSet);
+      expect(rolled.some((r) => r.id === 'relic_bp_singularity')).to.be.false;
+      expect(rolled.some((r) => r.id === 'relic_bp_harvester')).to.be.false;
+
+      // Next run in the same ascension gets Singularity Core in its deck automatically
+      const [run2, p2] = testGame(1, {roguelikeProfileId: profile.id, soloTR: true});
+      const run2Names = new Set([
+        ...run2.projectDeck.drawPile.map((c) => c.name),
+        ...p2.dealtProjectCards.map((c) => c.name),
+        ...p2.cardsInHand.map((c) => c.name),
+      ]);
+      expect(run2Names.has(CardName.MARTIAN_SINGULARITY_CORE)).to.be.true;
+
+      // Ascending clears Blueprint Relic unlocks while preserving permanent Ascension Tree unlocks
+      profile.upgradeTree.unlockedNodes.push('ascension_unlock');
+      profile.totalXP = 5000;
+      const ascRes = pm.ascend(profile.id);
+      expect(ascRes.success).to.be.true;
+      expect(getUnlockedCustomCards(profile.id)).to.include(CardName.ORBITAL_SOLAR_HARVESTER);
+      expect(getUnlockedCustomCards(profile.id)).to.not.include(CardName.MARTIAN_SINGULARITY_CORE);
     } finally {
       pm.deleteProfile(profile.id);
     }

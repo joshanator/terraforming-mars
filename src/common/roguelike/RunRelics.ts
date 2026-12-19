@@ -7,6 +7,8 @@
  * (up to 4). High scores in Mars Defense can also drop bonus Relic Caches.
  */
 
+import {CardName} from '../cards/CardName';
+
 export type RunRelicId =
   | 'relic_terraform_charter'
   | 'relic_polar_melt'
@@ -29,9 +31,15 @@ export type RunRelicId =
   | 'relic_astral_clover'
   | 'relic_olympus_monolith'
   | 'relic_martian_jackpot'
-  | 'relic_cosmic_clover';
+  | 'relic_cosmic_clover'
+  | 'relic_bp_harvester'
+  | 'relic_bp_forge'
+  | 'relic_bp_biovault'
+  | 'relic_bp_ocean_engine'
+  | 'relic_bp_overdrive'
+  | 'relic_bp_singularity';
 
-export type RelicCategory = 'terraforming' | 'economy' | 'bio_energy' | 'science' | 'luck';
+export type RelicCategory = 'terraforming' | 'economy' | 'bio_energy' | 'science' | 'luck' | 'blueprint';
 
 export const RelicRarity = {
   COMMON: 'common',
@@ -69,6 +77,8 @@ export interface RunRelicDef {
   icon: string;
   /** Optional permanent in-run Luck bonus granted when claimed */
   luckBonus?: number;
+  /** Optional custom card added immediately to hand & unlocked in deck for the entire Ascension */
+  unlockedCardName?: CardName;
 }
 
 /** Pending 1-of-3 relic draft presented in the visual RelicDraftModal. */
@@ -321,6 +331,68 @@ export const RUN_RELICS: ReadonlyArray<RunRelicDef> = [
     icon: 'star',
     luckBonus: 60,
   },
+
+  // ── Ascension Blueprint Relics (unlock custom cards for entire ascension) ─
+  {
+    id: 'relic_bp_harvester',
+    name: 'Blueprint: Solar Harvester',
+    category: 'blueprint',
+    rarity: RelicRarity.RARE,
+    description: 'Gain Orbital Solar Harvester now & unlock it in your deck for this entire Ascension!',
+    flavor: '12 M€ · +2 Energy, +3 Heat, +2 M€ prod · 1 VP',
+    icon: 'blueprint',
+    unlockedCardName: CardName.ORBITAL_SOLAR_HARVESTER,
+  },
+  {
+    id: 'relic_bp_forge',
+    name: 'Blueprint: Quantum Forge',
+    category: 'blueprint',
+    rarity: RelicRarity.RARE,
+    description: 'Gain Quantum Forge now & unlock it in your deck for this entire Ascension!',
+    flavor: '14 M€ · +2 Steel & +2 Titanium prod, +2 each · 1 VP',
+    icon: 'blueprint',
+    unlockedCardName: CardName.QUANTUM_FORGE,
+  },
+  {
+    id: 'relic_bp_biovault',
+    name: 'Blueprint: Bio-Genesis Vault',
+    category: 'blueprint',
+    rarity: RelicRarity.EPIC,
+    description: 'Gain Bio-Genesis Vault now & unlock it in your deck for this entire Ascension!',
+    flavor: '15 M€ · +3 Plant prod, +5 Plants, Draw 1 · 2 VP',
+    icon: 'blueprint',
+    unlockedCardName: CardName.BIO_GENESIS_VAULT,
+  },
+  {
+    id: 'relic_bp_ocean_engine',
+    name: 'Blueprint: Aether Ocean Engine',
+    category: 'blueprint',
+    rarity: RelicRarity.EPIC,
+    description: 'Gain Aether Ocean Engine now & unlock it in your deck for this entire Ascension!',
+    flavor: '14 M€ · 1 Ocean, +2 M€ & +2 Plant prod · 1 VP',
+    icon: 'blueprint',
+    unlockedCardName: CardName.AETHER_OCEAN_ENGINE,
+  },
+  {
+    id: 'relic_bp_overdrive',
+    name: 'Blueprint: Terraforming Overdrive',
+    category: 'blueprint',
+    rarity: RelicRarity.EPIC,
+    description: 'Gain Terraforming Overdrive now & unlock it in your deck for this entire Ascension!',
+    flavor: '16 M€ · +2 Temp, +1 O₂, +1 TR · 1 VP',
+    icon: 'blueprint',
+    unlockedCardName: CardName.TERRAFORMING_OVERDRIVE,
+  },
+  {
+    id: 'relic_bp_singularity',
+    name: 'Blueprint: Singularity Core',
+    category: 'blueprint',
+    rarity: RelicRarity.LEGENDARY,
+    description: 'Gain Martian Singularity Core now & unlock it in your deck for this entire Ascension!',
+    flavor: '18 M€ · +4 M€ prod, +1 TR, Draw 3 · 2 VP',
+    icon: 'blueprint',
+    unlockedCardName: CardName.MARTIAN_SINGULARITY_CORE,
+  },
 ];
 
 const RELIC_MAP = new Map<RunRelicId, RunRelicDef>(RUN_RELICS.map((r) => [r.id, r]));
@@ -377,9 +449,13 @@ export function rollSupplyDropRelics(
   alreadyChosen: ReadonlyArray<RunRelicId>,
   count: number = SUPPLY_DROP_CHOICES,
   luck: number = 0,
+  alreadyUnlockedCards: ReadonlySet<CardName> = new Set(),
 ): RunRelicDef[] {
   const excluded = new Set<RunRelicId>(alreadyChosen);
-  const pool = RUN_RELICS.filter((r) => !excluded.has(r.id));
+  const pool = RUN_RELICS.filter((r) =>
+    !excluded.has(r.id) &&
+    (!r.unlockedCardName || !alreadyUnlockedCards.has(r.unlockedCardName)),
+  );
   const picked: RunRelicDef[] = [];
   const usedCategories = new Set<RelicCategory>();
 

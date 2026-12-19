@@ -4,6 +4,14 @@ import {FloydContinuum} from '@/server/cards/extras/FloydContinuum';
 import {NewHolland} from '@/server/cards/extras/NewHolland';
 import {PolderTechDutch} from '@/server/cards/extras/PolderTechDutch';
 import {QuantumResearch} from '@/server/cards/extras/QuantumResearch';
+import {
+  AetherOceanEngine,
+  BioGenesisVault,
+  MartianSingularityCore,
+  OrbitalSolarHarvester,
+  QuantumForge,
+  TerraformingOverdrive,
+} from '@/server/cards/roguelike/RoguelikeCustomCards';
 
 export const EXTRAS_CARD_MANIFEST = new ModuleManifest({
   module: 'extras',
@@ -12,6 +20,13 @@ export const EXTRAS_CARD_MANIFEST = new ModuleManifest({
     [CardName.FLOYD_CONTINUUM]: {Factory: FloydContinuum},
     [CardName.NEW_HOLLAND]: {Factory: NewHolland},
     [CardName.QUANTUM_RESEARCH]: {Factory: QuantumResearch},
+    // Roguelike Custom Cards (injected only when unlocked on a Roguelike profile)
+    [CardName.ORBITAL_SOLAR_HARVESTER]: {Factory: OrbitalSolarHarvester},
+    [CardName.QUANTUM_FORGE]: {Factory: QuantumForge},
+    [CardName.BIO_GENESIS_VAULT]: {Factory: BioGenesisVault},
+    [CardName.AETHER_OCEAN_ENGINE]: {Factory: AetherOceanEngine},
+    [CardName.TERRAFORMING_OVERDRIVE]: {Factory: TerraformingOverdrive},
+    [CardName.MARTIAN_SINGULARITY_CORE]: {Factory: MartianSingularityCore},
   },
   corporationCards: {
     // Dutch Open

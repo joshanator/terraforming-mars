@@ -71,6 +71,9 @@
           <div v-if="enabledExpansions.length > 0" :style="bonusStyle(1)">
             Expansions: {{ enabledExpansions.join(', ') }}
           </div>
+          <div v-if="settings.unlockedCustomCards && settings.unlockedCustomCards.length > 0" :style="bonusStyle(1)">
+            Custom Deck Cards: {{ settings.unlockedCustomCards.join(', ') }}
+          </div>
           <div v-if="settings.cardProgressMultiplier > 1" :style="bonusStyle(1)">
             Card progress: x{{ settings.cardProgressMultiplier.toFixed(2) }}
           </div>
@@ -188,6 +191,7 @@ type PlaySettings = {
   cardProgressMultiplier: number;
   startingUpgradePoints: number;
   cardStartingLevel: number;
+  unlockedCustomCards?: string[];
   upgradeBonuses: ComputedUpgradeBonuses;
   ascension?: {
     xpMultiplier: number;

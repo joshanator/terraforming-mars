@@ -90,9 +90,10 @@ import {IStandardProjectCard} from './cards/IStandardProjectCard';
 import {BoardName, normalizeBoardName} from '../common/boards/BoardName';
 import {SpaceType} from '../common/boards/SpaceType';
 import {ICard} from './cards/ICard';
+import {newProjectCard} from './createCard';
 import {generateGameName} from './GameName';
 import {XPCalculator} from './roguelike/XPCalculator';
-import {applyRoguelikeStartingBonuses, drawRoguelikeInitialCards, getRoguelikeCardDealCount, getRoguelikeCorporationCount, getRoguelikePreludeConfig, getRoguelikeLastGeneration, getBannedCards} from './roguelike/RoguelikeGameSetup';
+import {applyRoguelikeStartingBonuses, drawRoguelikeInitialCards, getRoguelikeCardDealCount, getRoguelikeCorporationCount, getRoguelikePreludeConfig, getRoguelikeLastGeneration, getBannedCards, getUnlockedCustomCards} from './roguelike/RoguelikeGameSetup';
 import {maybeQueueSupplyDrop, maybeTriggerRandomEvent} from './roguelike/RunModifiers';
 import {rollRunContracts} from '../common/roguelike/RunContracts';
 import {ROGUELIKE_WIN_TR} from '../common/roguelike/constants';
@@ -312,7 +313,20 @@ export class Game implements IGame, Logger {
     const board = GameSetup.newBoard(gameOptions, rng);
     const gameCards = new GameCards(gameOptions);
 
-    const projectDeck = new ProjectDeck(gameCards.getProjectCards(), [], rng);
+    const projectCards = gameCards.getProjectCards();
+    if (gameOptions.roguelikeProfileId) {
+      const existingNames = new Set(projectCards.map((c) => c.name));
+      for (const customName of getUnlockedCustomCards(gameOptions.roguelikeProfileId)) {
+        if (!existingNames.has(customName)) {
+          const card = newProjectCard(customName);
+          if (card) {
+            projectCards.push(card);
+            existingNames.add(customName);
+          }
+        }
+      }
+    }
+    const projectDeck = new ProjectDeck(projectCards, [], rng);
     projectDeck.shuffle();
 
     const corporationDeck = new CorporationDeck(gameCards.getCorporationCards(), [], rng);

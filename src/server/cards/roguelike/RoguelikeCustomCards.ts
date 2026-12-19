@@ -1,0 +1,151 @@
+import {CardName} from '../../../common/cards/CardName';
+import {CardType} from '../../../common/cards/CardType';
+import {Tag} from '../../../common/cards/Tag';
+import {Card} from '../Card';
+import {IProjectCard} from '../IProjectCard';
+import {CardRenderer} from '../render/CardRenderer';
+
+export class OrbitalSolarHarvester extends Card implements IProjectCard {
+  constructor() {
+    super({
+      name: CardName.ORBITAL_SOLAR_HARVESTER,
+      type: CardType.AUTOMATED,
+      tags: [Tag.SPACE, Tag.POWER],
+      cost: 12,
+      victoryPoints: 1,
+      behavior: {
+        production: {energy: 2, heat: 3, megacredits: 2},
+      },
+      metadata: {
+        cardNumber: 'RL-01',
+        renderData: CardRenderer.builder((b) => {
+          b.production((pb) => {
+            pb.energy(2).heat(3).megacredits(2);
+          });
+        }),
+        description: 'Increase your energy production 2 steps, heat production 3 steps, and M€ production 2 steps.',
+      },
+    });
+  }
+}
+
+export class QuantumForge extends Card implements IProjectCard {
+  constructor() {
+    super({
+      name: CardName.QUANTUM_FORGE,
+      type: CardType.AUTOMATED,
+      tags: [Tag.BUILDING, Tag.SCIENCE],
+      cost: 14,
+      victoryPoints: 1,
+      behavior: {
+        production: {steel: 2, titanium: 2},
+        stock: {steel: 2, titanium: 2},
+      },
+      metadata: {
+        cardNumber: 'RL-02',
+        renderData: CardRenderer.builder((b) => {
+          b.production((pb) => pb.steel(2).titanium(2)).br;
+          b.steel(2).titanium(2);
+        }),
+        description: 'Increase your steel and titanium production 2 steps each. Gain 2 steel and 2 titanium.',
+      },
+    });
+  }
+}
+
+export class BioGenesisVault extends Card implements IProjectCard {
+  constructor() {
+    super({
+      name: CardName.BIO_GENESIS_VAULT,
+      type: CardType.AUTOMATED,
+      tags: [Tag.PLANT, Tag.MICROBE],
+      cost: 15,
+      victoryPoints: 2,
+      behavior: {
+        production: {plants: 3},
+        stock: {plants: 5},
+        drawCard: 1,
+      },
+      metadata: {
+        cardNumber: 'RL-03',
+        renderData: CardRenderer.builder((b) => {
+          b.production((pb) => pb.plants(3)).br;
+          b.plants(5).cards(1);
+        }),
+        description: 'Increase your plant production 3 steps. Gain 5 plants and draw 1 card.',
+      },
+    });
+  }
+}
+
+export class AetherOceanEngine extends Card implements IProjectCard {
+  constructor() {
+    super({
+      name: CardName.AETHER_OCEAN_ENGINE,
+      type: CardType.EVENT,
+      tags: [Tag.SPACE, Tag.PLANT],
+      cost: 14,
+      victoryPoints: 1,
+      behavior: {
+        ocean: {},
+        production: {megacredits: 2, plants: 2},
+      },
+      metadata: {
+        cardNumber: 'RL-04',
+        renderData: CardRenderer.builder((b) => {
+          b.oceans(1).br;
+          b.production((pb) => pb.megacredits(2).plants(2));
+        }),
+        description: 'Place an ocean tile. Increase your M€ production 2 steps and plant production 2 steps.',
+      },
+    });
+  }
+}
+
+export class TerraformingOverdrive extends Card implements IProjectCard {
+  constructor() {
+    super({
+      name: CardName.TERRAFORMING_OVERDRIVE,
+      type: CardType.EVENT,
+      tags: [Tag.SPACE, Tag.EARTH],
+      cost: 16,
+      victoryPoints: 1,
+      behavior: {
+        global: {temperature: 2, oxygen: 1},
+        tr: 1,
+      },
+      metadata: {
+        cardNumber: 'RL-05',
+        renderData: CardRenderer.builder((b) => {
+          b.temperature(2).oxygen(1).tr(1);
+        }),
+        description: 'Raise temperature 2 steps, oxygen 1 step, and your TR 1 step.',
+      },
+    });
+  }
+}
+
+export class MartianSingularityCore extends Card implements IProjectCard {
+  constructor() {
+    super({
+      name: CardName.MARTIAN_SINGULARITY_CORE,
+      type: CardType.AUTOMATED,
+      tags: [Tag.SCIENCE, Tag.WILD],
+      cost: 18,
+      victoryPoints: 2,
+      behavior: {
+        production: {megacredits: 4},
+        drawCard: 3,
+        tr: 1,
+      },
+      metadata: {
+        cardNumber: 'RL-06',
+        renderData: CardRenderer.builder((b) => {
+          b.production((pb) => pb.megacredits(4)).tr(1).br;
+          b.cards(3);
+        }),
+        description: 'Increase your M€ production 4 steps, raise your TR 1 step, and draw 3 cards.',
+      },
+    });
+  }
+}

@@ -822,9 +822,29 @@ export class ProfileManager {
     profile.upgradeTree = createUpgradeTreeState();
     profile.cardProgress = [];
     profile.ascensionStats = createProfileStats();
+    profile.ascensionUnlockedCards = [];
 
     this.saveProfile(profile);
     return {success: true, pointsEarned, profile};
+  }
+
+  /**
+   * Unlock a custom card for the remainder of the current ascension cycle
+   * (granted by Rare/Epic/Legendary Blueprint Relics).
+   */
+  public unlockAscensionCard(profileId: string, cardName: CardName): boolean {
+    const profile = this.profiles.get(profileId);
+    if (!profile) {
+      return false;
+    }
+    const list = profile.ascensionUnlockedCards ?? [];
+    if (list.includes(cardName)) {
+      return false;
+    }
+    list.push(cardName);
+    profile.ascensionUnlockedCards = list;
+    this.saveProfile(profile);
+    return true;
   }
 
   /** Get computed bonuses for a profile */

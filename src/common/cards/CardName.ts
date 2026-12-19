@@ -1083,4 +1083,12 @@ export enum CardName {
   STANDARD_TECHNOLOGY_UNDERWORLD = 'Standard Technology:u',
   HACKERS_UNDERWORLD = 'Hackers:u',
   HIRED_RAIDERS_UNDERWORLD = 'Hired Raiders:u',
+
+  // Roguelike Custom Cards (unlocked via Ascension Tree or Blueprint Relics)
+  ORBITAL_SOLAR_HARVESTER = 'Orbital Solar Harvester',
+  QUANTUM_FORGE = 'Quantum Forge',
+  BIO_GENESIS_VAULT = 'Bio-Genesis Vault',
+  AETHER_OCEAN_ENGINE = 'Aether Ocean Engine',
+  TERRAFORMING_OVERDRIVE = 'Terraforming Overdrive',
+  MARTIAN_SINGULARITY_CORE = 'Martian Singularity Core',
 }

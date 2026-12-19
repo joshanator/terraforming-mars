@@ -85,6 +85,8 @@ export interface RoguelikeGameSettings {
   startingUpgradePoints: number;
   /** Minimum level every card begins at from ascension bonuses */
   cardStartingLevel: number;
+  /** Custom high-power project cards unlocked for this run (permanent Ascension + current-Ascension Blueprint Relics) */
+  unlockedCustomCards: CardName[];
 }
 
 /** Base number of generations for a solo roguelike run before upgrades and ascension penalties. */
@@ -184,6 +186,10 @@ export function getRoguelikeSettings(profileId: string): RoguelikeGameSettings |
     ),
     startingUpgradePoints: effects.upgradePointsBonus,
     cardStartingLevel: getCardStartingLevel(profile.ascensionTree?.unlockedNodes ?? []),
+    unlockedCustomCards: Array.from(new Set([
+      ...effects.unlockedCustomCards,
+      ...(profile.ascensionUnlockedCards ?? []),
+    ])),
   };
 }
 
@@ -434,4 +440,18 @@ export function getBannedCards(profileId: string): ReadonlyArray<CardName> {
  */
 export function getCardsWithDeckBonus(profileId: string): Map<string, number> {
   return ProfileManager.getInstance().getCardsWithDeckBonus(profileId);
+}
+
+/**
+ * Get all custom roguelike project cards unlocked for this profile's runs
+ * (permanent Ascension Tree unlocks + current-Ascension Blueprint Relic unlocks,
+ * excluding any banned cards).
+ */
+export function getUnlockedCustomCards(profileId: string): ReadonlyArray<CardName> {
+  const settings = getRoguelikeSettings(profileId);
+  if (!settings || settings.unlockedCustomCards.length === 0) {
+    return [];
+  }
+  const banned = new Set<CardName>(getBannedCards(profileId));
+  return settings.unlockedCustomCards.filter((name) => !banned.has(name));
 }

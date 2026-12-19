@@ -17,6 +17,8 @@
  * capstones are priced as run-defining picks.
  */
 
+import {CardName} from '../cards/CardName';
+
 /** Unique identifier for an ascension node. */
 export type AscensionNodeId = string;
 
@@ -83,6 +85,8 @@ export interface AscensionEffects {
   supplyDropsBonus: number;
   /** Permanent Luck bonus for rarer relics and higher Mars Defense relic drop odds. */
   luckBonus: number;
+  /** Custom high-power project cards permanently added to your roguelike deck. */
+  unlockedCustomCards: CardName[];
 }
 
 /** Definition of an ascension tree node. */
@@ -886,6 +890,68 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     chainId: 'asc_supply_drop',
     chainLevel: 1,
   },
+
+  // ── Branch 20: Custom Blueprints (permanent custom cards in deck) ───────────
+  {
+    id: 'asc_card_harvester',
+    name: 'Blueprint: Solar Harvester',
+    description: 'Permanently add Orbital Solar Harvester (12M€, +2 Energy/+3 Heat/+2 M€ prod) to your deck',
+    type: AscensionNodeType.BUFF,
+    cost: 4,
+    prerequisites: [],
+    effects: {unlockedCustomCards: [CardName.ORBITAL_SOLAR_HARVESTER]},
+    position: {x: 18, y: 0},
+  },
+  {
+    id: 'asc_card_forge',
+    name: 'Blueprint: Quantum Forge',
+    description: 'Permanently add Quantum Forge (14M€, +2 Steel/+2 Ti prod & +2 each) to your deck',
+    type: AscensionNodeType.BUFF,
+    cost: 5,
+    prerequisites: [],
+    effects: {unlockedCustomCards: [CardName.QUANTUM_FORGE]},
+    position: {x: 18, y: 1},
+  },
+  {
+    id: 'asc_card_biovault',
+    name: 'Blueprint: Bio-Genesis Vault',
+    description: 'Permanently add Bio-Genesis Vault (15M€, +3 Plant prod, +5 Plants, +1 Card, 2 VP) to your deck',
+    type: AscensionNodeType.BUFF,
+    cost: 6,
+    prerequisites: [],
+    effects: {unlockedCustomCards: [CardName.BIO_GENESIS_VAULT]},
+    position: {x: 18, y: 2},
+  },
+  {
+    id: 'asc_card_ocean_engine',
+    name: 'Blueprint: Aether Ocean Engine',
+    description: 'Permanently add Aether Ocean Engine (14M€, 1 Ocean, +2 M€/+2 Plant prod) to your deck',
+    type: AscensionNodeType.BUFF,
+    cost: 6,
+    prerequisites: [],
+    effects: {unlockedCustomCards: [CardName.AETHER_OCEAN_ENGINE]},
+    position: {x: 18, y: 3},
+  },
+  {
+    id: 'asc_card_overdrive',
+    name: 'Blueprint: Terraforming Overdrive',
+    description: 'Permanently add Terraforming Overdrive (16M€, +2 Temp, +1 O2, +1 TR) to your deck',
+    type: AscensionNodeType.BUFF,
+    cost: 8,
+    prerequisites: [],
+    effects: {unlockedCustomCards: [CardName.TERRAFORMING_OVERDRIVE]},
+    position: {x: 18, y: 4},
+  },
+  {
+    id: 'asc_card_singularity',
+    name: 'Blueprint: Singularity Core',
+    description: 'Permanently add Martian Singularity Core (18M€, +4 M€ prod, +1 TR, Draw 3, 2 VP) to your deck',
+    type: AscensionNodeType.BUFF,
+    cost: 10,
+    prerequisites: [],
+    effects: {unlockedCustomCards: [CardName.MARTIAN_SINGULARITY_CORE]},
+    position: {x: 18, y: 5},
+  },
 ];
 
 /** Get an ascension node by ID. */
@@ -954,6 +1020,7 @@ export function emptyAscensionEffects(): AscensionEffects {
     eventRewardBonus: 0,
     supplyDropsBonus: 0,
     luckBonus: 0,
+    unlockedCustomCards: [],
   };
 }
 
@@ -991,6 +1058,13 @@ export function computeAscensionEffects(unlockedNodes: ReadonlyArray<AscensionNo
     totals.eventRewardBonus += node.effects.eventRewardBonus ?? 0;
     totals.supplyDropsBonus += node.effects.supplyDropsBonus ?? 0;
     totals.luckBonus += node.effects.luckBonus ?? 0;
+    if (node.effects.unlockedCustomCards) {
+      for (const card of node.effects.unlockedCustomCards) {
+        if (!totals.unlockedCustomCards.includes(card)) {
+          totals.unlockedCustomCards.push(card);
+        }
+      }
+    }
   }
   return totals;
 }

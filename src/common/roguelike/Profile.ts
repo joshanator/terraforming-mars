@@ -172,6 +172,8 @@ export interface RoguelikeProfile {
   activeRun?: RoguelikeActiveRun;
   /** Recent completed runs (newest first, capped at MAX_RUN_HISTORY) */
   runHistory?: RunHistoryEntry[];
+  /** Custom cards unlocked by rare Blueprint Relics for the duration of the current ascension */
+  ascensionUnlockedCards?: CardName[];
   /** Timestamp of profile creation */
   createdAt: number;
   /** Timestamp of last update */

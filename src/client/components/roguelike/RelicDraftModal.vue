@@ -159,6 +159,13 @@
                 <circle cx="32" cy="32" r="9" stroke="currentColor" stroke-width="2.5" fill="currentColor" />
                 <path d="M32 10V19M32 45V54M10 32H19M45 32H54M17 17L23 23M41 41L47 47M47 17L41 23M23 41L17 47" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
               </g>
+              <!-- Blueprint / Custom Card Unlock -->
+              <g v-else-if="relic.icon === 'blueprint'">
+                <rect x="14" y="10" width="36" height="44" rx="4" stroke="currentColor" stroke-width="2.6" fill="rgba(56,189,248,0.16)" />
+                <rect x="20" y="16" width="24" height="16" rx="2" stroke="currentColor" stroke-width="1.8" />
+                <polygon points="32,19 34,23 38,23 35,26 36,30 32,27.5 28,30 29,26 26,23 30,23" fill="currentColor" />
+                <path d="M20 38H44M20 44H38" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+              </g>
               <!-- Star / Cosmic Clover Engine -->
               <g v-else>
                 <polygon points="32,8 38,24 55,24 41,34 46,52 32,41 18,52 23,34 9,24 26,24" stroke="currentColor" stroke-width="2.5" fill="rgba(255,220,100,0.26)" stroke-linejoin="round" />
@@ -246,6 +253,8 @@ export default defineComponent({
         return 'Science';
       case 'luck':
         return 'Luck';
+      case 'blueprint':
+        return 'Ascension Card';
       }
     },
     async claimRelic(relicId: RunRelicId) {

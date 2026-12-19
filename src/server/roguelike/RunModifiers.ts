@@ -33,7 +33,9 @@ import {
   computeMarsDefenseReward,
   formatRunEventReward,
 } from '../../common/roguelike/RunEvents';
-import {getRoguelikeSettings} from './RoguelikeGameSetup';
+import {getRoguelikeSettings, getUnlockedCustomCards} from './RoguelikeGameSetup';
+import {ProfileManager} from './ProfileManager';
+import {newProjectCard} from '../createCard';
 
 /** Compute the player's current total Luck (upgrade tree + ascension + luck relics). */
 export function getPlayerTotalLuck(game: IGame, player: IPlayer): number {
@@ -72,6 +74,21 @@ export function applyRunRelic(player: IPlayer, relic: RunRelicDef): void {
   game.log('${0} claimed [${1}] Relic: ${2} (${3})', (b) =>
     b.player(player).string(RELIC_RARITY_LABELS[relic.rarity]).string(relic.name).string(relic.description),
   );
+
+  if (relic.unlockedCardName) {
+    const profileId = game.gameOptions.roguelikeProfileId;
+    if (profileId) {
+      ProfileManager.getInstance().unlockAscensionCard(profileId, relic.unlockedCardName);
+    }
+    const card = newProjectCard(relic.unlockedCardName);
+    if (card) {
+      player.cardsInHand.push(card);
+      game.log('${0} added custom blueprint ${1} to hand and unlocked it for this entire Ascension!', (b) =>
+        b.player(player).card(card),
+      );
+    }
+    return;
+  }
 
   switch (relic.id) {
   // Common
@@ -201,7 +218,8 @@ export function queueRelicDraft(
 
   const luck = getPlayerTotalLuck(game, player);
   const alreadyChosen: ReadonlyArray<RunRelicId> = player.roguelikeData.chosenRelics ?? [];
-  const choices = rollSupplyDropRelics((max) => game.rng.nextInt(max), alreadyChosen, 3, luck);
+  const alreadyUnlockedCards = new Set(getUnlockedCustomCards(game.gameOptions.roguelikeProfileId));
+  const choices = rollSupplyDropRelics((max) => game.rng.nextInt(max), alreadyChosen, 3, luck, alreadyUnlockedCards);
   if (choices.length === 0) {
     return undefined;
   }
