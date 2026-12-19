@@ -1,6 +1,6 @@
 import {CardName} from '../cards/CardName';
 import {CardProgress, SerializedCardProgress} from './CardProgress';
-import {UpgradeTreeState, calculateUpgradeBonuses} from './UpgradeTreeState';
+import {UpgradeTreeState, calculateSpentUpgradePoints, calculateUpgradeBonuses} from './UpgradeTreeState';
 import {getLevel, getTotalUpgradePoints} from './Leveling';
 import {AscensionTreeState, computeAscensionEffects, getSpentAscensionPointsFromUnlocks} from './AscensionTree';
 import {
@@ -157,10 +157,7 @@ export function getProfileLevel(profile: RoguelikeProfile): number {
 
 /** Upgrade points already spent unlocking tree nodes. */
 export function getSpentUpgradePoints(profile: RoguelikeProfile): number {
-  const {UPGRADE_TREE} = require('./UpgradeNode');
-  return UPGRADE_TREE
-    .filter((node: {id: string; cost: number}) => profile.upgradeTree.unlockedNodes.includes(node.id))
-    .reduce((sum: number, node: {cost: number}) => sum + node.cost, 0);
+  return calculateSpentUpgradePoints(profile.upgradeTree);
 }
 
 /** Free upgrade points from cycle-funding ascension unlocks (not from XP or level). */

@@ -1,5 +1,5 @@
 import {CardName} from '../cards/CardName';
-import {calculateMultiplicativeBonus, calculateTotalBonus, UpgradeBonusType, UpgradeNodeId} from './UpgradeNode';
+import {UPGRADE_TREE, UpgradeBonusType, UpgradeNodeId} from './UpgradeNode';
 
 /**
  * Current state of the player's upgrade tree.
@@ -74,45 +74,137 @@ export interface ComputedUpgradeBonuses {
   ascensionUnlocked: boolean;
 }
 
-/** Calculate all bonuses from current upgrade tree state */
+/** Calculate all bonuses from current upgrade tree state in a single pass */
 export function calculateUpgradeBonuses(state: UpgradeTreeState): ComputedUpgradeBonuses {
   const unlockedSet = new Set(state.unlockedNodes);
-
-  return {
-    startingTRBonus: calculateTotalBonus(UpgradeBonusType.STARTING_TR, unlockedSet),
-    startingMCBonus: calculateTotalBonus(UpgradeBonusType.STARTING_MC, unlockedSet),
-    startingSteelBonus: calculateTotalBonus(UpgradeBonusType.STARTING_STEEL, unlockedSet),
-    startingTitaniumBonus: calculateTotalBonus(UpgradeBonusType.STARTING_TITANIUM, unlockedSet),
-    startingPlantsBonus: calculateTotalBonus(UpgradeBonusType.STARTING_PLANTS, unlockedSet),
-    startingEnergyBonus: calculateTotalBonus(UpgradeBonusType.STARTING_ENERGY, unlockedSet),
-    startingHeatBonus: calculateTotalBonus(UpgradeBonusType.STARTING_HEAT, unlockedSet),
-    productionMegacreditsBonus: calculateTotalBonus(UpgradeBonusType.PRODUCTION_MC, unlockedSet),
-    productionSteelBonus: calculateTotalBonus(UpgradeBonusType.PRODUCTION_STEEL, unlockedSet),
-    productionTitaniumBonus: calculateTotalBonus(UpgradeBonusType.PRODUCTION_TITANIUM, unlockedSet),
-    productionPlantsBonus: calculateTotalBonus(UpgradeBonusType.PRODUCTION_PLANTS, unlockedSet),
-    productionEnergyBonus: calculateTotalBonus(UpgradeBonusType.PRODUCTION_ENERGY, unlockedSet),
-    productionHeatBonus: calculateTotalBonus(UpgradeBonusType.PRODUCTION_HEAT, unlockedSet),
-    corporationChoices: calculateTotalBonus(UpgradeBonusType.CORPORATION_CHOICES, unlockedSet),
-    preludeSlots: calculateTotalBonus(UpgradeBonusType.PRELUDE_SLOTS, unlockedSet),
-    preludeChoices: calculateTotalBonus(UpgradeBonusType.PRELUDE_CHOICES, unlockedSet),
-    extraCardDraw: calculateTotalBonus(UpgradeBonusType.CARD_DRAW, unlockedSet),
-    maxBanSlots: calculateTotalBonus(UpgradeBonusType.CARD_BAN_SLOTS, unlockedSet),
-    cardProgressMultiplierBonus: calculateTotalBonus(UpgradeBonusType.CARD_PROGRESS_MULTIPLIER, unlockedSet),
-    cardProgressMultiplier: calculateMultiplicativeBonus(UpgradeBonusType.CARD_PROGRESS_MULTIPLIER, unlockedSet),
-    generationBonus: calculateTotalBonus(UpgradeBonusType.GENERATION, unlockedSet),
-    xpMultiplierBonus: calculateTotalBonus(UpgradeBonusType.XP_MULTIPLIER, unlockedSet),
-    xpMultiplier: calculateMultiplicativeBonus(UpgradeBonusType.XP_MULTIPLIER, unlockedSet),
-    xpParameterBonus: calculateTotalBonus(UpgradeBonusType.XP_PARAMETER_BONUS, unlockedSet),
-    xpWinBonus: calculateTotalBonus(UpgradeBonusType.XP_WIN_BONUS, unlockedSet),
-    xpStreakBonus: calculateTotalBonus(UpgradeBonusType.XP_STREAK_BONUS, unlockedSet),
-    ascensionUnlocked: calculateTotalBonus(UpgradeBonusType.UNLOCK_ASCENSION, unlockedSet) > 0,
+  const bonuses: ComputedUpgradeBonuses = {
+    startingTRBonus: 0,
+    startingMCBonus: 0,
+    startingSteelBonus: 0,
+    startingTitaniumBonus: 0,
+    startingPlantsBonus: 0,
+    startingEnergyBonus: 0,
+    startingHeatBonus: 0,
+    productionMegacreditsBonus: 0,
+    productionSteelBonus: 0,
+    productionTitaniumBonus: 0,
+    productionPlantsBonus: 0,
+    productionEnergyBonus: 0,
+    productionHeatBonus: 0,
+    corporationChoices: 0,
+    preludeSlots: 0,
+    preludeChoices: 0,
+    extraCardDraw: 0,
+    maxBanSlots: 0,
+    cardProgressMultiplierBonus: 0,
+    cardProgressMultiplier: 1,
+    generationBonus: 0,
+    xpMultiplierBonus: 0,
+    xpMultiplier: 1,
+    xpParameterBonus: 0,
+    xpWinBonus: 0,
+    xpStreakBonus: 0,
+    ascensionUnlocked: false,
   };
+
+  for (const node of UPGRADE_TREE) {
+    if (!unlockedSet.has(node.id)) {
+      continue;
+    }
+    switch (node.bonusType) {
+    case UpgradeBonusType.STARTING_TR:
+      bonuses.startingTRBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.STARTING_MC:
+      bonuses.startingMCBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.STARTING_STEEL:
+      bonuses.startingSteelBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.STARTING_TITANIUM:
+      bonuses.startingTitaniumBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.STARTING_PLANTS:
+      bonuses.startingPlantsBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.STARTING_ENERGY:
+      bonuses.startingEnergyBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.STARTING_HEAT:
+      bonuses.startingHeatBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.PRODUCTION_MC:
+      bonuses.productionMegacreditsBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.PRODUCTION_STEEL:
+      bonuses.productionSteelBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.PRODUCTION_TITANIUM:
+      bonuses.productionTitaniumBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.PRODUCTION_PLANTS:
+      bonuses.productionPlantsBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.PRODUCTION_ENERGY:
+      bonuses.productionEnergyBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.PRODUCTION_HEAT:
+      bonuses.productionHeatBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.CORPORATION_CHOICES:
+      bonuses.corporationChoices += node.bonusValue;
+      break;
+    case UpgradeBonusType.PRELUDE_SLOTS:
+      bonuses.preludeSlots += node.bonusValue;
+      break;
+    case UpgradeBonusType.PRELUDE_CHOICES:
+      bonuses.preludeChoices += node.bonusValue;
+      break;
+    case UpgradeBonusType.CARD_DRAW:
+      bonuses.extraCardDraw += node.bonusValue;
+      break;
+    case UpgradeBonusType.CARD_BAN_SLOTS:
+      bonuses.maxBanSlots += node.bonusValue;
+      break;
+    case UpgradeBonusType.CARD_PROGRESS_MULTIPLIER:
+      bonuses.cardProgressMultiplierBonus += node.bonusValue;
+      bonuses.cardProgressMultiplier *= (1 + node.bonusValue);
+      break;
+    case UpgradeBonusType.GENERATION:
+      bonuses.generationBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.XP_MULTIPLIER:
+      bonuses.xpMultiplierBonus += node.bonusValue;
+      bonuses.xpMultiplier *= (1 + node.bonusValue);
+      break;
+    case UpgradeBonusType.XP_PARAMETER_BONUS:
+      bonuses.xpParameterBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.XP_WIN_BONUS:
+      bonuses.xpWinBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.XP_STREAK_BONUS:
+      bonuses.xpStreakBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.UNLOCK_ASCENSION:
+      if (node.bonusValue > 0) {
+        bonuses.ascensionUnlocked = true;
+      }
+      break;
+    }
+  }
+
+  return bonuses;
 }
 
 /** Calculate total upgrade points spent unlocking nodes */
 export function calculateSpentUpgradePoints(state: UpgradeTreeState): number {
-  const {UPGRADE_TREE} = require('./UpgradeNode');
-  return UPGRADE_TREE
-    .filter((node: {id: UpgradeNodeId; cost: number}) => state.unlockedNodes.includes(node.id))
-    .reduce((sum: number, node: {cost: number}) => sum + node.cost, 0);
+  const unlockedSet = new Set(state.unlockedNodes);
+  let sum = 0;
+  for (const node of UPGRADE_TREE) {
+    if (unlockedSet.has(node.id)) {
+      sum += node.cost;
+    }
+  }
+  return sum;
 }
