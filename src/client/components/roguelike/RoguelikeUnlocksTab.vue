@@ -294,7 +294,7 @@ const EVENT_METADATA: ReadonlyArray<{type: RunEventType; icon: string; descripti
   {
     type: RunEventType.SOLAR_FLARE,
     icon: '☀️',
-    description: '30-second orbital pod survival dodger. Weave through solar flares, collect plasma cells, and catch rare drifting Relic Pods.',
+    description: 'Endless momentum-driven orbital skimmer with power-ups (Shield, Magnet, Chrono Slow, 2× Score) and relentless speed escalation.',
   },
 ];
 
