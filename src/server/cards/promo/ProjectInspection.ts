@@ -7,6 +7,7 @@ import {IActionCard, ICard, isIActionCard, isIHasCheckLoops} from '../ICard';
 import {SelectCard} from '../../inputs/SelectCard';
 import {CardRenderer} from '../render/CardRenderer';
 import {Size} from '../../../common/cards/render/Size';
+import {uppercase} from '../Options';
 
 export class ProjectInspection extends Card implements IProjectCard {
   constructor() {
@@ -18,14 +19,30 @@ export class ProjectInspection extends Card implements IProjectCard {
       metadata: {
         cardNumber: 'X02',
         renderData: CardRenderer.builder((b) => {
-          b.text('Use a card action that has been used this generation.', Size.SMALL, true);
+          b.text('Use a card action that has been used this generation.', {size: Size.SMALL, uppercase});
         }),
       },
     });
   }
 
-  // This matches Viron.getActionCards.
+  /*
+   * Lists the actions used this generation that can act again once this card has left the hand.
+   *
+   * The engine plays a card before taking it from the hand, so an action that needs cards in hand
+   * (Ceres Tech Market) must not count this one.
+   */
   private getActionCards(player: IPlayer): Array<IActionCard & ICard> {
+    const saved = player.cardsInHand;
+    player.cardsInHand = saved.filter((card) => card !== this);
+    try {
+      return this.usedActionCards(player);
+    } finally {
+      player.cardsInHand = saved;
+    }
+  }
+
+  // This matches Viron.getActionCards.
+  private usedActionCards(player: IPlayer): Array<IActionCard & ICard> {
     const result = [];
 
     for (const playedCard of player.tableau) {

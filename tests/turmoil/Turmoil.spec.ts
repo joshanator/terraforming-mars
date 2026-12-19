@@ -7,7 +7,7 @@ import {OrOptions} from '../../src/server/inputs/OrOptions';
 import {SelectSpace} from '../../src/server/inputs/SelectSpace';
 import {SpaceBonus} from '../../src/common/boards/SpaceBonus';
 import {Delegate, Turmoil} from '../../src/server/turmoil/Turmoil';
-import {maxOutOceans, runAllActions, setOxygenLevel, setTemperature, setVenusScaleLevel} from '../TestingUtils';
+import {forceGenerationEnd, formatMessage, maxOutOceans, runAllActions, setOxygenLevel, setTemperature, setVenusScaleLevel} from '../TestingUtils';
 import {TestPlayer} from '../TestPlayer';
 import {Reds} from '../../src/server/turmoil/parties/Reds';
 import {Greens} from '../../src/server/turmoil/parties/Greens';
@@ -23,6 +23,7 @@ import {EarthCatapult} from '../../src/server/cards/base/EarthCatapult';
 import {QuantumExtractor} from '../../src/server/cards/base/QuantumExtractor';
 import * as constants from '../../src/common/constants';
 import {SerializedTurmoil} from '../../src/server/turmoil/SerializedTurmoil';
+import {SeededRandom} from '@/common/utils/Random';
 import {PoliticalAgendas} from '../../src/server/turmoil/PoliticalAgendas';
 import {IParty} from '../../src/server/turmoil/parties/IParty';
 import {GreeneryStandardProject} from '../../src/server/cards/base/standardProjects/GreeneryStandardProject';
@@ -39,6 +40,9 @@ import {testGame} from '../TestGame';
 import {MultiSet} from 'mnemonist';
 import {TowingAComet} from '../../src/server/cards/base/TowingAComet';
 import {cast} from '@/common/utils/utils';
+import {AquiferReleasedByPublicCouncil} from '../../src/server/turmoil/globalEvents/AquiferReleasedByPublicCouncil';
+import {Pandemic} from '../../src/server/turmoil/globalEvents/Pandemic';
+import {CorrosiveRain} from '../../src/server/turmoil/globalEvents/CorrosiveRain';
 
 describe('Turmoil', () => {
   let player: TestPlayer;
@@ -47,7 +51,7 @@ describe('Turmoil', () => {
   let turmoil: Turmoil;
 
   beforeEach(() => {
-    [game, player, player2] = testGame(2, {turmoilExtension: true});
+    [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
     game.phase = Phase.ACTION;
     turmoil = Turmoil.getTurmoil(game);
     // Eliminate the flaky cases where the current global event sends delegates to
@@ -150,11 +154,11 @@ describe('Turmoil', () => {
     turmoil.usedFreeDelegateAction.add(player);
     turmoil.usedFreeDelegateAction.add(player2);
 
-    expect(turmoil.getAvailableDelegateCount(player)).eq(0);
-    expect(turmoil.getAvailableDelegateCount(player2)).eq(6);
+    expect(turmoil.delegateReserve.get(player)).eq(0);
+    expect(turmoil.delegateReserve.get(player2)).eq(6);
 
     game.phase = Phase.SOLAR;
-    turmoil.endGeneration(game);
+    turmoil.runTurmoilPhase(game);
     runAllActions(game);
 
     expect(turmoil.chairman).to.eq(player);
@@ -162,8 +166,8 @@ describe('Turmoil', () => {
     expect(player.terraformRating).to.eq(21);
     expect(player2.terraformRating).to.eq(20);
 
-    expect(turmoil.getAvailableDelegateCount(player)).eq(4);
-    expect(turmoil.getAvailableDelegateCount(player2)).eq(6);
+    expect(turmoil.delegateReserve.get(player)).eq(4);
+    expect(turmoil.delegateReserve.get(player2)).eq(6);
 
     expect(turmoil.usedFreeDelegateAction).is.empty;
     expect(turmoil.rulingParty).to.eq(turmoil.getPartyByName(PartyName.REDS));
@@ -174,14 +178,89 @@ describe('Turmoil', () => {
     turmoil.sendDelegateToParty(player, PartyName.REDS, game);
     turmoil.sendDelegateToParty(player, PartyName.REDS, game);
 
-    expect(turmoil.getAvailableDelegateCount(player)).eq(5);
+    expect(turmoil.delegateReserve.get(player)).eq(5);
 
     game.phase = Phase.SOLAR;
-    turmoil.endGeneration(game);
+    turmoil.runTurmoilPhase(game);
     runAllActions(game);
 
     expect(turmoil.chairman).to.eq(player);
-    expect(turmoil.getAvailableDelegateCount(player)).eq(6);
+    expect(turmoil.delegateReserve.get(player)).eq(6);
+  });
+
+  it('inTurmoil is cleared when the new government adds actions', () => {
+    // Player becomes chairman, which queues their TR gain.
+    turmoil.sendDelegateToParty(player, PartyName.REDS, game);
+    turmoil.sendDelegateToParty(player, PartyName.REDS, game);
+    turmoil.currentGlobalEvent = undefined;
+
+    forceGenerationEnd(game);
+
+    expect(turmoil.chairman).to.eq(player);
+    expect(game.generation).eq(2);
+    expect(game.inTurmoil).is.false;
+  });
+
+  it('New government waits for the global event to resolve', () => {
+    const pandemic = new Pandemic();
+    const aquiferReleasedByPublicCouncil = new AquiferReleasedByPublicCouncil();
+    // New government will be Reds.
+    turmoil.sendDelegateToParty(player, PartyName.REDS, game);
+    turmoil.sendDelegateToParty(player, PartyName.REDS, game);
+
+    // Requires placing an ocean
+    turmoil.currentGlobalEvent = aquiferReleasedByPublicCouncil;
+    turmoil.comingGlobalEvent = pandemic;
+
+    const firstPlayer = game.playersInGenerationOrder[0];
+
+    forceGenerationEnd(game);
+
+    expect(turmoil.chairman).to.eq('NEUTRAL');
+    expect(turmoil.rulingParty.name).to.eq(PartyName.GREENS);
+    expect(turmoil.currentGlobalEvent).to.eq(aquiferReleasedByPublicCouncil);
+
+    const selectSpace = cast(firstPlayer.getWaitingFor(), SelectSpace);
+    firstPlayer.process({type: 'space', spaceId: selectSpace.spaces[0].id});
+
+    expect(turmoil.chairman).to.eq(player);
+    expect(turmoil.rulingParty.name).to.eq(PartyName.REDS);
+    expect(turmoil.currentGlobalEvent).to.eq(pandemic);
+  });
+
+  it('Generation does not advance while the global event is resolving', () => {
+    turmoil.currentGlobalEvent = new AquiferReleasedByPublicCouncil();
+    const firstPlayer = game.playersInGenerationOrder[0];
+
+    forceGenerationEnd(game);
+
+    expect(game.generation).eq(1);
+    expect(game.inTurmoil).is.true;
+
+    const selectSpace = cast(firstPlayer.getWaitingFor(), SelectSpace);
+    firstPlayer.process({type: 'space', spaceId: selectSpace.spaces[0].id});
+
+    expect(game.generation).eq(2);
+    expect(game.inTurmoil).is.false;
+  });
+
+  // #4176
+  it('Global event resources are logged as coming from that global event', () => {
+    turmoil.chairman = player;
+    turmoil.currentGlobalEvent = new AquiferReleasedByPublicCouncil();
+    turmoil.comingGlobalEvent = new CorrosiveRain();
+    const firstPlayer = game.playersInGenerationOrder[0];
+
+    forceGenerationEnd(game);
+    const selectSpace = cast(firstPlayer.getWaitingFor(), SelectSpace);
+    firstPlayer.process({type: 'space', spaceId: selectSpace.spaces[0].id});
+
+    const messages = game.gameLog.map(formatMessage).filter((m) => m.includes('because of'));
+    expect(messages).to.include.members([
+      `${player.color} gained 1:r:steel: because of Aquifer Released by Public Council`,
+      `${player.color} gained 1:r:plants: because of Aquifer Released by Public Council`,
+    ]);
+    expect(messages.filter((m) => m.includes('Corrosive Rain'))).is.empty;
   });
 
   it('Does not give Mars First bonus for World Government terraforming', () => {
@@ -203,8 +282,8 @@ describe('Turmoil', () => {
     const standardProjects = player.getStandardProjectOption();
 
     // can only use Power Plant as cannot pay 3 for Reds ruling policy
-    expect(standardProjects.enabled![0]).to.eq(true);
-    expect(standardProjects.enabled!.slice(1)).to.not.contain(true);
+    expect(standardProjects.config?.enabled![0]).to.eq(true);
+    expect(standardProjects.config?.enabled!.slice(1)).to.not.contain(true);
   });
 
   it('Can do SP greenery at normal cost if Reds are ruling and oxygen is maxed', () => {
@@ -269,7 +348,7 @@ describe('Turmoil', () => {
   it('canPlay: Reds tax applies by default when raising oxygen', () => {
   // Strip Mine raises the oxygen level two steps.
     const card = new StripMine();
-    const [game, player] = testGame(1, {turmoilExtension: true});
+    const [game, player] = testGame(1, {expansions: {turmoil: true}});
     const turmoil = Turmoil.getTurmoil(game);
     game.phase = Phase.ACTION;
     player.production.override({energy: 2}); // Card requirement.
@@ -306,7 +385,7 @@ describe('Turmoil', () => {
   it('canPlay: when paying reds tax for oxygen, include the cost for the 8% temperature bump.', () => {
   // Strip Mine raises the oxygen level two steps.
     const card = new StripMine();
-    const [game, player] = testGame(1, {turmoilExtension: true});
+    const [game, player] = testGame(1, {expansions: {turmoil: true}});
     const turmoil = Turmoil.getTurmoil(game);
     game.phase = Phase.ACTION;
     player.production.override({energy: 2}); // Card requirement.
@@ -327,7 +406,7 @@ describe('Turmoil', () => {
   it('canPlay: when paying reds tax for oxygen, include the cost for the 8% temperature bump, which triggers 0° ocean bump.', () => {
     // Strip Mine raises the oxygen level two steps.
     const card = new StripMine();
-    const [game, player] = testGame(1, {turmoilExtension: true});
+    const [game, player] = testGame(1, {expansions: {turmoil: true}});
     const turmoil = Turmoil.getTurmoil(game);
     game.phase = Phase.ACTION;
     player.production.override({energy: 2}); // Card requirement.
@@ -350,7 +429,7 @@ describe('Turmoil', () => {
   it('canPlay: reds tax applies by default when raising temperature', () => {
     // LavaFlows raises the temperature two steps.
     const card = new LavaFlows();
-    const [game, player] = testGame(1, {turmoilExtension: true});
+    const [game, player] = testGame(1, {expansions: {turmoil: true}});
     const turmoil = Turmoil.getTurmoil(game);
     game.phase = Phase.ACTION;
 
@@ -388,7 +467,7 @@ describe('Turmoil', () => {
   it('canPlay: when paying reds tax for temperature, include the cost for the 0° ocean bump.', () => {
     // LavaFlows raises the temperature two steps.
     const card = new LavaFlows();
-    const [game, player] = testGame(1, {turmoilExtension: true});
+    const [game, player] = testGame(1, {expansions: {turmoil: true}});
     const turmoil = Turmoil.getTurmoil(game);
     game.phase = Phase.ACTION;
 
@@ -408,7 +487,7 @@ describe('Turmoil', () => {
   it('canPlay: reds tax applies by default when placing oceans', () => {
     // ArtificialLake uses trSource.
     const card = new ArtificialLake();
-    const [game, player] = testGame(1, {turmoilExtension: true});
+    const [game, player] = testGame(1, {expansions: {turmoil: true}});
     const turmoil = Turmoil.getTurmoil(game);
     setTemperature(game, -6); // minimum requirement for the card.
     game.phase = Phase.ACTION;
@@ -435,7 +514,7 @@ describe('Turmoil', () => {
   it('canPlay: reds tax applies for multi-TR card', () => {
     // TowingAComet raises oxygen 1 step AND places 1 ocean, each costing 3 M€ reds tax.
     const card = new TowingAComet();
-    const [game, player] = testGame(1, {turmoilExtension: true});
+    const [game, player] = testGame(1, {expansions: {turmoil: true}});
     const turmoil = Turmoil.getTurmoil(game);
     game.phase = Phase.ACTION;
 
@@ -460,7 +539,7 @@ describe('Turmoil', () => {
   it('canPlay: reds tax applies by default when raising the venus scale.', () => {
     // GiantSolarShade raises venus three steps.
     const card = new GiantSolarShade();
-    const [game, player] = testGame(1, {turmoilExtension: true});
+    const [game, player] = testGame(1, {expansions: {turmoil: true}});
     const turmoil = Turmoil.getTurmoil(game);
     game.phase = Phase.ACTION;
 
@@ -498,7 +577,7 @@ describe('Turmoil', () => {
   it('canPlay: when paying reds tax for venus, include the cost for the 16% TR', () => {
     // GiantSolarShade raises venus three steps.
     const card = new GiantSolarShade();
-    const [game, player] = testGame(1, {turmoilExtension: true});
+    const [game, player] = testGame(1, {expansions: {turmoil: true}});
     const turmoil = Turmoil.getTurmoil(game);
     game.phase = Phase.ACTION;
 
@@ -518,7 +597,7 @@ describe('Turmoil', () => {
   it('canPlay: reds tax applies by default when raising moon habitat rate', () => {
     // Raises the colony rate two steps.
     const card = new WaterTreatmentComplex();
-    const [game, player] = testGame(1, {turmoilExtension: true, moonExpansion: true});
+    const [game, player] = testGame(1, {expansions: {turmoil: true, moon: true}});
     const turmoil = Turmoil.getTurmoil(game);
     const moonData = MoonExpansion.moonData(game);
     game.phase = Phase.ACTION;
@@ -559,7 +638,7 @@ describe('Turmoil', () => {
   it('canPlay: reds tax applies by default when raising moon mining rate', () => {
     // Raises the mining rate two steps.
     const card = new DarksideMeteorBombardment();
-    const [game, player] = testGame(1, {turmoilExtension: true, moonExpansion: true});
+    const [game, player] = testGame(1, {expansions: {turmoil: true, moon: true}});
     const turmoil = Turmoil.getTurmoil(game);
     const moonData = MoonExpansion.moonData(game);
     game.phase = Phase.ACTION;
@@ -596,7 +675,7 @@ describe('Turmoil', () => {
   it('canPlay: reds tax applies by default when raising moon logistic rate', () => {
     // Raises the logistic rate two steps.
     const card = new LunaStagingStation();
-    const [game, player] = testGame(1, {turmoilExtension: true, moonExpansion: true});
+    const [game, player] = testGame(1, {expansions: {turmoil: true, moon: true}});
     const turmoil = Turmoil.getTurmoil(game);
     const moonData = MoonExpansion.moonData(game);
     game.phase = Phase.ACTION;
@@ -635,7 +714,7 @@ describe('Turmoil', () => {
   });
 
   it('Reds: Cannot raise TR directly without the money to back it up', () => {
-    const [game, player] = testGame(1, {turmoilExtension: true, moonExpansion: true});
+    const [game, player] = testGame(1, {expansions: {turmoil: true, moon: true}});
     const turmoil = Turmoil.getTurmoil(game);
     game.phase = Phase.ACTION;
 
@@ -734,7 +813,7 @@ describe('Turmoil', () => {
       },
     } as SerializedTurmoil;
     const s: SerializedTurmoil = JSON.parse(JSON.stringify(json));
-    const t = Turmoil.deserialize(s, players);
+    const t = Turmoil.deserialize(s, players, new SeededRandom(1));
 
     expect(t.distantGlobalEvent!.name).eq('Eco Sabotage');
     expect(t.distantGlobalEvent!.revealedDelegate).eq('Greens');

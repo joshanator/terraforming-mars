@@ -47,9 +47,9 @@ describe('CardProgress ascension multiplier', () => {
   });
 
   it('sums card progress bonuses from ascension nodes', () => {
-    const effects = computeAscensionEffects(['asc_progress_1', 'asc_mentor']);
-    expect(effects.cardProgressMultiplierBonus).eq(0.45);
-    expect(getAscensionCardProgressMultiplier(['asc_progress_1', 'asc_mentor'])).eq(1.45);
+    const effects = computeAscensionEffects(['asc_progress_1', 'asc_progress_2']);
+    expect(effects.cardProgressMultiplierBonus).eq(0.5);
+    expect(getAscensionCardProgressMultiplier(['asc_progress_1', 'asc_progress_2'])).eq(1.5);
   });
 
   it('combines upgrade-tree and ascension card progress bonuses multiplicatively', () => {
@@ -80,22 +80,11 @@ describe('CardProgress ascension multiplier', () => {
     expect(getCardProgressMultiplier(upgradeBonuses.cardProgressMultiplier, 1)).closeTo(1.25 ** 4, 0.0001);
   });
 
-  it('maxing mentorship yields an aggressive standalone multiplier', () => {
-    const effects = computeAscensionEffects([
-      'asc_mentor',
-      'asc_mentor_2',
-      'asc_mentor_3',
-      'asc_mentor_4',
-      'asc_mentor_5',
-    ]);
-    expect(effects.cardProgressMultiplierBonus).eq(1.5);
-    expect(getAscensionCardProgressMultiplier([
-      'asc_mentor',
-      'asc_mentor_2',
-      'asc_mentor_3',
-      'asc_mentor_4',
-      'asc_mentor_5',
-    ])).eq(2.5);
+  it('maxing rapid prototyping yields a strong standalone ascension multiplier', () => {
+    const nodes = ['asc_progress_1', 'asc_progress_2', 'asc_progress_3', 'asc_progress_4'];
+    const effects = computeAscensionEffects(nodes);
+    expect(effects.cardProgressMultiplierBonus).eq(1.0);
+    expect(getAscensionCardProgressMultiplier(nodes)).eq(2.0);
   });
 
   it('levels cards faster when boosted plays are recorded', () => {

@@ -40,6 +40,7 @@ const MODULE_ABBREVIATIONS = {
   starwars: 'w',
   underworld: 'u',
   deltaProject: 'd',
+  extras: 'x',
 } satisfies Record<GameModule, string>;
 
 const TYPE_ABBREVIATIONS = {
@@ -100,6 +101,7 @@ export function hashToModel(windowLocationHash: string): CardListModel {
       starwars: true,
       underworld: true,
       deltaProject: true,
+      extras: true,
     },
     types: {
       event: true,
@@ -250,7 +252,7 @@ function encodeMetadata(model: CardListModel) {
 }
 
 export function modelToHash(model: CardListModel) {
-  const parts: any = {};
+  const parts: Record<string, string | undefined> = {};
 
   parts.m = encode(model.expansions, MODULE_ABBREVIATIONS);
   parts.t = encode(model.types, TYPE_ABBREVIATIONS);

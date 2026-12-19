@@ -7,7 +7,7 @@ import {testGame} from '../TestingUtils';
 describe('SuccessfulOrganisms', () => {
   it('resolve play', () => {
     const card = new SuccessfulOrganisms();
-    const [game, player, player2] = testGame(2, {turmoilExtension: true});
+    const [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
     turmoil.chairman = player2;
     turmoil.dominantParty = new Kelvinists();
@@ -18,7 +18,7 @@ describe('SuccessfulOrganisms', () => {
     player.production.add(Resource.PLANTS, 3);
     player2.production.add(Resource.PLANTS, 3);
 
-    card.resolve(game, turmoil);
+    card.resolve(game);
     expect(player.plants).to.eq(3);
     expect(player2.plants).to.eq(6);
   });

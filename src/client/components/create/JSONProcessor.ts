@@ -5,14 +5,40 @@ import {CreateGameModel} from './CreateGameModel';
 import {PLAYER_COLORS} from '@/common/Color';
 import {NewPlayerModel} from '@/common/game/NewGameConfig';
 import {CardName} from '@/common/cards/CardName';
-import {cast} from '@/common/utils/utils';
+import {cast, isObject} from '@/common/utils/utils';
 import {CARD_RENAMES} from '@/common/cards/CardRenames';
+import {sanitizeEscapeVelocityOptions} from '@/common/game/escapeVelocity';
+import {BoardName, normalizeBoardName} from '@/common/boards/BoardName';
+import {RandomBoardOption} from '@/common/boards/RandomBoardOption';
+import {boardOptions} from '@/common/boards/randomBoardOptions';
+import {fromGameOptions, toGameOptions} from './goals/conversions';
+import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
+import {CustomMA} from '@/common/ma/CustomMA';
+import {isShowVP, showVPFromLegacy} from '@/common/game/ShowVP';
 
 function safeBoolean(val: JSONValue): boolean {
   if (typeof val === 'boolean') {
     return val;
   }
   throw new Error(`${val} is not boolean`);
+}
+
+function safeString(val: JSONValue): string {
+  if (typeof val === 'string') {
+    return val;
+  }
+  throw new Error(`${val} is not string`);
+}
+/** The customMA, which comes from untrusted JSON, or undefined when it's absent. */
+function safeCustomMA(val: JSONValue | undefined): CustomMA | undefined {
+  if (val === undefined || val === null) {
+    return undefined;
+  }
+  const isNames = (names: JSONValue | undefined) => Array.isArray(names) && names.every((name) => typeof name === 'string');
+  if (typeof val !== 'object' || Array.isArray(val) || !isNames(val.milestones) || !isNames(val.awards)) {
+    throw new Error('customMA must have milestones and awards arrays of names');
+  }
+  return val as unknown as CustomMA;
 }
 
 export class JSONProcessor {
@@ -36,6 +62,19 @@ export class JSONProcessor {
       throw new Error(validationErrors.join('\n'));
     }
 
+    if (json.randomMA !== undefined && !Object.values(RandomMAOptionType).includes(json.randomMA as RandomMAOptionType)) {
+      throw new Error('Unknown milestone/award type: ' + json.randomMA);
+    }
+
+    // Older settings have the boolean showOtherPlayersVP instead of showVP.
+    if (json.showVP !== undefined) {
+      if (!isShowVP(json.showVP)) {
+        throw new Error('Unknown showVP value: ' + json.showVP);
+      }
+    } else if (json.showOtherPlayersVP !== undefined) {
+      json.showVP = showVPFromLegacy(safeBoolean(json.showOtherPlayersVP));
+    }
+
     if (json.corporationsDraft !== undefined) {
       this.warnings.push('Corporations draft is no longer available. Future versions might just raise an error, so edit your JSON file.');
     }
@@ -53,12 +92,13 @@ export class JSONProcessor {
     initializeArrayFieldWithBackup(json_constants.OLD_CUSTOM_COLONIES, json_constants.CUSTOM_COLONIES);
     initializeArrayFieldWithBackup(json_constants.OLD_BANNED_CARDS, json_constants.BANNED_CARDS);
     const ev = json.escapeVelocity as JSONObject;
-    if (ev !== undefined && typeof ev === 'object') {
+    if (isObject(ev)) {
+      const options = sanitizeEscapeVelocityOptions(ev);
       json.escapeVelocityMode = true;
-      json.escapeVelocityBonusSeconds = ev['bonusSectionsPerAction'];
-      json.escapeVelocityPenalty = ev['penaltyVPPerPeriod'];
-      json.escapeVelocityPeriod = ev['penaltyPeriodMinutes'];
-      json.escapeVelocityThreshold = Number.parseInt(ev['thresholdMinutes'] as string ?? '');
+      json.escapeVelocityBonusSeconds = options.bonusSectionsPerAction;
+      json.escapeVelocityPenalty = options.penaltyVPPerPeriod;
+      json.escapeVelocityPeriod = options.penaltyPeriodMinutes;
+      json.escapeVelocityThreshold = options.thresholdMinutes;
     }
 
     function set<T>(field: string): Array<T> {
@@ -69,10 +109,8 @@ export class JSONProcessor {
     this.includedCards = set(json_constants.INCLUDED_CARDS);
 
     this.model.playersCount = players.length;
-    this.model.showBannedCards = this.bannedCards.length > 0;
-    this.model.showIncludedCards = this.includedCards.length > 0;
 
-    const oldExpansionFields: Record<Expansion, string> = {
+    const oldExpansionFields: Partial<Record<Expansion, string>> = {
       corpera: json_constants.CORPORATEERA,
       promo: json_constants.PROMOCARDSOPTION,
       venus: json_constants.VENUSNEXT,
@@ -91,6 +129,9 @@ export class JSONProcessor {
     } as const;
     for (const expansion of Object.keys(oldExpansionFields)) {
       const x = oldExpansionFields[expansion as Expansion];
+      if (x === undefined) {
+        continue;
+      }
       const val = json[x];
       if (typeof(val) === 'boolean') {
         this.model.expansions[expansion as Expansion] = val;
@@ -100,6 +141,29 @@ export class JSONProcessor {
     // Capture the solar phase option since several of the other results will change
     // it via the watch mechanism.
     this.solarPhaseOption = safeBoolean(json.solarPhaseOption);
+
+    // Older settings have a single `board`, which may be a random option.
+    if (json.board !== undefined && json.boards === undefined) {
+      const board = json.board as BoardName | RandomBoardOption;
+      json.boards = board === RandomBoardOption.OFFICIAL || board === RandomBoardOption.ALL ?
+        boardOptions(board) :
+        [board];
+    }
+    if (Array.isArray(json.boards)) {
+      json.boards = json.boards.map((value) => {
+        const name = safeString(value);
+        const board = normalizeBoardName(name);
+        if (board !== name) {
+          this.warnings.push(`Old board name '${name}' in boards; use '${board}'`);
+        } else if (!Object.values(BoardName).includes(board)) {
+          this.warnings.push(`Unknown board name '${name}' in boards`);
+        }
+        return board;
+      }).filter((board) => Object.values(BoardName).includes(board));
+      if (json.boards.length === 0) {
+        json.boards = [BoardName.THARSIS];
+      }
+    }
 
     const ignoredFields = [
       // Instead of ignoring these fields, let them pass through to the model.
@@ -112,17 +176,24 @@ export class JSONProcessor {
       json_constants.OLD_CUSTOM_COLONIES,
       json_constants.OLD_CUSTOM_CORPORATIONS,
       ...Object.values(oldExpansionFields),
+      'board',
       'escapeVelocity',
       'players',
+      'showOtherPlayersVP',
       'solarPhaseOption',
-      'constants'];
+      'constants',
+      // Converted to goals, below.
+      'randomMA',
+      'modularMA',
+      'includeFanMA',
+      'customMA'];
     for (const k in json) {
       if (ignoredFields.includes(k)) {
         continue;
       }
       if (k in this.model) {
         // This is safe because of the in check, above.
-        (this.model as any)[k] = json[k];
+        Object.assign(this.model, {[k]: json[k]});
       } else {
         this.warnings.push('Unknown property: ' + k);
       }
@@ -131,6 +202,15 @@ export class JSONProcessor {
     for (let i = 0; i < players.length; i++) {
       this.model.players[i] = players[i];
     }
+
+    // Settings without some of the milestones and awards options keep the form's.
+    const current = toGameOptions(this.model.goals);
+    this.model.goals = fromGameOptions({
+      randomMA: (json.randomMA as RandomMAOptionType | undefined) ?? current.randomMA,
+      modularMA: json.modularMA === undefined ? current.modularMA : safeBoolean(json.modularMA),
+      includeFanMA: json.includeFanMA === undefined ? current.includeFanMA : safeBoolean(json.includeFanMA),
+      customMA: safeCustomMA(json.customMA) ?? current.customMA,
+    });
 
     this.validateCardNames('customCorporations', this.model.customCorporations);
     this.validateCardNames('customPreludes', this.model.customPreludes);
@@ -159,8 +239,7 @@ export class JSONProcessor {
     // Ensure colors are valid and distinct
     const colors = new Set(players.map((p) => p.color));
     for (const color of colors) {
-      // `as any` is OK here since this just validates `color`.
-      if (PLAYER_COLORS.indexOf(color as any) === -1) {
+      if (!(PLAYER_COLORS as ReadonlyArray<string>).includes(color)) {
         errors.push(color + ' is not a color');
       }
     }

@@ -35,9 +35,9 @@
               :disabled="wildcardBannedCards.length >= banSlots"
               :placeholder="wildcardBannedCards.length >= banSlots ? 'All slots used' : 'Type to search cards…'"
               @keyup.enter="banCardFromInput"
-            />
+            >
             <datalist id="rogue-ban-card-list">
-              <option v-for="name in bannableCardOptions" :key="name" :value="name" />
+              <option v-for="name in bannableCardOptions" :key="name" :value="name"></option>
             </datalist>
             <button
               type="button"
@@ -74,7 +74,7 @@
           v-model="cardSearch"
           class="rl-cards-tab__search"
           placeholder="Search cards…"
-        />
+        >
         <label class="rl-cards-tab__filter-label">
           Type
           <select v-model="cardTypeFilter" class="rl-cards-tab__select">

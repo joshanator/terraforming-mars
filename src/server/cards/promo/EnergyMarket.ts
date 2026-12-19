@@ -22,13 +22,10 @@ export class EnergyMarket extends Card implements IProjectCard {
       metadata: {
         cardNumber: 'X03',
         renderData: CardRenderer.builder((b) => {
-          b.action('Spend 2X M€ to gain X energy.', (eb) => {
-            eb.megacredits(1, {text: '2x'}).startAction.text('x').energy(1);
-          }).br;
-          b.or().br;
-          b.action('Decrease energy production 1 step to gain 8 M€.', (eb) => {
-            eb.production((pb) => pb.energy(1)).startAction.megacredits(8);
-          });
+          b.megacredits(1, {text: '2x'}).arrow().text('x').energy(1).nbsp.or().br;
+          b.production((pb) => pb.energy(1)).arrow().megacredits(8).br;
+
+          b.plainText('Action: Spend 2X M€ to gain X energy, or decrease energy production 1 step to gain 8 M€.', /* parens */ true);
         }),
       },
     });
@@ -51,7 +48,7 @@ export class EnergyMarket extends Card implements IProjectCard {
   private getMegacreditsOption(player: IPlayer) {
     player.production.add(Resource.ENERGY, -1);
     player.stock.add(Resource.MEGACREDITS, 8);
-    player.game.log('${0} decreased energy production 1 step to gain 8 M€', (b) => b.player(player));
+    player.game.log('${0} decreased :p:energy: 1 step to gain 8:r:mc:', (b) => b.player(player));
     return undefined;
   }
 

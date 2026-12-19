@@ -6,8 +6,9 @@ import {PartyName} from '../../../src/common/turmoil/PartyName';
 import {IGame} from '../../../src/server/IGame';
 import {TestPlayer} from '../../TestPlayer';
 import {IParty} from '../../../src/server/turmoil/parties/IParty';
+import {fakeMarsBot} from '../../automa/FakeMarsBot';
 
-describe('Lobbyist Milestone', () => {
+describe('Lobbyist', () => {
   let milestone: Lobbyist;
   let game: IGame;
   let player: TestPlayer;
@@ -18,7 +19,7 @@ describe('Lobbyist Milestone', () => {
   let reds: IParty;
 
   beforeEach(() => {
-    [game, player, player2] = testGame(2, {turmoilExtension: true});
+    [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
     turmoil = game.turmoil!;
     milestone = new Lobbyist();
     scientists = turmoil.getPartyByName(PartyName.SCIENTISTS)!;
@@ -60,4 +61,24 @@ describe('Lobbyist Milestone', () => {
     expect(milestone.getScore(player)).to.eq(2); // Only player delegates, ignores player2 chairman and delegate
     expect(milestone.getScore(player2)).to.eq(2); // Only player’s 2 delegates, ignores player delegates and party leaders
   });
+
+  it('Gives 0 score without Turmoil', () => {
+    const [/* game */, player] = testGame(1, {expansions: {turmoil: false}});
+    expect(milestone.getScore(player)).to.eq(0);
+  });
+
+  for (const run of [
+    {chairman: false, leaders: 2, expected: false},
+    {chairman: true, leaders: 1, expected: false},
+    {chairman: true, leaders: 2, expected: true},
+  ] as const) {
+    it('MarsBot needs the Chairman and 2 Party Leaders: ' + JSON.stringify(run), () => {
+      const marsBot = fakeMarsBot({game, player});
+
+      turmoil.chairman = run.chairman ? player : 'NEUTRAL';
+      turmoil.parties.forEach((party, index) => party.partyLeader = index < run.leaders ? player : undefined);
+
+      expect(milestone.marsBotCanClaim(marsBot)).eq(run.expected);
+    });
+  }
 });

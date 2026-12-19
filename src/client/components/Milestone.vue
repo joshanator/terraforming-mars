@@ -1,16 +1,16 @@
 <template>
   <div class="ma-block">
     <div class="ma-player" v-if="milestone.playerName">
-      <i :title="milestone.playerName" class="board-cube" :class="`board-cube--${milestone.color}`" ></i>
+      <i :title="milestone.playerName" class="board-cube" :class="`board-cube--${milestone.color}`"></i>
     </div>
     <div class="ma-name--milestones" :class="nameCss">
-      <span v-i18n>{{name}}</span>
-      <div v-if="showScores" class="ma-scores player_home_block--milestones-and-awards-scores">
+      <span ref="name" v-i18n>{{ name }}</span>
+      <div v-if="showScores" class="ma-scores player-home-block--milestones-and-awards-scores">
         <template v-for="score in sortedScores" :key="score.color">
           <p
             v-if="playerSymbol(score.color).length > 0"
             class="ma-score"
-            :class="`player_bg_color_${score.color}`"
+            :class="`player-bg-color-${score.color}`"
             v-text="playerSymbol(score.color)"
             data-test="player-score"
           ></p>
@@ -19,8 +19,8 @@
             v-text="score.score"
             data-test="player-score"
           ></p>
-      </template>
-    </div>
+        </template>
+      </div>
     </div>
 
     <div v-if="showDescription" class="ma-description">
@@ -36,6 +36,12 @@ import {ClaimedMilestoneModel, MilestoneScore} from '@/common/models/ClaimedMile
 import {getMilestone} from '@/client/MilestoneAwardManifest';
 import {playerSymbol} from '@/client/utils/playerSymbol';
 import {Color} from '@/common/Color';
+import {fitTextWhenReady} from '@/client/utils/textFit';
+import {comparing, reversed} from '@/common/utils/Ordering';
+
+type Refs = {
+  name: HTMLElement | undefined;
+};
 
 export default defineComponent({
   name: 'Milestone',
@@ -52,13 +58,26 @@ export default defineComponent({
       type: Boolean,
     },
   },
+  mounted() {
+    this.fitName();
+  },
+  watch: {
+    name() {
+      this.fitName();
+    },
+  },
   methods: {
+    // Size the name to fit its medal box by measuring the rendered text rather
+    // than guessing from its length.
+    fitName(): void {
+      fitTextWhenReady(this.typedRefs.name, 'milestone-name');
+    },
     playerSymbol(color: Color): string {
       return playerSymbol(color);
     },
     getClass(score: MilestoneScore): string {
       let classes = 'ma-score';
-      classes += ` player_bg_color_${score.color}`;
+      classes += ` player-bg-color-${score.color}`;
       if (score.claimable) {
         classes += ' claimable';
       } else {
@@ -68,6 +87,9 @@ export default defineComponent({
     },
   },
   computed: {
+    typedRefs(): Refs {
+      return this.$refs as unknown as Refs;
+    },
     name(): string {
       return this.milestone.name.replace(/[0-9]+$/, '');
     },
@@ -75,7 +97,7 @@ export default defineComponent({
       return 'ma-name ma-name--' + this.milestone.name.replaceAll(' ', '-').replaceAll('.', '').toLowerCase();
     },
     sortedScores(): Array<MilestoneScore> {
-      return [...this.milestone.scores].sort((s1, s2) => s2.score - s1.score);
+      return this.milestone.scores.toSorted(reversed(comparing((score) => score.score)));
     },
     description(): string {
       return getMilestone(this.milestone.name).description;

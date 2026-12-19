@@ -1,4 +1,7 @@
 import {expect} from 'chai';
+import {mkdtempSync, rmSync} from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import * as constants from '../../src/common/constants';
 import {calculateUpgradeBonuses} from '../../src/common/roguelike/UpgradeTreeState';
 import {computeRoguelikePreludeCounts, buildRoguelikeGameOptions, getRoguelikeCorporationCount, getRoguelikeSettings, pickRandomRoguelikeBoard, ROGUELIKE_BOARD_POOL} from '../../src/server/roguelike/RoguelikeGameSetup';
@@ -6,6 +9,7 @@ import {ROGUELIKE_MAX_UPGRADE_PRELUDE_CHOICES} from '../../src/common/roguelike/
 import {DEFAULT_GAME_OPTIONS} from '../../src/server/game/GameOptions';
 import {ProfileManager} from '../../src/server/roguelike/ProfileManager';
 import {createProfile, getAvailableUpgradePoints} from '../../src/common/roguelike/Profile';
+import {XPReward} from '../../src/common/roguelike/XPReward';
 import {CardName} from '../../src/common/cards/CardName';
 import {ConstRandom} from '../../src/common/utils/Random';
 import {BoardName} from '../../src/common/boards/BoardName';
@@ -104,18 +108,18 @@ describe('RoguelikeGameSetup', () => {
     (ProfileManager.getInstance() as unknown as {profiles: Map<string, unknown>}).profiles.set(profile.id, profile);
 
     const gameOptions = buildRoguelikeGameOptions(profile.id, BoardName.THARSIS)!;
-    expect(gameOptions.moonExpansion).eq(true);
-    expect(gameOptions.venusNextExtension).eq(true);
-    expect(gameOptions.coloniesExtension).eq(true);
+    expect(gameOptions.expansions.moon).eq(true);
+    expect(gameOptions.expansions.venus).eq(true);
+    expect(gameOptions.expansions.colonies).eq(true);
     expect(gameOptions.requiresMoonTrackCompletion).eq(true);
     expect(gameOptions.requiresVenusTrackCompletion).eq(true);
     expect(getRoguelikeSettings(profile.id)!.totalGenerations).eq(8);
 
     profile.ascensionTree.unlockedNodes = [];
     const baseOptions = buildRoguelikeGameOptions(profile.id, BoardName.THARSIS)!;
-    expect(baseOptions.moonExpansion).eq(false);
-    expect(baseOptions.venusNextExtension).eq(false);
-    expect(baseOptions.coloniesExtension).eq(false);
+    expect(baseOptions.expansions.moon).eq(false);
+    expect(baseOptions.expansions.venus).eq(false);
+    expect(baseOptions.expansions.colonies).eq(false);
     expect(baseOptions.requiresMoonTrackCompletion).eq(false);
     expect(baseOptions.requiresVenusTrackCompletion).eq(false);
   });
@@ -131,14 +135,25 @@ describe('RoguelikeGameSetup', () => {
 });
 
 describe('ProfileManager ascend', () => {
+  let tmpDir: string;
+  let manager: ProfileManager;
+
+  beforeEach(() => {
+    tmpDir = mkdtempSync(path.join(os.tmpdir(), 'tfm-roguelike-test-'));
+    manager = new ProfileManager(tmpDir);
+  });
+
+  afterEach(() => {
+    rmSync(tmpDir, {recursive: true, force: true});
+  });
+
   it('resets the cycle with starting upgrade points', () => {
-    const profile = createProfile('ascend-test');
+    const profile = manager.createProfile('ascend-test');
     profile.upgradeTree.unlockedNodes = ['ascension_unlock'];
     profile.totalXP = 1000;
     profile.ascensionTree.unlockedNodes = ['asc_cycle_1', 'asc_cycle_2', 'asc_blueprint_1'];
-    (ProfileManager.getInstance() as unknown as {profiles: Map<string, unknown>}).profiles.set(profile.id, profile);
 
-    const result = ProfileManager.getInstance().ascend(profile.id);
+    const result = manager.ascend(profile.id);
     expect(result.success).eq(true);
     expect(result.pointsEarned).eq(1);
     expect(result.profile!.totalXP).eq(0);
@@ -152,12 +167,29 @@ describe('ProfileManager ascend', () => {
   });
 
   it('applies card starting level when recording card progress', () => {
-    const profile = createProfile('ascend-starting-level');
+    const profile = manager.createProfile('ascend-starting-level');
     profile.ascensionTree.unlockedNodes = ['asc_blueprint_1'];
-    (ProfileManager.getInstance() as unknown as {profiles: Map<string, unknown>}).profiles.set(profile.id, profile);
 
-    const updated = ProfileManager.getInstance().applyRunRewards(profile.id, {
-      profileXP: {total: 0} as any,
+    const zeroXP: XPReward = {
+      vpXP: 0,
+      cardsPlayedXP: 0,
+      tilesPlacedXP: 0,
+      parameterBonusXP: 0,
+      baseXP: 0,
+      winMultiplier: 1,
+      winStreakMultiplier: 1,
+      winStreak: 0,
+      ascensionMultiplier: 1,
+      ascensionRecordMultiplier: 1,
+      upgradeMultiplier: 1,
+      abortPenaltyMultiplier: 1,
+      subtotal: 0,
+      total: 0,
+      multiplierBreakdown: {groups: []},
+    };
+
+    const updated = manager.applyRunRewards(profile.id, {
+      profileXP: zeroXP,
       runStats: {
         finalVP: 0,
         startingVP: 0,

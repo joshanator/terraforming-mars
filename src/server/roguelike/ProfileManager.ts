@@ -1,4 +1,4 @@
-import {existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync} from 'fs';
+import {existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync} from 'fs';
 import * as path from 'path';
 import {
   RoguelikeProfile,
@@ -57,6 +57,24 @@ import {CardType} from '../../common/cards/CardType';
 import {newCard} from '../createCard';
 
 const defaultProfilesFolder = path.resolve(process.cwd(), './db/roguelike-profiles');
+const SAFE_PROFILE_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+
+interface CardMetadata {
+  type: CardType;
+  cost: number | undefined;
+}
+
+const cardMetadataCache = new Map<CardName, CardMetadata>();
+
+function getCardMetadata(cardName: CardName): CardMetadata {
+  let meta = cardMetadataCache.get(cardName);
+  if (!meta) {
+    const card = newCard(cardName);
+    meta = {type: card.type, cost: card.cost};
+    cardMetadataCache.set(cardName, meta);
+  }
+  return meta;
+}
 
 /**
  * Manages roguelike player profiles with JSON file persistence.
@@ -66,9 +84,10 @@ export class ProfileManager {
   private static instance: ProfileManager | undefined;
   private readonly profilesFolder: string;
   private profiles: Map<string, RoguelikeProfile> = new Map();
+  private cardProgressIndex: Map<string, Map<CardName, CardProgress>> = new Map();
 
   constructor(profilesFolder: string = defaultProfilesFolder) {
-    this.profilesFolder = profilesFolder;
+    this.profilesFolder = path.resolve(profilesFolder);
   }
 
   public static getInstance(): ProfileManager {
@@ -78,19 +97,46 @@ export class ProfileManager {
     return ProfileManager.instance;
   }
 
+  /** Validate a profile ID to prevent path traversal. */
+  public static isSafeProfileId(profileId: string): boolean {
+    return SAFE_PROFILE_ID_RE.test(profileId);
+  }
+
+  /** Rebuild the O(1) card progress lookup index for a profile. */
+  private indexProfileCards(profile: RoguelikeProfile): Map<CardName, CardProgress> {
+    const map = new Map<CardName, CardProgress>();
+    for (const entry of profile.cardProgress) {
+      const meta = getCardMetadata(entry.cardName);
+      recomputeCardBonuses(entry.progress, meta.type, meta.cost);
+      map.set(entry.cardName, entry.progress);
+    }
+    this.cardProgressIndex.set(profile.id, map);
+    return map;
+  }
+
+  /** Get or build the O(1) card progress lookup map for a profile. */
+  private getCardProgressMap(profile: RoguelikeProfile): Map<CardName, CardProgress> {
+    const existing = this.cardProgressIndex.get(profile.id);
+    if (existing && existing.size === profile.cardProgress.length) {
+      return existing;
+    }
+    return this.indexProfileCards(profile);
+  }
+
   /** Initialize the profile manager and load existing profiles */
-  public async initialize(): Promise<void> {
+  public initialize(): Promise<void> {
     console.log(`Initializing roguelike profiles at ${this.profilesFolder}`);
 
     if (!existsSync(this.profilesFolder)) {
       mkdirSync(this.profilesFolder, {recursive: true});
     }
 
-    await this.loadAllProfiles();
+    this.loadAllProfiles();
+    return Promise.resolve();
   }
 
   /** Load all profiles from disk */
-  private async loadAllProfiles(): Promise<void> {
+  private loadAllProfiles(): void {
     const entries = readdirSync(this.profilesFolder, {withFileTypes: true});
 
     for (const dirent of entries) {
@@ -110,12 +156,17 @@ export class ProfileManager {
   private loadProfileFromFile(fileName: string): RoguelikeProfile | undefined {
     try {
       const filePath = path.resolve(this.profilesFolder, fileName);
+      if (!filePath.startsWith(this.profilesFolder + path.sep)) {
+        console.error(`Rejected out-of-bounds profile path: ${fileName}`);
+        return undefined;
+      }
       const text = readFileSync(filePath, 'utf-8');
       const profile = JSON.parse(text);
 
       if (isValidProfile(profile)) {
         const migratedProfile = this.migrateProfile(profile);
         this.profiles.set(migratedProfile.id, migratedProfile);
+        this.indexProfileCards(migratedProfile);
         return migratedProfile;
       }
 
@@ -128,13 +179,16 @@ export class ProfileManager {
 
   /**
    * Force a re-read of a single profile from disk, replacing the in-memory copy.
-   * This lets manual edits to the JSON file take effect without restarting the
-   * server. If the file no longer exists, the cached copy is dropped.
+   * Rejects unsafe profile IDs to prevent path traversal.
    */
   public reloadProfile(profileId: string): RoguelikeProfile | undefined {
+    if (!ProfileManager.isSafeProfileId(profileId)) {
+      return undefined;
+    }
     const filePath = this.getFilename(profileId);
     if (!existsSync(filePath)) {
       this.profiles.delete(profileId);
+      this.cardProgressIndex.delete(profileId);
       return undefined;
     }
     return this.loadProfileFromFile(`${profileId}.json`);
@@ -289,17 +343,30 @@ export class ProfileManager {
     return migrated;
   }
 
-  /** Get filename for a profile */
+  /** Get filename for a profile, rejecting unsafe IDs to prevent path traversal */
   private getFilename(profileId: string): string {
-    return path.resolve(this.profilesFolder, `${profileId}.json`);
+    if (!ProfileManager.isSafeProfileId(profileId)) {
+      throw new Error(`Invalid profile ID: ${profileId}`);
+    }
+    const resolved = path.resolve(this.profilesFolder, `${profileId}.json`);
+    if (!resolved.startsWith(this.profilesFolder + path.sep)) {
+      throw new Error(`Profile path escaped profiles folder: ${profileId}`);
+    }
+    return resolved;
   }
 
-  /** Save a profile to disk */
+  /** Save a profile atomically to disk */
   private saveProfile(profile: RoguelikeProfile): void {
     profile.updatedAt = Date.now();
-    const text = JSON.stringify(profile, null, 2);
-    writeFileSync(this.getFilename(profile.id), text);
+    if (!existsSync(this.profilesFolder)) {
+      mkdirSync(this.profilesFolder, {recursive: true});
+    }
+    const targetPath = this.getFilename(profile.id);
+    const tmpPath = `${targetPath}.${process.pid}.tmp`;
+    writeFileSync(tmpPath, JSON.stringify(profile));
+    renameSync(tmpPath, targetPath);
     this.profiles.set(profile.id, profile);
+    this.indexProfileCards(profile);
   }
 
   /** Create a new profile */
@@ -327,8 +394,12 @@ export class ProfileManager {
     }
 
     try {
-      unlinkSync(this.getFilename(profileId));
+      const filePath = this.getFilename(profileId);
+      if (existsSync(filePath)) {
+        unlinkSync(filePath);
+      }
       this.profiles.delete(profileId);
+      this.cardProgressIndex.delete(profileId);
       return true;
     } catch (e) {
       console.error(`Error deleting profile ${profileId}:`, e);
@@ -365,7 +436,6 @@ export class ProfileManager {
       playCounts.set(cardName, (playCounts.get(cardName) ?? 0) + 1);
     }
     const upgradeBonuses = calculateUpgradeBonuses(profile.upgradeTree);
-    const ascensionEffects = computeAscensionEffects(profile.ascensionTree?.unlockedNodes ?? []);
     const cardProgressMultiplier = getCardProgressMultiplier(
       upgradeBonuses.cardProgressMultiplier,
       getAscensionCardProgressMultiplier(profile.ascensionTree?.unlockedNodes ?? []),
@@ -380,8 +450,8 @@ export class ProfileManager {
       const effectivePlays = applyCardProgressMultiplier(plays, cardProgressMultiplier);
       progress = recordCardPlays(progress, effectivePlays);
       // Keep cached bonuses consistent (e.g. after migrating older saves).
-      const card = newCard(cardName as CardName);
-      recomputeCardBonuses(progress, card.type, card.cost);
+      const meta = getCardMetadata(cardName as CardName);
+      recomputeCardBonuses(progress, meta.type, meta.cost);
       setCardProgress(profile, cardName, progress);
     }
 
@@ -408,6 +478,11 @@ export class ProfileManager {
       stats.totalWins++;
       stats.currentWinStreak++;
       stats.longestWinStreak = Math.max(stats.longestWinStreak, stats.currentWinStreak);
+      if (typeof runStats.generations === 'number' && runStats.generations > 0) {
+        stats.fastestWin = stats.fastestWin === null ?
+          runStats.generations :
+          Math.min(stats.fastestWin, runStats.generations);
+      }
     } else {
       stats.totalLosses++;
       stats.currentWinStreak = 0;
@@ -683,66 +758,63 @@ export class ProfileManager {
     return result;
   }
 
-  /** Get card cost reduction for a specific card */
+  /** Get card cost reduction for a specific card (O(1) cached lookup, zero allocations) */
   public getCardCostReduction(profileId: string, cardName: CardName): number {
     const profile = this.profiles.get(profileId);
     if (!profile) {
       return 0;
     }
 
-    if (newCard(cardName).type === CardType.CORPORATION || newCard(cardName).type === CardType.PRELUDE) {
-      return 0;
-    }
-
-    const progress = getCardProgress(profile, cardName);
+    const progress = this.getCardProgressMap(profile).get(cardName);
     if (!progress) {
       return 0;
     }
 
-    const card = newCard(cardName);
-    recomputeCardBonuses(progress, card.type, card.cost);
+    const meta = getCardMetadata(cardName);
+    if (meta.type === CardType.CORPORATION || meta.type === CardType.PRELUDE) {
+      return 0;
+    }
+
     return progress.costReduction ?? 0;
   }
 
-  /** Get bonus starting M€ when playing a corporation or prelude card */
+  /** Get bonus starting M€ when playing a corporation or prelude card (O(1) cached lookup) */
   public getCardStartingMegaCreditsBonus(profileId: string, cardName: CardName): number {
     const profile = this.profiles.get(profileId);
     if (!profile) {
       return 0;
     }
 
-    const progress = getCardProgress(profile, cardName);
+    const progress = this.getCardProgressMap(profile).get(cardName);
     if (!progress) {
       return 0;
     }
 
-    const card = newCard(cardName);
-    if (card.type !== CardType.CORPORATION && card.type !== CardType.PRELUDE) {
+    const meta = getCardMetadata(cardName);
+    if (meta.type !== CardType.CORPORATION && meta.type !== CardType.PRELUDE) {
       return 0;
     }
 
-    recomputeCardBonuses(progress, card.type);
     return progress.startingMegaCreditsBonus ?? 0;
   }
 
-  /** Whether a project card is free when bought into the starting hand */
+  /** Whether a project card is free when bought into the starting hand (O(1) cached lookup) */
   public getCardFreeDeckPurchase(profileId: string, cardName: CardName): boolean {
     const profile = this.profiles.get(profileId);
     if (!profile) {
       return false;
     }
 
-    const cardType = newCard(cardName).type;
-    if (cardType !== CardType.EVENT && cardType !== CardType.ACTIVE && cardType !== CardType.AUTOMATED) {
-      return false;
-    }
-
-    const progress = getCardProgress(profile, cardName);
+    const progress = this.getCardProgressMap(profile).get(cardName);
     if (!progress) {
       return false;
     }
 
-    recomputeCardBonuses(progress, cardType, newCard(cardName).cost);
+    const meta = getCardMetadata(cardName);
+    if (meta.type !== CardType.EVENT && meta.type !== CardType.ACTIVE && meta.type !== CardType.AUTOMATED) {
+      return false;
+    }
+
     return progress.freeDeckPurchase ?? false;
   }
 

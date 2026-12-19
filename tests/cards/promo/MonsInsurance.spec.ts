@@ -136,7 +136,7 @@ describe('MonsInsurance - Solo', () => {
   beforeEach(() => {
     card = new MonsInsurance();
 
-    [game, player] = testGame(1, {preludeExtension: true});
+    [game, player] = testGame(1, {expansions: {prelude: true}});
     card.play(player);
     player.playedCards.push(card);
   });
@@ -173,7 +173,7 @@ describe('MonsInsurance - Solo', () => {
   it('Triggers on RemoveAnyPlants', () => {
     player.megaCredits = 10;
 
-    // DeimosDown removes 8 plants from any palyer
+    // DeimosDown removes 8 plants from any player
     const comet = new DeimosDown();
 
     comet.play(player);

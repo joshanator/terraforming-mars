@@ -1,30 +1,24 @@
 <template>
   <div>
-  <template v-if="waitingfor === undefined || waitingfor.optional">
-    <template v-if="waitingfor === undefined">
-      {{ $t('Not your turn to take any actions') }}
+    <template v-if="waitingfor === undefined || waitingfor.optional">
+      <template v-if="waitingfor === undefined">
+        {{ $t('Not your turn to take any actions') }}
+      </template>
+      <template v-else>
+        {{ $t('Waiting for other players') }}
+      </template>
+      <template v-if="playersWaitingFor.length > 0">
+        (⌛ <span v-for="color in playersWaitingFor" class="log-player" :class="playerColorClass(color, 'bg')" :key="color">{{ getPlayerName(color) }}</span>)
+      </template>
     </template>
-    <template v-else>
-      {{ $t('Waiting for other players') }}
-    </template>
-    <template v-if="playersWaitingFor.length > 0">
-      (⌛ <span v-for="color in playersWaitingFor" class="log-player" :class="playerColorClass(color, 'bg')" :key="color">{{ getPlayerName(color) }}</span>)
-    </template>
-  </template>
-  <div v-if="waitingfor !== undefined" class="wf-root">
-    <template v-if="preferences().experimental_ui && playerView.game.phase === Phase.ACTION">
-      <input type="checkbox" name="suspend" id="suspend-checkbox" v-model="suspend" @change="updateSuspend">
-      <label for="suspend-checkbox">
-        <span v-i18n>Suspend</span>
-      </label>
-      <div v-if="showRefresh()">Refresh<span class="reset"></span></div>
-    </template>
-    <PlayerInputFactory :players="playerView.players"
-                          :playerView="playerView"
-                          :playerinput="waitingfor"
-                          :onsave="onsave"
-                          :showsave="true"
-                          :showtitle="true" />
+    <div v-if="waitingfor !== undefined" class="wf-root">
+      <PlayerInputFactory :players="playerView.players"
+        :playerView="playerView"
+        :playerinput="waitingfor"
+        :onsave="onsave"
+        :showsave="true"
+        :showtitle="true"
+        :key="inputKey" />
     </div>
   </div>
 </template>
@@ -47,15 +41,26 @@ import {paths} from '@/common/app/paths';
 import {statusCode} from '@/common/http/statusCode';
 import {isPlayerId} from '@/common/Types';
 import {InputResponse} from '@/common/inputs/InputResponse';
-import {INVALID_RUN_ID, AppErrorResponse} from '@/common/app/AppErrorId';
+import {INVALID_REQUEST_ID, AppErrorResponse} from '@/common/app/AppErrorId';
 import {Color} from '@/common/Color';
 import {gameDocumentTitle} from '../utils/documentTitle';
 import {setFaviconStatus, setFaviconTurnFrame} from '@/client/utils/favicon';
+import {getPlayerName} from '@/client/utils/modelUtils';
 
 let ui_update_timeout_id: number | undefined;
+let otherPlayersTimer: number | undefined;
 let documentTitleTimer: number | undefined;
 let animationFrame = 0;
 let pendingWaitingForXhr: XMLHttpRequest | undefined;
+let failedPolls = 0;
+
+// Failed polls in a row before the player is told. Enough to ride out a server restart.
+const ALERT_AFTER_FAILED_POLLS = 30;
+
+// How often to refresh other players' status during simultaneous phases.
+const OTHER_PLAYERS_INTERVAL = 3000;
+// Phases where every player makes a choice at the same time.
+const SIMULTANEOUS_PHASES: ReadonlyArray<Phase> = [Phase.INITIALDRAFTING, Phase.DRAFTING, Phase.RESEARCH];
 
 function stopWaitingForPolls(): void {
   if (ui_update_timeout_id !== undefined) {
@@ -63,7 +68,9 @@ function stopWaitingForPolls(): void {
     ui_update_timeout_id = undefined;
   }
   if (pendingWaitingForXhr !== undefined) {
-    pendingWaitingForXhr.abort();
+    if (typeof pendingWaitingForXhr.abort === 'function') {
+      pendingWaitingForXhr.abort();
+    }
     pendingWaitingForXhr = undefined;
   }
 }
@@ -85,10 +92,10 @@ function isDesktopBrowser(): boolean {
 }
 
 type DataModel = {
-  playersWaitingFor: Array<Color>
-  suspend: boolean,
-  savedPlayerView: PlayerViewModel | undefined;
-  unmounted: boolean;
+  playersWaitingFor: Array<Color>,
+  /** Changes with every new player view, so the input starts fresh. */
+  inputKey: number,
+  unmounted: boolean,
 }
 
 const CANNOT_CONTACT_SERVER = 'Unable to reach the server. It may be restarting or down for maintenance.';
@@ -104,19 +111,50 @@ export default defineComponent({
       type: Object as () => PlayerInputModel | undefined,
       default: undefined,
     },
+    requestId: {
+      type: String as () => string | undefined,
+      default: undefined,
+    },
   },
   data(): DataModel {
     return {
       playersWaitingFor: [],
-      suspend: false,
-      savedPlayerView: undefined,
+      inputKey: 0,
       unmounted: false,
     };
   },
+  watch: {
+    playerView() {
+      this.inputKey++;
+      this.stop();
+      this.start();
+    },
+  },
   methods: {
+    start() {
+      document.title = gameDocumentTitle(this.playerView.game);
+      if (getPreferences().experimental_ui) {
+        setFaviconStatus(this.waitingfor !== undefined ? 'turn' : 'idle');
+      }
+      window.clearInterval(documentTitleTimer);
+      if (this.waitingfor === undefined || this.waitingfor.optional) {
+        this.waitForUpdate();
+      } else if (this.playerView.players.length > 1 && SIMULTANEOUS_PHASES.includes(this.playerView.game.phase)) {
+        this.watchOtherPlayers();
+      }
+      if (this.playerView.players.length > 1 && this.waitingfor !== undefined && !this.waitingfor.optional) {
+        documentTitleTimer = window.setInterval(() => this.animateTitle(), 1000);
+      }
+    },
+    stop() {
+      stopWaitingForPolls();
+      window.clearTimeout(otherPlayersTimer);
+      otherPlayersTimer = undefined;
+      window.clearInterval(documentTitleTimer);
+      documentTitleTimer = undefined;
+    },
     getPlayerName(color: Color): string {
-      const player = this.playerView.players.find((p) => p.color === color);
-      return player ? player.name : color;
+      return getPlayerName(this.playerView, color) ?? color;
     },
     animateTitle() {
       if (!getPreferences().animated_title) {
@@ -142,7 +180,7 @@ export default defineComponent({
         {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({runId: this.playerView.runId, ...out}),
+          body: JSON.stringify({requestId: this.requestId, ...out}),
         });
     },
     reset() {
@@ -166,11 +204,17 @@ export default defineComponent({
             return;
           }
 
+          if (response.status === statusCode.forbidden) {
+            // The login expired. Fetching the player sends the browser to the login page.
+            root.updatePlayer();
+            return;
+          }
+
           const showAlert = vueRoot(this).showAlert;
           if (response.status === statusCode.badRequest) {
             const resp = await response.json() as AppErrorResponse;
             let cb = () => {};
-            if (resp.id === INVALID_RUN_ID) {
+            if (resp.id === INVALID_REQUEST_ID) {
               cb = () => setTimeout(() => window.location.reload(), 100);
             }
             showAlert('Error with input', resp.message, cb);
@@ -194,26 +238,31 @@ export default defineComponent({
         });
     },
     updatePlayerView(playerView: PlayerViewModel | undefined) {
-      if (this.suspend === false) {
-        const root = vueRoot(this);
-        stopWaitingForPolls();
-        root.screen = 'empty';
-        root.playerView = playerView;
-        root.playerkey++;
-        if (playerView?.game.phase === 'end') {
-          root.showGameEnd(playerView.id);
-        } else {
-          root.screen = 'player-home';
-        }
-        this.savedPlayerView = undefined;
+      const root = vueRoot(this);
+      stopWaitingForPolls();
+      root.playerView = playerView;
+      if (playerView?.game.phase === 'end') {
+        root.showGameEnd(playerView.id);
       } else {
-        this.savedPlayerView = playerView;
+        root.screen = 'player-home';
       }
     },
     waitForUpdate() {
       const vueApp = this;
       const root = vueRoot(this);
       stopWaitingForPolls();
+      const pollFailed = (title: string, message: string) => {
+        if (vueApp.unmounted || shouldSuppressConnectionError(root, root.playerView)) {
+          return;
+        }
+        failedPolls++;
+        if (failedPolls < ALERT_AFTER_FAILED_POLLS) {
+          vueApp.waitForUpdate();
+          return;
+        }
+        failedPolls = 0;
+        root.showAlert(title, message, () => vueApp.waitForUpdate());
+      };
       const askForUpdate = () => {
         if (this.unmounted || shouldSuppressConnectionError(root, this.playerView as PlayerViewModel)) {
           return;
@@ -223,44 +272,84 @@ export default defineComponent({
         xhr.open('GET', paths.API_WAITING_FOR + window.location.search + '&gameAge=' + this.playerView.game.gameAge + '&undoCount=' + this.playerView.game.undoCount);
         xhr.onerror = function() {
           pendingWaitingForXhr = undefined;
-          if (vueApp.unmounted || shouldSuppressConnectionError(root, root.playerView)) {
-            return;
-          }
-          root.showAlert('Error fetching state', CANNOT_CONTACT_SERVER, () => vueApp.waitForUpdate());
+          pollFailed('Error fetching state', CANNOT_CONTACT_SERVER);
         };
-        xhr.onload = () => {
+        xhr.onload = async () => {
           pendingWaitingForXhr = undefined;
           if (vueApp.unmounted || shouldSuppressConnectionError(root, root.playerView)) {
             return;
           }
           if (xhr.status === statusCode.ok) {
+            failedPolls = 0;
             const result = xhr.response as WaitingForModel;
             this.playersWaitingFor = result.waitingFor;
             if (result.result === 'GO') {
               // Will only apply to player, not spectator.
-              root.updatePlayer();
+              const updated = root.updatePlayer();
               this.notify();
+              // When the fetch works, root.playerView changes and the playerView watcher
+              // calls start(), which decides whether to keep polling. When it fails
+              // nothing changes, so poll again here.
+              if (!await updated) {
+                vueApp.waitForUpdate();
+              }
               // We don't need to wait anymore - it's our turn
               return;
             } else if (result.result === 'REFRESH') {
               // Something changed, let's refresh UI
               if (isPlayerId(this.playerView.id)) {
-                root.updatePlayer();
-              } else {
-                root.updateSpectator();
+                if (!await root.updatePlayer()) {
+                  vueApp.waitForUpdate();
+                }
+              } else if (!await root.updateSpectator()) {
+                vueApp.waitForUpdate();
               }
 
               return;
             }
             vueApp.waitForUpdate();
+          } else if (xhr.status === statusCode.forbidden) {
+            // As in `fetchPlayerInput`. Polling again could interrupt the trip to the login page.
+            root.updatePlayer();
           } else {
-            root.showAlert('Error with input', `Received unexpected response from server (${xhr.status}). This is often due to the server restarting.`, () => vueApp.waitForUpdate());
+            pollFailed('Error with input', `Received unexpected response from server (${xhr.status}). This is often due to the server restarting.`);
           }
         };
         xhr.responseType = 'json';
         xhr.send();
       };
       ui_update_timeout_id = window.setTimeout(askForUpdate, raw_settings.waitingForTimeout);
+    },
+    /**
+     * While this player makes a simultaneous choice (e.g. drafting), keep the other
+     * players' status current without redrawing the choice in progress.
+     */
+    watchOtherPlayers() {
+      const playerView = this.playerView;
+      window.clearTimeout(otherPlayersTimer);
+      // Schedule the next poll only after this one finishes, so responses can't arrive out of order.
+      const timer = window.setTimeout(async () => {
+        try {
+          const response = await fetch(paths.API_PLAYER + window.location.search);
+          if (response.ok) {
+            const latest: PlayerViewModel = await response.json();
+            playerView.players = latest.players;
+          } else {
+            console.warn('Unable to update other players', response.status, response.statusText);
+            // Client errors (e.g. the game no longer exists) won't recover, so stop polling.
+            if (response.status < 500) {
+              return;
+            }
+          }
+        } catch (e) {
+          console.warn('Unable to update other players', e);
+        }
+        // Stop if the component unmounted or another poll started while this one was in flight.
+        if (otherPlayersTimer === timer) {
+          this.watchOtherPlayers();
+        }
+      }, OTHER_PLAYERS_INTERVAL);
+      otherPlayersTimer = timer;
     },
     notify() {
       if (getPreferences().enable_sounds) {
@@ -292,43 +381,17 @@ export default defineComponent({
         }
       }
     },
-    updateSuspend() {
-      if (this.suspend === false && this.savedPlayerView !== undefined) {
-        this.updatePlayerView(this.savedPlayerView);
-      }
-    },
-    showRefresh(): boolean {
-      return this.suspend === true && this.savedPlayerView !== undefined;
-    },
-    playerName(color: Color) {
-      const player = this.playerView.players.find((p) => p.color === color);
-      return player?.name ?? '';
-    },
   },
   mounted() {
-    document.title = gameDocumentTitle(this.playerView.game);
-    if (getPreferences().experimental_ui) {
-      setFaviconStatus(this.waitingfor !== undefined ? 'turn' : 'idle');
-    }
-    window.clearInterval(documentTitleTimer);
-    if (this.waitingfor === undefined || this.waitingfor.optional) {
-      this.waitForUpdate();
-    }
-    if (this.playerView.players.length > 1 && this.waitingfor !== undefined && !this.waitingfor.optional) {
-      documentTitleTimer = window.setInterval(() => this.animateTitle(), 1000);
-    }
+    this.start();
   },
   beforeUnmount() {
     this.unmounted = true;
-    stopWaitingForPolls();
-    window.clearInterval(documentTitleTimer);
+    this.stop();
   },
   computed: {
     Phase(): typeof Phase {
       return Phase;
-    },
-    preferences(): typeof getPreferences {
-      return getPreferences;
     },
     playerColorClass(): typeof playerColorClass {
       return playerColorClass;

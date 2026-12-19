@@ -13,7 +13,7 @@ describe('MigrationUnderground', () => {
 
   beforeEach(() => {
     card = new MigrationUnderground();
-    [game, player] = testGame(2, {turmoilExtension: true, underworldExpansion: true});
+    [game, player] = testGame(2, {expansions: {turmoil: true, underworld: true}});
     turmoil = Turmoil.getTurmoil(game);
   });
 
@@ -51,7 +51,7 @@ describe('MigrationUnderground', () => {
         player.underworldData.tokens.push({token: 'nothing', shelter: false, active: false});
       }
 
-      card.resolve(game, turmoil);
+      card.resolve(game);
 
       expect(player.production.megacredits).eq(run.expect.mcProduction);
     });

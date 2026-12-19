@@ -17,6 +17,8 @@
   <img src="https://raw.githubusercontent.com/bafolts/terraforming-mars/main/assets/expansion_icons/expansion_icon_escapeVelocity.png">
 </div>
 
+> **Roguelike Fork**: This repository adds a solo Roguelike mode with persistent profiles, upgrade/ascension trees, and per-card progression. See **[ROGUELIKE.md](./ROGUELIKE.md)** for architecture, dev commands, and the active revamp roadmap (hosting, cross-device UI scaling, upstream feature integration, and agent playtesting).
+
 This is an open-source online implementation of the great board game Terraforming mars. **It is not affiliated
 with FryxGames, Asmodee Digital or Steam in any way.**
 
@@ -133,6 +135,10 @@ Thanks goes to these wonderful people:
     <tr>
       <td><img src="https://avatars.githubusercontent.com/u/2050250?s=460&v=4" width="50px;" alt=""/><br />
       <td><a href="https://github.com/d-little"><b>d-little</b></a>: CEOs</a> </td>
+    </tr>
+    <tr>
+      <td><img src="https://avatars.githubusercontent.com/u/287060?s=460&v=4" width="50px;" alt=""/><br />
+      <td><a href="https://github.com/"><nicolasgramlichb>nicolasgramlich</b></a>: Amazonis Planitia</a> </td>
     </tr>
   </tdata>
 </table>

@@ -8,7 +8,7 @@ import {testGame} from '../TestingUtils';
 describe('JovianTaxRights', () => {
   it('resolve play', () => {
     const card = new JovianTaxRights();
-    const [game, player, player2] = testGame(2, {turmoilExtension: true});
+    const [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
     const colony1 = new Luna();
     const colony2 = new Triton();
@@ -23,10 +23,24 @@ describe('JovianTaxRights', () => {
     turmoil.dominantParty.delegates.add(player2);
     turmoil.dominantParty.delegates.add(player2);
 
-    card.resolve(game, turmoil);
+    card.resolve(game);
     expect(player.titanium).to.eq(0);
     expect(player2.titanium).to.eq(3);
     expect(player.production.megacredits).to.eq(0);
     expect(player2.production.megacredits).to.eq(2);
+  });
+
+  it('counts two colonies on the same tile', () => {
+    const card = new JovianTaxRights();
+    const [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
+    const colony = new Luna();
+    colony.colonies.push(player.id, player.id);
+    game.colonies.push(colony);
+
+    card.resolve(game);
+
+    // Each cube counts, not each tile.
+    expect(player.production.megacredits).to.eq(2);
+    expect(player2.production.megacredits).to.eq(0);
   });
 });

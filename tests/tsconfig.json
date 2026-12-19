@@ -6,7 +6,8 @@
     "extends": "../tsconfig.json",
     "include": [
         "testing/setup.ts",
-        "**/*.spec.ts",
-        "vue-shims.d.ts"
+        "client/vitest.setup.ts",
+        "../src/client/genfiles.d.ts",
+        "**/*.spec.ts"
     ]
 }

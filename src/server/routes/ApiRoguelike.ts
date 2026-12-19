@@ -3,6 +3,7 @@ import {Handler} from './Handler';
 import {Context} from './IHandler';
 import {Request} from '../Request';
 import {Response} from '../Response';
+import {readBody} from './readBody';
 import {ProfileManager} from '../roguelike/ProfileManager';
 import {CardName} from '../../common/cards/CardName';
 import {UpgradeNodeId} from '../../common/roguelike/UpgradeNode';
@@ -11,21 +12,27 @@ import {getAvailableAscensionPoints} from '../../common/roguelike/Profile';
 import {getLevel} from '../../common/roguelike/Leveling';
 import {getRoguelikeSettings} from '../roguelike/RoguelikeGameSetup';
 
-/** Helper to parse JSON body from request */
-async function parseBody<T>(req: Request): Promise<T | undefined> {
-  return new Promise((resolve) => {
-    let body = '';
-    req.on('data', (data) => {
-      body += data.toString();
-    });
-    req.once('end', () => {
-      try {
-        resolve(JSON.parse(body) as T);
-      } catch {
-        resolve(undefined);
-      }
-    });
-  });
+const MAX_PROFILE_NAME_LENGTH = 40;
+
+/** Parse JSON body safely using upstream's bounded readBody helper. */
+async function parseJsonBody<T>(req: Request): Promise<T | undefined> {
+  try {
+    const raw = await readBody(req);
+    return JSON.parse(raw) as T;
+  } catch {
+    return undefined;
+  }
+}
+
+function validateProfileName(name: unknown): string | undefined {
+  if (typeof name !== 'string') {
+    return undefined;
+  }
+  const trimmed = name.trim();
+  if (trimmed.length === 0 || trimmed.length > MAX_PROFILE_NAME_LENGTH) {
+    return undefined;
+  }
+  return trimmed;
 }
 
 /**
@@ -38,7 +45,7 @@ export class ApiRoguelikeProfiles extends Handler {
     super();
   }
 
-  public override async get(_req: Request, res: Response, ctx: Context): Promise<void> {
+  public override get(_req: Request, res: Response, _ctx: Context): Promise<void> {
     const profiles = ProfileManager.getInstance().getAllProfiles();
     const summaries = profiles.map((p) => ({
       id: p.id,
@@ -51,23 +58,25 @@ export class ApiRoguelikeProfiles extends Handler {
       totalRuns: p.stats.totalRuns,
       totalWins: p.stats.totalWins,
     }));
-    responses.writeJson(res, ctx, summaries);
+    responses.writeJson(res, summaries);
+    return Promise.resolve();
   }
 
-  public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
-    const body = await parseBody<{name: string}>(req);
-    if (!body?.name) {
-      responses.badRequest(req, res, 'missing name');
+  public override async post(req: Request, res: Response, _ctx: Context): Promise<void> {
+    const body = await parseJsonBody<{name?: unknown}>(req);
+    const validName = validateProfileName(body?.name);
+    if (!validName) {
+      responses.badRequest(req, res, `name must be 1-${MAX_PROFILE_NAME_LENGTH} characters`);
       return;
     }
 
-    const profile = ProfileManager.getInstance().createProfile(body.name);
-    responses.writeJson(res, ctx, profile);
+    const profile = ProfileManager.getInstance().createProfile(validName);
+    responses.writeJson(res, profile);
   }
 }
 
 /**
- * GET/PUT/DELETE /api/roguelike/profile?id=xxx - Single profile operations
+ * GET/PUT/POST /api/roguelike/profile?id=xxx - Single profile operations
  */
 export class ApiRoguelikeProfile extends Handler {
   public static readonly INSTANCE = new ApiRoguelikeProfile();
@@ -76,23 +85,21 @@ export class ApiRoguelikeProfile extends Handler {
     super();
   }
 
-  public override async get(req: Request, res: Response, ctx: Context): Promise<void> {
+  public override get(req: Request, res: Response, ctx: Context): Promise<void> {
     const profileId = ctx.url.searchParams.get('id');
     if (!profileId) {
       responses.badRequest(req, res, 'missing id parameter');
-      return;
+      return Promise.resolve();
     }
 
-    // Selecting a profile in the base screen hits this endpoint. Hard-reload
-    // from disk here so manual edits to the profile JSON take effect without a
-    // server restart. (Other endpoints keep using the in-memory cache.)
-    const profile = ProfileManager.getInstance().reloadProfile(profileId);
+    const profile = ProfileManager.getInstance().getProfile(profileId);
     if (!profile) {
       responses.notFound(req, res);
-      return;
+      return Promise.resolve();
     }
 
-    responses.writeJson(res, ctx, profile);
+    responses.writeJson(res, profile);
+    return Promise.resolve();
   }
 
   public override async put(req: Request, res: Response, ctx: Context): Promise<void> {
@@ -102,43 +109,45 @@ export class ApiRoguelikeProfile extends Handler {
       return;
     }
 
-    const body = await parseBody<{name?: string}>(req);
+    const body = await parseJsonBody<{name?: unknown}>(req);
     if (!body) {
       responses.badRequest(req, res, 'invalid body');
       return;
     }
 
-    if (body.name) {
-      const profile = ProfileManager.getInstance().updateProfileName(profileId, body.name);
+    const validName = validateProfileName(body.name);
+    if (validName) {
+      const profile = ProfileManager.getInstance().updateProfileName(profileId, validName);
       if (!profile) {
         responses.notFound(req, res);
         return;
       }
-      responses.writeJson(res, ctx, profile);
+      responses.writeJson(res, profile);
     } else {
-      responses.badRequest(req, res, 'nothing to update');
+      responses.badRequest(req, res, `name must be 1-${MAX_PROFILE_NAME_LENGTH} characters`);
     }
   }
 
-  public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
+  public override post(req: Request, res: Response, ctx: Context): Promise<void> {
     const profileId = ctx.url.searchParams.get('id');
     const action = ctx.url.searchParams.get('action');
 
     if (!profileId) {
       responses.badRequest(req, res, 'missing id parameter');
-      return;
+      return Promise.resolve();
     }
 
     if (action === 'delete') {
       const success = ProfileManager.getInstance().deleteProfile(profileId);
       if (!success) {
         responses.notFound(req, res);
-        return;
+        return Promise.resolve();
       }
-      responses.writeJson(res, ctx, {success: true});
+      responses.writeJson(res, {success: true});
     } else {
       responses.badRequest(req, res, 'unknown action');
     }
+    return Promise.resolve();
   }
 }
 
@@ -152,8 +161,8 @@ export class ApiRoguelikeUpgrade extends Handler {
     super();
   }
 
-  public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
-    const body = await parseBody<{profileId: string; nodeId: UpgradeNodeId}>(req);
+  public override async post(req: Request, res: Response, _ctx: Context): Promise<void> {
+    const body = await parseJsonBody<{profileId?: string; nodeId?: UpgradeNodeId}>(req);
     if (!body?.profileId || !body?.nodeId) {
       responses.badRequest(req, res, 'missing profileId or nodeId');
       return;
@@ -166,7 +175,11 @@ export class ApiRoguelikeUpgrade extends Handler {
     }
 
     const profile = ProfileManager.getInstance().getProfile(body.profileId);
-    responses.writeJson(res, ctx, profile);
+    if (!profile) {
+      responses.notFound(req, res);
+      return;
+    }
+    responses.writeJson(res, profile);
   }
 }
 
@@ -180,8 +193,8 @@ export class ApiRoguelikeBan extends Handler {
     super();
   }
 
-  public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
-    const body = await parseBody<{profileId: string; cardName: CardName; action: 'ban' | 'unban'}>(req);
+  public override async post(req: Request, res: Response, _ctx: Context): Promise<void> {
+    const body = await parseJsonBody<{profileId?: string; cardName?: CardName; action?: 'ban' | 'unban'}>(req);
     if (!body?.profileId || !body?.cardName || !body?.action) {
       responses.badRequest(req, res, 'missing profileId, cardName, or action');
       return;
@@ -203,7 +216,11 @@ export class ApiRoguelikeBan extends Handler {
     }
 
     const profile = ProfileManager.getInstance().getProfile(body.profileId);
-    responses.writeJson(res, ctx, profile);
+    if (!profile) {
+      responses.notFound(req, res);
+      return;
+    }
+    responses.writeJson(res, profile);
   }
 }
 
@@ -217,8 +234,8 @@ export class ApiRoguelikeAscension extends Handler {
     super();
   }
 
-  public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
-    const body = await parseBody<{profileId: string; nodeId: AscensionNodeId}>(req);
+  public override async post(req: Request, res: Response, _ctx: Context): Promise<void> {
+    const body = await parseJsonBody<{profileId?: string; nodeId?: AscensionNodeId}>(req);
     if (!body?.profileId || !body?.nodeId) {
       responses.badRequest(req, res, 'missing profileId or nodeId');
       return;
@@ -231,7 +248,11 @@ export class ApiRoguelikeAscension extends Handler {
     }
 
     const profile = ProfileManager.getInstance().getProfile(body.profileId);
-    responses.writeJson(res, ctx, profile);
+    if (!profile) {
+      responses.notFound(req, res);
+      return;
+    }
+    responses.writeJson(res, profile);
   }
 }
 
@@ -245,8 +266,8 @@ export class ApiRoguelikeCardUpgrade extends Handler {
     super();
   }
 
-  public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
-    const body = await parseBody<{profileId: string; cardName: CardName; upgradeId: string}>(req);
+  public override async post(req: Request, res: Response, _ctx: Context): Promise<void> {
+    const body = await parseJsonBody<{profileId?: string; cardName?: CardName; upgradeId?: string}>(req);
     if (!body?.profileId || !body?.cardName || !body?.upgradeId) {
       responses.badRequest(req, res, 'missing profileId, cardName, or upgradeId');
       return;
@@ -259,7 +280,11 @@ export class ApiRoguelikeCardUpgrade extends Handler {
     }
 
     const profile = ProfileManager.getInstance().getProfile(body.profileId);
-    responses.writeJson(res, ctx, profile);
+    if (!profile) {
+      responses.notFound(req, res);
+      return;
+    }
+    responses.writeJson(res, profile);
   }
 }
 
@@ -274,8 +299,8 @@ export class ApiRoguelikeAscend extends Handler {
     super();
   }
 
-  public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
-    const body = await parseBody<{profileId: string}>(req);
+  public override async post(req: Request, res: Response, _ctx: Context): Promise<void> {
+    const body = await parseJsonBody<{profileId?: string}>(req);
     if (!body?.profileId) {
       responses.badRequest(req, res, 'missing profileId');
       return;
@@ -287,7 +312,7 @@ export class ApiRoguelikeAscend extends Handler {
       return;
     }
 
-    responses.writeJson(res, ctx, {profile: result.profile, pointsEarned: result.pointsEarned});
+    responses.writeJson(res, {profile: result.profile, pointsEarned: result.pointsEarned});
   }
 }
 
@@ -301,19 +326,20 @@ export class ApiRoguelikeSettings extends Handler {
     super();
   }
 
-  public override async get(req: Request, res: Response, ctx: Context): Promise<void> {
+  public override get(req: Request, res: Response, ctx: Context): Promise<void> {
     const profileId = ctx.url.searchParams.get('id');
     if (!profileId) {
       responses.badRequest(req, res, 'missing id parameter');
-      return;
+      return Promise.resolve();
     }
 
     const settings = getRoguelikeSettings(profileId);
     if (!settings) {
       responses.notFound(req, res);
-      return;
+      return Promise.resolve();
     }
 
-    responses.writeJson(res, ctx, settings);
+    responses.writeJson(res, settings);
+    return Promise.resolve();
   }
 }

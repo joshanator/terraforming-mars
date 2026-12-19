@@ -11,7 +11,7 @@ describe('MagneticFieldStimulationDelays', () => {
 
   beforeEach(() => {
     card = new MagneticFieldStimulationDelays();
-    [game/* , player */] = testGame(1);
+    [game] = testGame(2, {expansions: {turmoil: true}});
   });
 
   it('resolve play', () => {

@@ -24,16 +24,16 @@ describe('ApiGame', () => {
 
   it('invalid id', async () => {
     const player = TestPlayer.BLACK.newPlayer();
-    scaffolding.ctx.gameLoader.add(Game.newInstance('game-valid-id', [player], player, 'spectatorid'));
+    scaffolding.ctx.gameLoader.add(Game.newInstance('game-valid-id', [player], player.id, 'spectatorid'));
     scaffolding.url = '/api/game?id=invalidId';
     await scaffolding.get(ApiGame.INSTANCE, res);
-    expect(res.statusCode).eq(statusCode.notFound);
-    expect(res.content).eq('Not found: game not found');
+    expect(res.statusCode).eq(statusCode.badRequest);
+    expect(res.content).eq('Bad request: invalid game id');
   });
 
   it('valid id', async () => {
     const player = TestPlayer.BLACK.newPlayer();
-    scaffolding.ctx.gameLoader.add(Game.newInstance('game-valid-id', [player], player, 'spectatorid'));
+    scaffolding.ctx.gameLoader.add(Game.newInstance('game-valid-id', [player], player.id, 'spectatorid'));
     scaffolding.url = '/api/game?id=game-valid-id';
     await scaffolding.get(ApiGame.INSTANCE, res);
     // This test is probably brittle.
@@ -60,7 +60,7 @@ describe('ApiGame', () => {
           'altVenusBoard': false,
           'aresExtremeVariant': false,
           'bannedCards': [],
-          'boardName': 'tharsis',
+          'boardName': 'Tharsis',
           'draftVariant': false,
           'expansions': {
             'ares': false,
@@ -69,6 +69,7 @@ describe('ApiGame', () => {
             'community': false,
             'corpera': true,
             'deltaProject': false,
+            'extras': false,
             'moon': false,
             'pathfinders': false,
             'prelude': false,
@@ -90,13 +91,25 @@ describe('ApiGame', () => {
           'removeNegativeGlobalEvents': false,
           'requiresMoonTrackCompletion': false,
           'requiresVenusTrackCompletion': false,
-          'showOtherPlayersVP': false,
+          'showVP': 'yours',
           'showTimers': true,
           'shuffleMapOption': false,
           'solarPhaseOption': false,
           'soloTR': false,
           'twoCorpsVariant': false,
           'undoOption': false,
+
+          'aresHazards': true,
+          'customCeos': [],
+          'customColoniesList': [],
+          'customCorporationsList': [],
+          'customPreludes': [],
+          'modularMA': false,
+          'moonStandardProjectVariant': false,
+          'moonStandardProjectVariant1': false,
+          'startingCeos': 3,
+          'startingCorporations': 2,
+          'startingPreludes': 4,
         },
       },
     );

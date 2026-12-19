@@ -8,6 +8,11 @@
   }
 }
 
+.board--large {
+  width: 620px;
+  height: 560px;
+}
+
 .board-cont {
   display: inline-block;
   vertical-align: top;
@@ -24,10 +29,15 @@
   background: url(./assets/board/mars-without-venus.png) no-repeat;
 }
 
-// // Not used yet.
-// .board-with-pathfinders {
-// 	width: 670px!;
-// }
+.board-cont--large {
+  width: 740px;
+  height: 680px;
+  background-image: url(./assets/board/mars-large.png);
+}
+
+.board-cont--large.board-without-venus {
+  background-image: url(./assets/board/mars-large-without-venus.png);
+}
 
 .board-legend {
   position: absolute;
@@ -106,6 +116,12 @@
   background-size: 16px;
 }
 
+// The player chooses any one standard resource; reuses the wild-resource icon.
+.board-space-bonus--standard-resource {
+  background: url(./assets/resources/wild.png) no-repeat;
+  background-size: 16px;
+}
+
 .board-space-bonus--bonusocean {
   background: url(./assets/tiles/ocean.png), url(./assets/misc/hellas-ocean-cost.png);
   background-repeat: no-repeat, no-repeat;
@@ -115,16 +131,7 @@
   height: 24px;
 }
 
-.board-space-bonus--bonustemperature {
-  background: url(./assets/board/bonus_temperature.png);
-  background-repeat: no-repeat;
-  background-size: 32px 21px;
-  width: 36px;
-  height: 21px;
-  background-position: center;
-  filter: saturate(1.5);
-}
-
+// TODO(kberg): Rename to bonustemperature after 2026-12-01
 .board-space-bonus--bonustemperature4mc {
   background: url(./assets/board/bonus_temperature-4mc.png);
   background-repeat: no-repeat;
@@ -183,6 +190,11 @@
   background-size: 16px;
 }
 
+.board-space-bonus--asteroid {
+  background: url(./assets/resources/asteroid.png) no-repeat;
+  background-size: 16px;
+}
+
 .board-space-tile--ocean {
   background: url(./assets/board_icons.png) -79px -29px no-repeat;
   width: 46px;
@@ -196,56 +208,66 @@
   background: url(./assets/board_icons.png) -129px -29px no-repeat;
 }
 
+// Renders a special tile the "card-tile-symbol" way: the normalized 152x152
+// overlay icon centered over a backing hex
+// defaults to the tan special.png hex; others, for instance, ocean tiles,
+// pass the ocean hex instead.
+.special-tile-board(@icon, @backing: './assets/tiles/special.png') {
+  background:
+    url(@icon) no-repeat center / 50px,
+    url(@backing) no-repeat center / 46px;
+}
+
 .board-space-tile--capital {
   background: url(./assets/board_icons.png) -198px -83px no-repeat;
 }
 
 .board-space-tile--mohole_area {
-  background: url(./assets/board_icons.png) -438px -27px no-repeat;
+  .special-tile-board('./assets/tiles/special_tile_icons/mohole_area.png');
 }
 
 .board-space-tile--commercial_district {
-  background: url(./assets/board_icons.png) -486px -27px no-repeat;
+  .special-tile-board('./assets/tiles/special_tile_icons/commercial_district.png');
 }
 
 .board-space-tile--ecological_zone {
-  background: url(./assets/board_icons.png) -581px -27px no-repeat;
+  .special-tile-board('./assets/tiles/special_tile_icons/ecological_zone.png');
 }
 
 .board-space-tile--industrial_center {
-  background: url(./assets/board_icons.png) -534px -27px no-repeat;
+  .special-tile-board('./assets/tiles/special_tile_icons/industrial_center.png');
 }
 
 .board-space-tile--lava_flows {
-  background: url(./assets/board_icons.png) -246px -27px no-repeat;
+  .special-tile-board('./assets/tiles/special_tile_icons/lava_flows.png');
 }
 
 .board-space-tile--mining_area, .board-space-tile--mining_rights {
-  background: url(./assets/board_icons.png) -294px -27px no-repeat;
+  .special-tile-board('./assets/tiles/special_tile_icons/mining_area.png');
 }
 
 .board-space-tile--natural_preserve {
-  background: url(./assets/board_icons.png) -390px -27px no-repeat;
+  .special-tile-board('./assets/tiles/special_tile_icons/natural_preserve.png');
 }
 
 .board-space-tile--nuclear_zone {
-  background: url(./assets/board_icons.png) -198px -27px no-repeat;
+  .special-tile-board('./assets/tiles/special_tile_icons/nuclear_zone.png');
 }
 
 .board-space-tile--restricted_area {
-  background: url(./assets/board_icons.png) -342px -27px no-repeat;
+  .special-tile-board('./assets/tiles/special_tile_icons/restricted_area.png');
 }
 
 .board-space-tile--great_dam {
-  background: url(./assets/board_icons.png) -581px -83px no-repeat;
+  .special-tile-board('./assets/tiles/special_tile_icons/great_dam.png');
 }
 
 .board-space-tile--deimos_down {
-  background: url(./assets/board_icons.png) -487px -83px no-repeat;
+  .special-tile-board('./assets/tiles/special_tile_icons/deimos.png');
 }
 
 .board-space-tile--magnetic_field_generators {
-  background: url(./assets/board_icons.png) -535px -83px no-repeat;
+  .special-tile-board('./assets/tiles/special_tile_icons/magnetic_field_gen.png');
 }
 
 .board-space-tile--new-holland {
@@ -314,6 +336,14 @@
   background: url(./assets/board_icons.png) -24px -117px no-repeat;
 }
 
+.board-cube--turquoise {
+  background: url(./assets/player_colors_extra.png) 0 -129px no-repeat;
+}
+
+.board-cube--clear {
+  background: url(./assets/player_colors_extra.png) -21px -129px no-repeat;
+}
+
 .board-cube--bronze {
   background: url(./assets/board_icons.png) -142px -91px no-repeat;
 }
@@ -323,20 +353,20 @@
   background: url(./assets/board_icons.png) -142px -91px no-repeat;
 }
 
-.overlay_base {
+.overlay-base {
   position: absolute;
   font-size: 15px;
 }
 
 .board-cube--red.overlay::after {
-  .overlay_base();
+  .overlay-base();
   content: "▲";
   margin-left: 3px;
   margin-top: -2px;
 }
 
 .board-cube--blue.overlay::after {
-  .overlay_base();
+  .overlay-base();
   content: "+";
   margin-left: 7px;
   margin-top: -2px;
@@ -345,14 +375,14 @@
 }
 
 .board-cube--black.overlay::after {
-  .overlay_base();
+  .overlay-base();
   content: "∇";
   margin-left: 5px;
   margin-top: 1px;
 }
 
 .board-cube--yellow.overlay::after {
-  .overlay_base();
+  .overlay-base();
   content: "∗";
   margin-left: 4px;
   margin-top: -1px;
@@ -360,14 +390,14 @@
 }
 
 .board-cube--green.overlay::after {
-  .overlay_base();
+  .overlay-base();
   content: "◆";
   margin-left: 5px;
   margin-top: -2px;
 }
 
 .board-cube--purple.overlay::after {
-  .overlay_base();
+  .overlay-base();
   content: "◉";
   margin-left: 5px;
   margin-top: 0px;
@@ -375,7 +405,7 @@
 }
 
 .board-cube--orange.overlay::after {
-  .overlay_base();
+  .overlay-base();
   content: "▢";
   margin-left: 5px;
   margin-top: 0px;
@@ -383,14 +413,29 @@
 }
 
 .board-cube--pink.overlay::after {
-  .overlay_base();
+  .overlay-base();
   content: "◈";
   margin-left: 5px;
   margin-top: -2px;
 }
 
+.board-cube--turquoise.overlay::after {
+  .overlay-base();
+  content: "✕";
+  margin-left: 5px;
+  margin-top: -1px;
+}
+
+.board-cube--clear.overlay::after {
+  .overlay-base();
+  content: "○";
+  margin-left: 5px;
+  margin-top: -1px;
+  color: #333;
+}
+
 .board-cube--bronze.overlay::after {
-  .overlay_base();
+  .overlay-base();
   content: "▦";
   margin-left: 5px;
   margin-top: 3px;
@@ -398,7 +443,7 @@
 }
 
 .board-cube--neutral.overlay::after {
-  .overlay_base();
+  .overlay-base();
   font-size: 13px;
   content: "★";
   margin-left: 4px;
@@ -424,13 +469,13 @@
     width: 88px;
   }
 
-  &.board-space-69, &.board-space-70, &.board-space-71, &.board-space-72, &.board-space-73, &.board-space-75, &.board-space-76, &.board-space-77, &.board-space-78 {
+  &.board-space-c69, &.board-space-c70, &.board-space-c71, &.board-space-c72, &.board-space-c73, &.board-space-c75, &.board-space-c76, &.board-space-c77, &.board-space-c78 {
     .board-space-text {
       margin-top: -15px;
     }
   }
 
-  &.board-space-74 {
+  &.board-space-c74 {
     .board-space-text {
       margin-top: -33px;
       font-size: 10px;
@@ -462,6 +507,8 @@
     clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
     width: 46px;
     height: 51px;
+    // Visual-only; don't swallow tile hovers.
+    pointer-events: none;
 
     &.highlight {
       animation: board-tile-highlight-animation 1s infinite;
@@ -548,8 +595,9 @@
     background-color: #444;
     clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
     cursor: pointer;
+    box-sizing: border-box;
     width: 46px;
-    height: 51px;
+    height: 50px;
     line-height: 12px;
     padding-top: 14px;
     text-align: center;
@@ -595,16 +643,16 @@
   titaniumandplant,
   energy1production, heat2production,
   microbe1, microbe2, tr, ocean,
-  data1pertemp, microbe1pertemp, plant2pertemp, steel2pertemp, titanium1pertemp,
+  plant2pertemp, steel2pertemp, titanium1pertemp,
   mcprod1pertemp, microbe2pertemp,oceanrequirementmod,
   oxygenrequirementmod, temprequirementmod,
   steel2plant, energy2, sciencetag, planttag, volcanicoceanspace, place6mc,
   anyresource1;
 
 each(@token_types, {
-.underground-token--@{value} {
-  background-image: url("assets/underworld/underground-resource--@{value}.png");
-}
+  .underground-token--@{value} {
+    background-image: url("assets/underworld/underground-resource--@{value}.png");
+  }
 })
 
 .underground-excavator {
@@ -648,4 +696,12 @@ each(@token_types, {
 
 .underground-excavator--pink {
   background-color: @player_pink;
+}
+
+.underground-excavator--turquoise {
+  background-color: @player_turquoise;
+}
+
+.underground-excavator--clear {
+  background-color: @player_clear;
 }

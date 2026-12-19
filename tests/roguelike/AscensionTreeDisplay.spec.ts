@@ -32,20 +32,20 @@ describe('AscensionTreeDisplay', () => {
     expect(budgetCuts!.levels).to.have.length(2);
   });
 
-  it('merges mentorship into a five-level chain', () => {
+  it('merges rapid prototyping into a four-level chain', () => {
     const tiles = getAscensionDisplayTiles();
-    const mentorship = tiles.find((tile) => tile.id === 'asc_mentor');
-    expect(mentorship).is.not.undefined;
-    expect(mentorship!.levels).to.have.length(5);
-    expect(mentorship!.levels[4].effects.cardProgressMultiplierBonus).eq(0.40);
+    const rapidPrototyping = tiles.find((tile) => tile.id === 'asc_progress');
+    expect(rapidPrototyping).is.not.undefined;
+    expect(rapidPrototyping!.levels).to.have.length(4);
+    expect(rapidPrototyping!.levels[3].effects.cardProgressMultiplierBonus).eq(0.25);
   });
 
-  it('merges cycle funding into a four-level chain', () => {
+  it('merges cycle funding into a ten-level chain', () => {
     const tiles = getAscensionDisplayTiles();
     const cycleFunding = tiles.find((tile) => tile.id === 'asc_cycle_funding');
     expect(cycleFunding).is.not.undefined;
     expect(cycleFunding!.name).eq('Cycle Funding');
-    expect(cycleFunding!.levels).to.have.length(4);
+    expect(cycleFunding!.levels).to.have.length(10);
     expect(getAscensionTileCurrentBonusText(cycleFunding!, new Set([
       'asc_cycle_1',
       'asc_cycle_2',
@@ -66,7 +66,7 @@ describe('AscensionTreeDisplay', () => {
     const unlocked = new Set(['asc_tr_1']);
 
     expect(getAscensionTileUnlockedLevel(tile, unlocked)).eq(1);
-    expect(getAscensionTileCurrentBonusText(tile, unlocked)).eq('-1 Starting TR · +0.2 XP multiplier');
+    expect(getAscensionTileCurrentBonusText(tile, unlocked)).eq('-1 Starting TR · x1.2 XP multiplier');
     expect(getAscensionTileNextLevel(tile, unlocked)?.id).eq('asc_tr_2');
     expect(canUnlockAscensionTileNextLevel(tile, unlocked, [], 2)).eq(false);
     expect(isAscensionTileMaxed(tile, unlocked)).eq(false);
@@ -94,13 +94,9 @@ describe('AscensionTreeDisplay', () => {
     expect(summary).eq('-2 Starting TR · x1.6 XP multiplier');
   });
 
-  it('builds cross-tile prerequisite edges for branch forks and capstones', () => {
+  it('builds cross-tile prerequisite edges for capstones', () => {
     const edges = getAscensionTileEdges();
-    expect(edges.some((edge) => edge.fromTileId === 'asc_gen' && edge.toTileId === 'asc_cost')).eq(true);
-    expect(edges.some((edge) => edge.fromTileId === 'asc_gen' && edge.toTileId === 'asc_draw')).eq(true);
-    expect(edges.some((edge) => edge.fromTileId === 'asc_gen' && edge.toTileId === 'asc_buff_gen')).eq(true);
-    expect(edges.some((edge) => edge.fromTileId === 'asc_progress' && edge.toTileId === 'asc_archivist')).eq(true);
-    expect(edges.some((edge) => edge.fromTileId === 'asc_archivist' && edge.toTileId === 'asc_blueprint')).eq(true);
+    expect(edges.some((edge) => edge.fromTileId === 'asc_progress' && edge.toTileId === 'asc_blueprint')).eq(true);
     expect(edges.some((edge) => edge.fromTileId === 'asc_cycle_funding' && edge.toTileId === 'asc_blueprint')).eq(true);
     expect(edges.some((edge) => edge.fromTileId === 'asc_tr' && edge.toTileId === 'asc_field_research')).eq(false);
     expect(edges.some((edge) => edge.fromTileId === 'asc_mc' && edge.toTileId === 'asc_stipend')).eq(false);
@@ -122,7 +118,7 @@ describe('AscensionTreeDisplay', () => {
     const tiles = getAscensionDisplayTiles();
     const layout = getAscensionTreeLayout(tiles);
     const edge = getAscensionTileEdges(tiles).find((entry) =>
-      entry.fromTileId === 'asc_gen' && entry.toTileId === 'asc_cost')!;
+      entry.fromTileId === 'asc_cycle_funding' && entry.toTileId === 'asc_blueprint')!;
     const line = getAscensionTileEdgeLine(edge, layout);
     expect(line).is.not.undefined;
     expect(line!.y2).gt(line!.y1);
@@ -130,9 +126,9 @@ describe('AscensionTreeDisplay', () => {
 
   it('marks edges active when prerequisites are unlocked', () => {
     const edge = getAscensionTileEdges().find((entry) =>
-      entry.fromTileId === 'asc_gen' && entry.toTileId === 'asc_cost')!;
+      entry.fromTileId === 'asc_cycle_funding' && entry.toTileId === 'asc_blueprint')!;
     expect(isAscensionTileEdgeActive(edge, new Set())).eq(false);
-    expect(isAscensionTileEdgeActive(edge, new Set(['asc_gen_1']))).eq(true);
+    expect(isAscensionTileEdgeActive(edge, new Set(['asc_cycle_3']))).eq(true);
   });
 
   it('treats capstone edges as forward connections', () => {

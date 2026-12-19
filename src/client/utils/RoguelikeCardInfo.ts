@@ -1,22 +1,22 @@
+import {shallowRef} from 'vue';
 import {RoguelikeCardInfoModel} from '@/common/models/GameModel';
 
 /**
- * Client-side store for per-card roguelike progression info.
+ * Reactive client-side store for per-card roguelike progression info.
  *
- * The deeply-nested, widely-reused Card component does not have access to the
- * game model, so the game view publishes the per-card info here and Card reads
- * from it to render level/usage badges.
+ * Uses shallowRef so Card components react immediately when the map is set or
+ * cleared, without paying deep Vue proxy overhead for hundreds of card entries.
  */
-let cardInfo: Record<string, RoguelikeCardInfoModel> | undefined = undefined;
+const cardInfo = shallowRef<Record<string, RoguelikeCardInfoModel> | undefined>(undefined);
 
 export function setRoguelikeCardInfo(info: Record<string, RoguelikeCardInfoModel> | undefined): void {
-  cardInfo = info;
+  cardInfo.value = info;
 }
 
 export function getRoguelikeCardInfo(cardName: string): RoguelikeCardInfoModel | undefined {
-  return cardInfo?.[cardName];
+  return cardInfo.value?.[cardName];
 }
 
 export function hasRoguelikeCardInfo(): boolean {
-  return cardInfo !== undefined;
+  return cardInfo.value !== undefined;
 }

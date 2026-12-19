@@ -13,7 +13,7 @@ describe('SeismicPredictions', () => {
 
   beforeEach(() => {
     card = new SeismicPredictions();
-    [game, player] = testGame(1, {turmoilExtension: true, underworldExpansion: true});
+    [game, player] = testGame(1, {expansions: {turmoil: true, underworld: true}});
     turmoil = Turmoil.getTurmoil(game);
   });
 
@@ -44,7 +44,7 @@ describe('SeismicPredictions', () => {
         player.underworldData.tokens.push({token: 'nothing', shelter: false, active: false});
       }
 
-      card.resolve(game, turmoil);
+      card.resolve(game);
 
       expect(player.megaCredits).eq(run.expect.mc);
 

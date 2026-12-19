@@ -1,6 +1,6 @@
 <template>
-  <div class="preferences_panel preferences_panel--language-switcher">
-    <div class="preferences_panel_item form-group">
+  <div class="preferences-panel preferences-panel--language-switcher">
+    <div class="preferences-panel-item form-group">
       <div class="preferences_panel_langs">
         <label class="form-radio" v-for="lang in ALL_LANGUAGES" :key="lang">
           <div
@@ -9,7 +9,9 @@
             :title="LANGUAGES[lang][1]"
             @click="switchLanguageTo(lang)"
           ></div>
-          <span class="language-text" @click="switchLanguageTo(lang)">{{ LANGUAGES[lang][0] }}</span>
+          <span class="language-text" @click="switchLanguageTo(lang)">
+            &nbsp;({{ lang }}) {{ LANGUAGES[lang][0] }}
+          </span>
         </label>
       </div>
     </div>

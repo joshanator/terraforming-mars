@@ -14,13 +14,13 @@ export class LogMessageBuilder extends MessageBuilder {
     this.type = LogMessageType.DEFAULT;
   }
 
-  public forNewGeneration(): this {
-    this.type = LogMessageType.NEW_GENERATION;
+  public forNotice(): this {
+    this.type = LogMessageType.NOTICE;
     return this;
   }
 
-  public announcement(): this {
-    this.type = LogMessageType.ANNOUNCEMENT;
+  public forNewGeneration(): this {
+    this.type = LogMessageType.NEW_GENERATION;
     return this;
   }
 

@@ -12,7 +12,7 @@ describe('LunarMagnate', () => {
   let otherPlayer: TestPlayer;
 
   beforeEach(() => {
-    [game, player, otherPlayer] = testGame(2, {moonExpansion: true});
+    [game, player, otherPlayer] = testGame(2, {expansions: {moon: true}});
   });
 
   it('Basic test', () => {
@@ -37,7 +37,7 @@ describe('LunarMagnate', () => {
     expect(award.getScore(otherPlayer)).eq(1);
   });
 
-  it('Comatible with Hostile Takeover', () => {
+  it('Compatible with Hostile Takeover', () => {
     const award = new LunarMagnate();
     MoonExpansion.addTile(player, 'm01', {tileType: TileType.MOON_MINE});
 

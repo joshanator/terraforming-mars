@@ -5,7 +5,7 @@ import {testGame} from '../../TestingUtils';
 describe('BalancedDevelopment', () => {
   it('resolve play', () => {
     const card = new BalancedDevelopment();
-    const [game, player, player2] = testGame(2, {turmoilExtension: true});
+    const [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
 
     turmoil.initGlobalEvent(game);
@@ -17,7 +17,7 @@ describe('BalancedDevelopment', () => {
     turmoil.dominantParty.delegates.add(player2);
     turmoil.dominantParty.delegates.add(player2);
 
-    card.resolve(game, turmoil);
+    card.resolve(game);
 
     expect(player.megaCredits).to.eq(2);
     expect(player2.megaCredits).to.eq(10);

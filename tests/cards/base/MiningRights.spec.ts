@@ -110,4 +110,28 @@ describe('MiningRights', () => {
     runAllActions(game);
     expect(player.production.asUnits()).deep.eq(Units.of({steel: 2}));
   });
+
+  it('Compatible with ? space on Amazonis Planitia', () => {
+    const space = game.board.getAvailableSpacesOnLand(player).find((space) => space.bonus.length === 0)!;
+    space.bonus = [SpaceBonus.STANDARD_RESOURCE];
+
+    player.playCard(card);
+    runAllActions(game);
+    const action = cast(player.popWaitingFor(), SelectSpace);
+    expect(action.spaces).includes(space);
+
+    action.cb(space);
+    runAllActions(game);
+    const orOptions = cast(player.popWaitingFor(), OrOptions);
+    expect(orOptions.options.map((option) => option.title)).deep.eq([Resource.STEEL, Resource.TITANIUM]);
+    orOptions.options[1].cb();
+    runAllActions(game);
+
+    // The standard resource placement bonus is the chosen resource, with no further choice.
+    cast(player.popWaitingFor(), undefined);
+
+    expect(space.tile?.tileType).to.eq(TileType.MINING_RIGHTS);
+    expect(player.production.asUnits()).deep.eq(Units.of({titanium: 1}));
+    expect(player.stock.asUnits()).deep.eq(Units.of({titanium: 1}));
+  });
 });

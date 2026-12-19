@@ -10,10 +10,14 @@ export const statusCode = {
   notModified: 304,
   /** 400: bad request */
   badRequest: 400,
+  /** 401: unauthorized */
+  unauthorized: 401,
   /** 403: forbidden */
   forbidden: 403,
   /** 404: not found */
   notFound: 404,
+  /** 413: content too large */
+  contentTooLarge: 413,
   /** 422: unprocessable entity */
   unprocessableEntity: 422,
   /** 429: too many requests */

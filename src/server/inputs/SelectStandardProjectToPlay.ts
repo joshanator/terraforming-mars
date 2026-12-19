@@ -1,29 +1,35 @@
 import {Payment} from '../../common/inputs/Payment';
 import {IStandardProjectCard} from '../cards/IStandardProjectCard';
-import {CardAction, IPlayer} from '../IPlayer';
+import {IPlayer} from '../IPlayer';
 import {SelectProjectCardToPlayResponse} from '../../common/inputs/InputResponse';
 import {CardName} from '../../common/cards/CardName';
 import {InputError} from './InputError';
 import {PaymentOptions} from '../../common/inputs/Payment';
-import {Message} from '../../common/logs/Message';
-import {PlayCardMetadata, SelectCardToPlay} from './SelectCardToPlay';
+import {Config, PlayCardMetadata, SelectCardToPlay} from './SelectCardToPlay';
 
 export class SelectStandardProjectToPlay extends SelectCardToPlay<IStandardProjectCard> {
   constructor(
     player: IPlayer,
-    cards: Array<IStandardProjectCard>,
-    config?: {
-      action?: CardAction,
-      enabled?: ReadonlyArray<boolean>,
-      title?: string | Message,
-      buttonLabel?: string,
-      adjustedCost?: (card: IStandardProjectCard) => number,
-    }) {
+    cards: ReadonlyArray<IStandardProjectCard>,
+    config?: Config) {
     super(player, cards, config);
     this.buttonLabel = config?.buttonLabel ?? 'Play Standard Project';
   }
 
   public validate(card: IStandardProjectCard, input: SelectProjectCardToPlayResponse, details: PlayCardMetadata) {
+    // The client greys out projects whose canAct is false (via the `enabled` array), but the
+    // server must enforce it too: process() never consults `enabled`, and projects whose
+    // requirement isn't just the M€ cost (e.g. Collusion spending corruption) would otherwise
+    // execute regardless. See https://github.com/terraforming-mars/terraforming-mars/issues/8238.
+    //
+    // This only matters for menus that offer non-actable projects (the standard projects menu and
+    // Established Methods). A discounted play (overriddenCost set, e.g. Standard Technology) is
+    // already handed a canAct-filtered list, so re-checking here is redundant and, worse, would
+    // re-evaluate affordability at the full undiscounted cost and reject a play the player can
+    // afford at the discount. See https://github.com/terraforming-mars/terraforming-mars/issues/8247.
+    if (details.overriddenCost === undefined && !card.canAct(this.player)) {
+      throw new InputError('You cannot play this standard project');
+    }
     const canPayWith = card.canPayWith(this.player);
     const paymentOptions: Partial<PaymentOptions> = {
       heat: this.player.canUseHeatAsMegaCredits,

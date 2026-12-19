@@ -1,6 +1,7 @@
 import {expect} from 'chai';
 import {DeimosDown} from '../../../src/server/cards/base/DeimosDown';
 import {IndenturedWorkers} from '../../../src/server/cards/base/IndenturedWorkers';
+import {Conscription} from '../../../src/server/cards/colonies/Conscription';
 import {LocalHeatTrapping} from '../../../src/server/cards/base/LocalHeatTrapping';
 import {ReleaseOfInertGases} from '../../../src/server/cards/base/ReleaseOfInertGases';
 import {Playwrights} from '../../../src/server/cards/community/Playwrights';
@@ -19,6 +20,8 @@ import {GlobalParameter} from '../../../src/common/GlobalParameter';
 import {Worms} from '../../../src/server/cards/base/Worms';
 import {testGame} from '../../TestGame';
 import {cast} from '../../../src/common/utils/utils';
+import {CardName} from '@/common/cards/CardName';
+import {newProjectCard} from '@/server/createCard';
 
 describe('Playwrights', () => {
   let card: Playwrights;
@@ -108,11 +111,57 @@ describe('Playwrights', () => {
     expect(player.getCardCost(deimosDown)).to.eq(deimosDown.cost); // no more discount
   });
 
+  const opponentDiscountRuns = [
+    {cardName: CardName.INDENTURED_WORKERS, expected: 23},
+    {cardName: CardName.CONSCRIPTION, expected: 15},
+  ] as const;
+  for (const run of opponentDiscountRuns) {
+    it('Replaying opponent one time discount keeps it for both players: ' + JSON.stringify(run), () => {
+      const event = newProjectCard(run.cardName)!;
+      player2.playCard(event);
+
+      player.megaCredits = event.cost;
+      const selectCard = cast(card.action(player), SelectCard<IProjectCard>);
+      selectCard.cb([event]);
+      runAllActions(game);
+
+      const deimosDown = new DeimosDown();
+      expect(player.getCardCost(deimosDown)).to.eq(run.expected);
+      expect(player2.getCardCost(deimosDown)).to.eq(run.expected);
+    });
+  }
+
+  it('Replaying own one time discount does not double it', () => {
+    const indenturedWorkers = new IndenturedWorkers();
+    player.playCard(indenturedWorkers);
+
+    player.megaCredits = indenturedWorkers.cost;
+    const selectCard = cast(card.action(player), SelectCard<IProjectCard>);
+    selectCard.cb([indenturedWorkers]);
+    runAllActions(game);
+
+    const deimosDown = new DeimosDown();
+    expect(player.getCardCost(deimosDown)).to.eq(deimosDown.cost - 8);
+  });
+
+  it('Replaying own one time discount does not discount itself', () => {
+    const conscription = new Conscription();
+    player.playCard(conscription);
+
+    player.megaCredits = 10;
+    const selectCard = cast(card.action(player), SelectCard<IProjectCard>);
+    selectCard.cb([conscription]);
+    runAllActions(game);
+
+    expect(player.megaCredits).eq(10 - conscription.cost);
+  });
+
   it('Works with Law Suit', () => {
     const event = new LawSuit();
     player2.playedCards.push(event);
 
     player.megaCredits = event.cost;
+    player2.megaCredits = 5;
     player.removingPlayers = [player2.id];
     expect(card.canAct(player)).is.true;
 
@@ -128,6 +177,64 @@ describe('Playwrights', () => {
     expect(player.playedCards.asArray()).deep.eq([card]);
     expect(player2.playedCards.length).eq(0); // Card is removed from play for sued player
     expect(player.removedFromPlayCards).has.lengthOf(1);
+    expect(player.megaCredits).eq(3);
+    expect(player2.megaCredits).eq(2);
+  });
+
+  it('Works with Law Suit from own event pile', () => {
+    const event = new LawSuit();
+    player.playedCards.push(event);
+
+    player.megaCredits = event.cost;
+    player2.megaCredits = 5;
+    player.removingPlayers = [player2.id];
+    expect(card.canAct(player)).is.true;
+
+    const selectCard = cast(card.action(player), SelectCard<IProjectCard>);
+    selectCard.cb([event]);
+
+    game.deferredActions.pop()!.execute(); // SelectPayment
+    const selectPlayer = cast(game.deferredActions.pop()!.execute(), SelectPlayer);
+    selectPlayer.cb(player2);
+
+    runAllActions(player.game);
+
+    expect(player.playedCards.asArray()).deep.eq([card]);
+    expect(player2.playedCards.length).eq(0);
+    expect(player.removedFromPlayCards).deep.eq([event]);
+    expect(player.megaCredits).eq(3);
+    expect(player2.megaCredits).eq(2);
+  });
+
+  it('Works with Law Suit when suing someone other than its owner', () => {
+    const [game, player, player2, player3] = testGame(3);
+    const card = new Playwrights();
+    card.play(player);
+    player.playedCards.push(card);
+
+    const event = new LawSuit();
+    player2.playedCards.push(event);
+
+    player.megaCredits = event.cost;
+    player3.megaCredits = 5;
+    player.removingPlayers = [player3.id];
+    expect(card.canAct(player)).is.true;
+
+    const selectCard = cast(card.action(player), SelectCard<IProjectCard>);
+    selectCard.cb([event]);
+
+    game.deferredActions.pop()!.execute(); // SelectPayment
+    const selectPlayer = cast(game.deferredActions.pop()!.execute(), SelectPlayer);
+    selectPlayer.cb(player3);
+
+    runAllActions(game);
+
+    expect(player.playedCards.asArray()).deep.eq([card]);
+    expect(player2.playedCards.length).eq(0);
+    expect(player3.playedCards.length).eq(0);
+    expect(player.removedFromPlayCards).deep.eq([event]);
+    expect(player.megaCredits).eq(3);
+    expect(player3.megaCredits).eq(2);
   });
 
   it('Works with Special Design', () => {

@@ -8,7 +8,7 @@ import {testGame} from '../TestingUtils';
 describe('MicrogravityHealthProblems', () => {
   it('resolve play', () => {
     const card = new MicrogravityHealthProblems();
-    const [game, player, player2] = testGame(2, {turmoilExtension: true});
+    const [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
     const colony1 = new Luna();
     const colony2 = new Triton();
@@ -24,7 +24,7 @@ describe('MicrogravityHealthProblems', () => {
     turmoil.dominantParty.delegates.add(player2);
     player.megaCredits = 20;
     player2.megaCredits = 20;
-    card.resolve(game, turmoil);
+    card.resolve(game);
     expect(player.megaCredits).to.eq(14);
     expect(player2.megaCredits).to.eq(20);
   });

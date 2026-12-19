@@ -19,7 +19,7 @@ describe('Eris', () => {
 
   beforeEach(() => {
     card = new Eris();
-    [game, player/* , player2 */] = testGame(2, {aresExtension: true, aresHazards: true});
+    [game, player/* , player2 */] = testGame(2, {expansions: {ares: true}, aresHazards: true});
     card.play(player);
     player.playedCards.push(card);
   });
@@ -27,6 +27,27 @@ describe('Eris', () => {
   it('Starts with 1 Ares card', () => {
     card.initialAction(player);
     expect(player.cardsInHand).has.lengthOf(1);
+  });
+
+  it('Neutral cube does not block hazard placement', () => {
+    // A game without starting hazards, so the board around space 15 is predictably empty.
+    [game, player] = testGame(2, {expansions: {ares: true}, aresHazards: false});
+    card.play(player);
+    player.playedCards.push(card);
+
+    const cubeSpace = game.board.getSpaceOrThrow('15');
+    const adjacentSpace = game.board.getSpaceOrThrow('08');
+    cubeSpace.cube = 'martian-nature-wonders';
+
+    // With no hazards on the board there is only one option, so it resolves directly.
+    cast(card.action(player), undefined);
+    runAllActions(game);
+    const selectSpace = cast(player.popWaitingFor(), SelectSpace);
+
+    // The cube is not a tile, so its neighbor is still adjacent to no other tile.
+    expect(selectSpace.spaces).contains(adjacentSpace);
+    // But a hazard may not be placed on the cube's own space.
+    expect(selectSpace.spaces).does.not.contain(cubeSpace);
   });
 
   it('Can act', () => {
@@ -51,7 +72,7 @@ describe('Eris', () => {
   });
 
   it('Respects Reds', () => {
-    [game, player/* , player2 */] = testGame(2, {aresExtension: true, aresHazards: true, turmoilExtension: true});
+    [game, player/* , player2 */] = testGame(2, {expansions: {ares: true, turmoil: true}, aresHazards: true});
 
     game.phase = Phase.ACTION;
     setRulingParty(game, PartyName.REDS);

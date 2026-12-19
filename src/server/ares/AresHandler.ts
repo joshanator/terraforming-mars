@@ -4,11 +4,11 @@ import {SelectCard} from '../inputs/SelectCard';
 import {Space} from '../boards/Space';
 import {IPlayer} from '../IPlayer';
 import {CardResource} from '../../common/CardResource';
-import {SpaceBonus} from '../../common/boards/SpaceBonus';
+import {SpaceBonus, spaceBonusToMarkdown} from '@/common/boards/SpaceBonus';
 import {HAZARD_STEPS, HazardSeverity, hazardSeverity} from '../../common/AresTileType';
-import {TileType, tileTypeToString} from '../../common/TileType';
+import {TileType} from '../../common/TileType';
 import {AresData, MilestoneCount} from '../../common/ares/AresData';
-import {AdjacencyCost} from './AdjacencyCost';
+import {AdjacencyCost, AresProductionCost, EMPTY_ARES_PRODUCTION_COST} from './AdjacencyCost';
 import {MultiSet} from 'mnemonist';
 import {Phase} from '../../common/Phase';
 import {SelectPaymentDeferred} from '../deferredActions/SelectPaymentDeferred';
@@ -17,12 +17,17 @@ import {AresHazards} from './AresHazards';
 import {CrashlandingBonus} from '../pathfinders/CrashlandingBonus';
 import {Board} from '../boards/Board';
 import {PartyHooks} from '../turmoil/parties/PartyHooks';
+import {message} from '../logs/MessageBuilder';
+import {Units} from '../../common/Units';
+import {PRODUCTION_MINIMUMS} from '../../common/constants';
+import {sum} from '@/common/utils/utils';
+import {AdjacencyBonus} from '@/server/ares/AdjacencyBonus';
 
 export class AresHandler {
   private constructor() {}
 
   public static ifAres(game: IGame, cb: (aresData: AresData) => void) {
-    if (game.gameOptions.aresExtension) {
+    if (game.gameOptions.expansions.ares) {
       if (game.aresData === undefined) {
         throw new Error('Assertion failure: game.aresData is undefined');
       }
@@ -37,16 +42,33 @@ export class AresHandler {
   }
 
   // |player| placed a tile at |space| next to |adjacentSpace|.
-  // Returns true if the adjacent space contains a bonus for adjacency.
   private static earnAdacencyBonus(newTileSpace: Space, adjacentSpace: Space, player: IPlayer, giveAresTileOwnerBonus: boolean = true): void {
     if (adjacentSpace.adjacency === undefined || adjacentSpace.adjacency.bonus.length === 0) {
       return;
     }
+    const tileType = adjacentSpace.tile?.tileType;
+    if (tileType === undefined) {
+      throw new Error('A space with an adjacency bonus must contain a tile: ' + adjacentSpace.id);
+    }
     const adjacentPlayer = adjacentSpace.player;
     if (adjacentPlayer === undefined) {
-      throw new Error(`A tile with an adjacency bonus must have an owner (${adjacentSpace.x}, ${adjacentSpace.y}, ${adjacentSpace.adjacency.bonus}`);
+      throw new Error('A tile with an adjacency bonus must have an owner: ' + adjacentSpace.id);
     }
 
+    // A tile placed during the solar phase pays the neighboring tile's owner, but not the player who placed it.
+    if (player.game.phase !== Phase.SOLAR) {
+      this.grantPlacerBonuses(newTileSpace, adjacentSpace, adjacentSpace.adjacency, tileType, player);
+    }
+
+    if (giveAresTileOwnerBonus) {
+      const ownerBonus = adjacentPlayer.tableau.has(CardName.MARKETING_EXPERTS) ? 2 : 1;
+      adjacentPlayer.megaCredits += ownerBonus;
+      player.game.log('${0} gains ${1}:r:mc: for a tile placed next to ${2}', (b) => b.player(adjacentPlayer).number(ownerBonus).tileType(tileType));
+    }
+  }
+
+  /* Grants `player` the `adjacency` bonus of `adjacentSpace`, for placing a tile at `newTileSpace`. */
+  private static grantPlacerBonuses(newTileSpace: Space, adjacentSpace: Space, adjacency: AdjacencyBonus, tileType: TileType, player: IPlayer): void {
     const addResourceToCard = function(player: IPlayer, resourceType: CardResource, resourceAsText: string) {
       const availableCards = player.getResourceCards(resourceType);
       if (availableCards.length === 0) {
@@ -67,7 +89,7 @@ export class AresHandler {
 
     const bonuses = new MultiSet<SpaceBonus>();
 
-    for (const bonus of adjacentSpace.adjacency.bonus) {
+    for (const bonus of adjacency.bonus) {
       if (bonus !== 'callback') {
         bonuses.add(bonus);
         continue;
@@ -110,20 +132,9 @@ export class AresHandler {
     }
 
     const bonusText = Array.from(bonuses.multiplicities())
-      .map(([bonus, count]) => `${count} ${SpaceBonus.toString(bonus)}`)
+      .map(([bonus, count]) => `${count} ${spaceBonusToMarkdown(bonus)}`)
       .join(', ');
-    const tileText = adjacentSpace.tile !== undefined ? tileTypeToString[adjacentSpace.tile.tileType] : 'no tile';
-    player.game.log('${0} gains ${1} for placing next to ${2}', (b) => b.player(player).string(bonusText).string(tileText));
-
-    if (giveAresTileOwnerBonus) {
-      let ownerBonus = 1;
-      if (adjacentPlayer.tableau.has(CardName.MARKETING_EXPERTS)) {
-        ownerBonus = 2;
-      }
-
-      adjacentPlayer.megaCredits += ownerBonus;
-      player.game.log('${0} gains ${1} M€ for a tile placed next to ${2}', (b) => b.player(adjacentPlayer).number(ownerBonus).string(tileText));
-    }
+    player.game.log('${0} gains ${1} for placing next to ${2}', (b) => b.player(player).markdown(bonusText).tileType(tileType));
   }
 
   public static maybeIncrementMilestones(aresData: AresData, player: IPlayer, space: Space, hazardSeverity: HazardSeverity) {
@@ -156,53 +167,47 @@ export class AresHandler {
     return hazardSeverity(space.tile?.tileType) !== 'none';
   }
 
-  private static computePlacementCosts(player: IPlayer, space: Space, subjectToHazardAdjacency: boolean): AdjacencyCost {
-    if (player.tableau.has(CardName.ATHENA)) {
-      subjectToHazardAdjacency = false;
-    }
-
-    const game = player.game;
-    // Summing up production cost isn't really the way to do it, because each tile could
-    // reduce different production costs. Oh well.
+  public static computePlacementCosts(player: IPlayer, board: Board, space: Space, subjectToHazardAdjacency: boolean): AdjacencyCost {
     let megaCreditCost = 0;
-    let productionCost = 0;
-    game.board.getAdjacentSpaces(space).forEach((adjacentSpace) => {
-      megaCreditCost += adjacentSpace.adjacency?.cost || 0;
-      if (subjectToHazardAdjacency === true) {
-        const severity = hazardSeverity(adjacentSpace.tile?.tileType);
-        productionCost += HAZARD_STEPS[severity];
-      }
-    });
+    const productionCost: AresProductionCost = {...EMPTY_ARES_PRODUCTION_COST};
 
+    // Cost for placing on top of a hazard.
     const severity = hazardSeverity(space.tile?.tileType);
     megaCreditCost += HAZARD_STEPS[severity] * 8;
     const tr = HAZARD_STEPS[severity];
+
+    // Costs for placing next to hazards and Nuclear Zone (Ares)
+    if (subjectToHazardAdjacency) {
+      const adjacentSpaces = board.getAdjacentSpaces(space);
+
+      megaCreditCost += sum(adjacentSpaces.map((s) => s.adjacency?.cost ?? 0));
+
+      if (!player.tableau.has(CardName.ATHENA)) {
+        adjacentSpaces.forEach((adjacentSpace) => {
+          const severity = hazardSeverity(adjacentSpace.tile?.tileType);
+          if (severity !== 'none') {
+            productionCost[severity]++;
+          }
+        });
+      }
+    }
 
     return {megacredits: megaCreditCost, production: productionCost, tr};
   }
 
   public static assertCanPay(player: IPlayer, space: Space, subjectToHazardAdjacency: boolean): AdjacencyCost {
     if (player.game.phase === Phase.SOLAR) {
-      return {megacredits: 0, production: 0, tr: 0};
+      return {megacredits: 0, production: EMPTY_ARES_PRODUCTION_COST, tr: 0};
     }
-    const cost = AresHandler.computePlacementCosts(player, space, subjectToHazardAdjacency);
+    const cost = AresHandler.computePlacementCosts(player, player.game.board, space, subjectToHazardAdjacency);
 
-
-    // Make this more sophisticated, a player can pay for different adjacencies
-    // with different production units, and, a severe hazard can't split payments.
-    const availableProductionUnits = (player.production.megacredits + 5) +
-            player.production.steel +
-            player.production.titanium +
-            player.production.plants +
-            player.production.energy +
-            player.production.heat;
-
-    if (availableProductionUnits >= cost.production && player.canAfford({cost: cost.megacredits, tr: {tr: cost.tr}})) {
+    if (AresHandler.canPayProduction(player, cost.production) && player.canAfford({cost: cost.megacredits, tr: {tr: cost.tr}})) {
       return cost;
     }
     const messages = [];
-    if (cost.production > 0) {
-      messages.push(`${cost.production} units of production`);
+    const totalProduction = cost.production.mild * HAZARD_STEPS.mild + cost.production.severe * HAZARD_STEPS.severe;
+    if (totalProduction > 0) {
+      messages.push(`${totalProduction} units of production`);
     }
     if (cost.megacredits > 0) {
       messages.push(`${cost.megacredits} M€`);
@@ -213,15 +218,44 @@ export class AresHandler {
     throw new Error(`Placing here costs ${messages.join(', ')}`);
   }
 
+  // Each hazard's production loss must come from a single production type.
+  public static canPayProduction(player: IPlayer, costs: AresProductionCost): boolean {
+    // Short circuit most of the time
+    if (costs.mild === 0 && costs.severe === 0) {
+      return true;
+    }
+    // Count how many 2-step and 1-step losses the player's production can cover.
+    let twoStepLosses = 0;
+    let oneStepLosses = 0;
+    for (const resource of Units.keys) {
+      const units = player.production.get(resource) - PRODUCTION_MINIMUMS[resource];
+      twoStepLosses += Math.floor(units / 2);
+      oneStepLosses += units % 2;
+    }
+
+    // Each severe hazard needs 2 steps from a single production.
+    if (twoStepLosses < costs.severe) {
+      return false;
+    }
+    // Pairs not used on severe hazards can pay for mild hazards.
+    oneStepLosses += 2 * (twoStepLosses - costs.severe);
+    return oneStepLosses >= costs.mild;
+  }
+
   public static payAdjacencyAndHazardCosts(player: IPlayer, space: Space, subjectToHazardAdjacency: boolean) {
     const cost = this.assertCanPay(player, space, subjectToHazardAdjacency);
 
-    if (cost.production > 0) {
-      // TODO(kberg): don't send interrupt if total is available.
-      player.game.defer(new SelectProductionToLoseDeferred(player, cost.production));
+    const steps = cost.production.severe * HAZARD_STEPS.severe + cost.production.mild * HAZARD_STEPS.mild;
+    if (steps > 0) {
+      const title = message('Choose ${0} units of production to lose from ${1} mild and ${2} severe hazards',
+        (b) => b.number(steps).number(cost.production.mild).number(cost.production.severe));
+      const warning = cost.production.severe > 0 ?
+        'Placing next to severe hazards requires losing 2 units of the same production.' :
+        undefined;
+      player.game.defer(new SelectProductionToLoseDeferred(player, steps, title, cost.production.severe, warning));
     }
     if (cost.megacredits > 0) {
-      player.game.log('${0} placing a tile here costs ${1} M€', (b) => b.player(player).number(cost.megacredits));
+      player.game.log('${0} placing a tile here costs ${1}:r:mc:', (b) => b.player(player).number(cost.megacredits));
       player.game.defer(new SelectPaymentDeferred(player, cost.megacredits, {title: 'Select how to pay additional placement costs.'}));
     }
   }

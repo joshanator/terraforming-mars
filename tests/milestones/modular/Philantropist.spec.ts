@@ -9,6 +9,9 @@ import {GanymedeColony} from '../../../src/server/cards/base/GanymedeColony';
 import {LargeConvoy} from '../../../src/server/cards/base/LargeConvoy';
 import {EnergyTapping} from '../../../src/server/cards/base/EnergyTapping';
 import {SpaceStation} from '../../../src/server/cards/base/SpaceStation';
+import {fakeMarsBot} from '../../automa/FakeMarsBot';
+import {CardName} from '@/common/cards/CardName';
+import {newProjectCard} from '@/server/createCard';
 
 
 describe('Philantropist', () => {
@@ -58,4 +61,20 @@ describe('Philantropist', () => {
     expect(milestone.getScore(player)).eq(5);
     expect(milestone.canClaim(player)).is.true;
   });
+
+  // Large Convoy is an event and Energy Tapping loses a VP, so neither counts.
+  const cardNames = [
+    CardName.DUST_SEALS, CardName.ANTI_GRAVITY_TECHNOLOGY, CardName.ANTS, CardName.GANYMEDE_COLONY, CardName.LARGE_CONVOY, CardName.ENERGY_TAPPING,
+  ];
+
+  for (const run of [
+    {playedProjectCards: cardNames, expected: false},
+    {playedProjectCards: [...cardNames, CardName.SPACE_STATION], expected: true},
+  ]) {
+    it('MarsBot counts the cards with VP in its played pile ' + JSON.stringify(run), () => {
+      const marsBot = fakeMarsBot({playedProjectCards: run.playedProjectCards.map((cardName) => newProjectCard(cardName)!)});
+
+      expect(milestone.marsBotCanClaim(marsBot)).eq(run.expected);
+    });
+  }
 });

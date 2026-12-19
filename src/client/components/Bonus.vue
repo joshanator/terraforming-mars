@@ -1,6 +1,6 @@
 <template>
-  <div class='board-space-bonuses'>
-    <i v-for="(spaceBonus, idx) in bonus" :key="idx" :class="getClass(idx + 1, spaceBonus)" ></i>
+  <div class="board-space-bonuses">
+    <i v-for="(spaceBonus, idx) in bonus" :key="idx" :class="getClass(idx + 1, spaceBonus)"></i>
   </div>
 </template>
 
@@ -23,12 +23,13 @@ const css: Record<SpaceBonus, string> = {
   [SpaceBonus.DATA]: 'data',
   [SpaceBonus.SCIENCE]: 'science',
   [SpaceBonus.ENERGY_PRODUCTION]: 'energy-production',
-  [SpaceBonus.TEMPERATURE]: 'bonustemperature',
+  [SpaceBonus._TEMPERATURE_3MC]: '', // Deprecated, migrated to TEMPERATURE.
   [SpaceBonus.ASTEROID]: 'asteroid',
   [SpaceBonus.DELEGATE]: 'delegate',
   [SpaceBonus.COLONY]: 'colony',
   [SpaceBonus._RESTRICTED]: '', // RESTRICTED is just a that a space is empty, not an actual bonus.
-  [SpaceBonus.TEMPERATURE_4MC]: 'bonustemperature4mc',
+  [SpaceBonus.TEMPERATURE]: 'bonustemperature4mc',
+  [SpaceBonus.STANDARD_RESOURCE]: 'standard-resource',
 };
 
 export default defineComponent({
@@ -44,7 +45,6 @@ export default defineComponent({
       const doubleWideBonuses = [
         SpaceBonus.OCEAN,
         SpaceBonus.TEMPERATURE,
-        SpaceBonus.TEMPERATURE_4MC,
         SpaceBonus.COLONY,
       ];
       // If only one bonus is present, center it.

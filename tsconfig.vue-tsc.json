@@ -1,8 +1,14 @@
 {
   "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "incremental": false,
+    "types": ["node", "mocha", "chai", "vite/client"]
+  },
   "include": [
     "src/client/**/*.ts",
     "src/client/**/*.vue",
-    "src/common/**/*.ts"
+    "src/client/genfiles.d.ts",
+    "src/common/**/*.ts",
+    "tests/client/**/*.ts",
   ]
 }

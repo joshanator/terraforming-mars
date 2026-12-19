@@ -30,9 +30,8 @@ export class MareSerenitatisMine extends Card {
         'Place a mine ON THE RESERVED AREA and a road tile adjacent to it. Raise the mining rate 1 step and the logistic rate 1 step.',
         cardNumber: 'M04',
         renderData: CardRenderer.builder((b) => {
-          b.minus().titanium(2).minus().steel(1).br;
-          b.production((pb) => pb.steel(1).titanium(1)).br;
-          b.moonMine({secondaryTag: AltSecondaryTag.MOON_MINING_RATE}).asterix().nbsp.moonRoad({secondaryTag: AltSecondaryTag.MOON_LOGISTIC_RATE}).asterix();
+          b.titanium(-2).steel(-1).br;
+          b.production((pb) => pb.steel(1).titanium(1)).moonMine({secondaryTag: AltSecondaryTag.MOON_MINING_RATE}).asterix().moonRoad({secondaryTag: AltSecondaryTag.MOON_LOGISTIC_RATE}).asterix();
         }),
       },
       tilesBuilt: [TileType.MOON_MINE, TileType.MOON_ROAD],
@@ -47,7 +46,7 @@ export class MareSerenitatisMine extends Card {
     const availableRoadSpaces = spaces.filter((space) => {
       return space.player === undefined && space.spaceType === SpaceType.LAND;
     });
-    player.game.defer(new PlaceMoonRoadTile(player, availableRoadSpaces, 'Select a space next to Mare Serintatis to play a road'));
+    player.game.defer(new PlaceMoonRoadTile(player, availableRoadSpaces, 'Select a space next to Mare Serenitatis to play a road'));
     return undefined;
   }
 }

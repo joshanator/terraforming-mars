@@ -23,6 +23,7 @@ import {Resource} from '../../common/Resource';
 import {Units} from '../../common/Units';
 import {SerializedCard} from '../SerializedCard';
 import {UndergroundResourceToken} from '../../common/underworld/UndergroundResourceToken';
+import {isObject} from '@/common/utils/utils';
 
 /*
  * Represents a card which has an action that itself allows a player
@@ -36,8 +37,8 @@ export interface IHasCheckLoops {
   getCheckLoops(): number;
 }
 
-export function isIHasCheckLoops(object: any): object is IHasCheckLoops {
-  return object.getCheckLoops !== undefined;
+export function isIHasCheckLoops(object: unknown): object is IHasCheckLoops {
+  return isObject(object) && 'getCheckLoops' in object && typeof object.getCheckLoops === 'function';
 }
 
 /** Defines how ICard.getVictoryPoints works. */
@@ -86,6 +87,18 @@ export interface ICard {
   onCardPlayedFromAnyPlayer?: never;
   onStandardProject?(player: IPlayer, project: IStandardProjectCard): void;
   onTilePlaced?(cardOwner: IPlayer, activePlayer: IPlayer, space: Space, boardType: BoardType): void;
+  /**
+   * Called when `activePlayer` places a tile on `space` which rewards a standard resource bonus.
+   *
+   * In this case the player has chosen `resource`. Cards that implement this react as if this space had that resource bonus.
+   */
+  onStandardResourcePlacementBonus?(cardOwner: IPlayer, activePlayer: IPlayer, space: Space, resource: Resource): void;
+  /**
+   * Estimates what `onTilePlaced` will give `player` when they place a tile of `tileType` on `space`.
+   *
+   * Used by cards that let a placement pay for their own cost. Manutech is applied by the caller.
+   */
+  gainsFromTilePlacement?(player: IPlayer, space: Space, tileType: TileType): {stock: Units, production: Units};
   onDiscard?(player: IPlayer): void;
   /**
    * Called when anybody gains TR
@@ -165,7 +178,9 @@ export interface ICard {
    *
    * See: IProjectCard.additionalProjectCosts
    */
-  readonly warnings: Set<Warning>;
+  readonly warnings: ReadonlySet<Warning>;
+  addWarning(warning: Warning): void;
+  clearWarnings(): void;
 
   readonly behavior?: Behavior,
 
@@ -226,6 +241,6 @@ export interface IActionCard {
   canAct(player: IPlayer): boolean;
 }
 
-export function isIActionCard(object: any): object is IActionCard {
-  return object !== undefined && object.canAct !== undefined && object.action !== undefined;
+export function isIActionCard(object: unknown): object is IActionCard {
+  return isObject(object) && 'canAct' in object && 'action' in object;
 }

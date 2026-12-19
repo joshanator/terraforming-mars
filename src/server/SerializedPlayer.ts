@@ -5,9 +5,9 @@ import {SerializedCard} from './SerializedCard';
 import {SerializedTimer} from '../common/SerializedTimer';
 import {AlliedParty} from '../common/turmoil/Types';
 import {GlobalParameter} from '../common/GlobalParameter';
-import {DiscordId} from './server/auth/discord';
 import {UnderworldPlayerData} from '../common/underworld/UnderworldPlayerData';
 import {DeltaProjectPlayerModel} from '../common/models/DeltaProjectPlayerModel';
+import {RoguelikePlayerData} from '../common/roguelike/Profile';
 
 interface DeprecatedFields {
 }
@@ -15,6 +15,7 @@ interface DeprecatedFields {
 export interface SerializedPlayer extends DeprecatedFields{
   actionsTakenThisGame: number;
   actionsTakenThisRound: number;
+  availableActionsThisRound?: number;
   actionsThisGeneration: Array<CardName>;
   alliedParty: AlliedParty | undefined;
   autoPass: boolean;
@@ -66,6 +67,7 @@ export interface SerializedPlayer extends DeprecatedFields{
   preservationProgram: boolean;
   removedFromPlayCards: Array<CardName>;
   removingPlayers: Array<PlayerId>;
+  roguelikeData?: RoguelikePlayerData;
   scienceTagCount: number;
   standardProjectsThisGeneration: Array<CardName>;
   steel: number;
@@ -78,10 +80,11 @@ export interface SerializedPlayer extends DeprecatedFields{
   titaniumValue: number;
   totalDelegatesPlaced: number;
   tradesThisGeneration: number;
+  trThisGeneration: number;
   turmoilPolicyActionUsed: boolean;
   underworldData: UnderworldPlayerData;
   victoryPointsByGeneration: Array<number>;
-  user?: DiscordId;
+  user?: string;
   warmongerCards: number;
   withinDeflectionZone: boolean;
 }

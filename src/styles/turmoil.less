@@ -113,24 +113,19 @@
 
 .global-event-title {
   position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
   text-transform: uppercase;
-  width: 200px;
-  margin-top: 135px;
-  margin-left: 70px;
   font-weight: 600;
   text-align: center;
-  height: 32px;
-  top: 11px;
-}
-
-.global-event-name {
-  margin: 0;
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
   width: 200px;
+  height: 32px;
   line-height: 15px;
+  margin-top: 135px;
+  margin-left: 70px;
+  top: 11px;
 }
 
 .global-event-distance {
@@ -142,75 +137,6 @@
   text-align: center;
   font-size: 16px;
   text-transform: uppercase;
-}
-
-.event-title {
-  display: none;
-}
-.event-parties {
-  margin-bottom: 10px;
-}
-
-.event-party {
-  position: absolute;
-  width: 200px;
-  font-family: Ubuntu, sans-serif;
-  font-weight: bold;
-  text-align: center;
-  line-height: 35px;
-  color: #fff;
-  background: #000;
-  text-transform: uppercase;
-
-  &.event-party--revealed {
-    clip-path: polygon(5% 0, 95% 0, 100% 30%, 100% 80%, 100% 100%, 6% 100%, 0% 70%, 0 0);
-    margin: 0px 0 0 69px;
-  }
-
-  &.event-party--current {
-    clip-path: polygon(5% 0%, 100% 0, 100% 40%, 89% 102%, 0% 100%, 0% 35%);
-    margin: 136px 0 0 127px;
-  }
-
-  &.event-party--greens {
-    background: #16b215;
-  }
-
-  &.event-party--scientists {
-    background: #fff;
-    color: @grey_900;
-  }
-
-  &.event-party--mars_first {
-    background: #c97e23;
-  }
-
-  &.event-party--unity {
-    background: #108ff0;
-  }
-
-  &.event-party--reds {
-    background: #e65b5a;
-  }
-
-  &.event-party--kelvinists {
-    background: #5d4d4d;
-  }
-}
-
-.global-event--coming .event-party--bottom {
-  margin-left: 123px
-}
-
-.global-event--current .event-party--bottom {
-  margin-left: 121px
-}
-
-.event-content {
-  display: table-cell;
-  vertical-align: middle;
-  height: 170px;
-  padding: 0 30px;
 }
 
 .turmoil-board {
@@ -427,16 +353,6 @@
   transform: scale(0.8);
 }
 
-.label-lobby {
-  width:115px;
-  margin: auto;
-}
-
-.label-5mc {
-  width: 110px;
-  margin: auto;
-}
-
 .count-in-send-delegate {
   font-size: 22px;
 }
@@ -482,6 +398,15 @@
 
   &.pink {
     background-position: -699px 780px;
+  }
+
+  &.turquoise {
+    background: url(./assets/player_colors_extra.png) 0 -70px no-repeat;
+  }
+
+  &.clear {
+    background: url(./assets/player_colors_extra.png) -50px -70px no-repeat;
+    color: #46525e;
   }
 
   &.neutral {
@@ -658,11 +583,6 @@
   border-radius: 10px;
 }
 
-.policy-bonus {
-  margin-left: 20px;
-  color: white;
-}
-
 .card-small {
   transform: scale(0.8);
   margin-left: 0px;
@@ -755,7 +675,7 @@
   text-align: center;
 }
 
-input[type="radio"]:checked + .party-container.filterDiv {
+input[type="radio"]:checked + .party-container.filter-div {
   box-shadow: none;
 }
 
@@ -773,4 +693,32 @@ input[type="radio"]:checked + .party-container::after {
 .unavailable-party {
   filter: brightness(0.4);
   cursor: default;
+}
+
+.greenery-tile-turmoil {
+  background-image: url(./assets/tiles/greenery.png);
+  background-size: 50px 46px;
+  width: 50px;
+}
+
+// Styles the hover tooltip shown by TurmoilAgenda.vue. That component moves this element out
+// to the very end of <body> (via Vue's <Teleport>) instead of leaving it next to the icon it
+// describes, and positions it in JavaScript using the icon's on-screen coordinates. That's
+// needed because the turmoil board's container clips or shrinks anything drawn inside it, so a
+// tooltip placed the normal way (as a child of the icon, sized by CSS alone) would get cut off
+// or squashed along with it.
+.agenda-tooltip-portal {
+  position: fixed;
+  transform: translateX(-50%);
+  background: rgba(48, 55, 66, .95);
+  color: #fff;
+  border-radius: .1rem;
+  padding: .3rem .5rem;
+  width: max-content;
+  max-width: 320px;
+  text-align: center;
+  line-height: 1.35;
+  font-size: .75rem;
+  pointer-events: none;
+  z-index: 9999;
 }

@@ -40,15 +40,15 @@ describe('XPReward cards curve', () => {
 });
 
 describe('XPReward tiles curve', () => {
-  it('anchors a good run around 12 tiles placed', () => {
-    expect(calculateTilesPlacedXP(12)).eq(24);
+  it('anchors a good run around 8 tiles placed', () => {
+    expect(calculateTilesPlacedXP(8)).eq(24);
   });
 
   it('rewards exceptional tile counts disproportionately more', () => {
-    const good = calculateTilesPlacedXP(12);
+    const good = calculateTilesPlacedXP(8);
     const exceptional = calculateTilesPlacedXP(20);
-    expect(exceptional).eq(51);
-    expect(exceptional / good).to.be.greaterThan(20 / 12);
+    expect(exceptional).eq(94);
+    expect(exceptional / good).to.be.greaterThan(20 / 8);
   });
 });
 
@@ -59,9 +59,9 @@ describe('XPReward win multipliers', () => {
   });
 
   it('scales streak multiplier for successive wins', () => {
-    expect(calculateWinStreakMultiplier(true, 2)).eq(1.15);
-    expect(calculateWinStreakMultiplier(true, 3)).eq(1.3);
-    expect(calculateWinStreakMultiplier(true, 5)).eq(1.6);
+    expect(calculateWinStreakMultiplier(true, 2)).eq(1.25);
+    expect(calculateWinStreakMultiplier(true, 3)).eq(1.5);
+    expect(calculateWinStreakMultiplier(true, 5)).eq(2.0);
   });
 
   it('applies win and streak multipliers to base XP', () => {
@@ -82,8 +82,8 @@ describe('XPReward win multipliers', () => {
     const baseXP = calculateVPXP(5);
     expect(reward.baseXP).eq(baseXP);
     expect(reward.winMultiplier).eq(XP_CONSTANTS.WIN_XP_MULTIPLIER);
-    expect(reward.winStreakMultiplier).eq(1.3);
-    expect(reward.subtotal).eq(Math.floor(baseXP * XP_CONSTANTS.WIN_XP_MULTIPLIER * 1.3));
+    expect(reward.winStreakMultiplier).eq(1.5);
+    expect(reward.subtotal).eq(Math.floor(baseXP * XP_CONSTANTS.WIN_XP_MULTIPLIER * 1.5));
     expect(reward.total).eq(reward.subtotal);
   });
 

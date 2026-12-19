@@ -29,8 +29,8 @@ export class CorporateBlackmail extends Card implements IProjectCard {
       metadata: {
         cardNumber: 'U039',
         renderData: CardRenderer.builder((b) => {
-          b.text('PAYS YOU', Size.SMALL).megacredits(10, {all}).or().corruption(2, {all}).br;
-          b.text('THIS CANNOT BE BLOCKED BY CORRUPTION', Size.SMALL).br;
+          b.text('PAYS YOU', {size: Size.SMALL}).megacredits(10, {all}).or().corruption(2, {all}).br;
+          b.text('THIS CANNOT BE BLOCKED BY CORRUPTION', {size: Size.SMALL}).br;
         }),
         description: 'Requires 1 corruption. Target a player that has at least 3 corruption. ' +
           'That player pays you 10 M€ or 2 corruption - their choice.',
@@ -50,13 +50,13 @@ export class CorporateBlackmail extends Card implements IProjectCard {
   public override bespokePlay(player: IPlayer) {
     function megacreditConsequence(blackmailedPlayer: IPlayer) {
       blackmailedPlayer.stock.steal(Resource.MEGACREDITS, 10, player);
-      player.game.log('${0} blackmailed ${1} and was paid 10 M€.', (b) => b.player(player).player(blackmailedPlayer));
+      player.game.log('${0} blackmailed ${1} and was paid 10:r:mc:.', (b) => b.player(player).player(blackmailedPlayer));
     }
 
     function corruptionConsequence(blackmailedPlayer: IPlayer) {
       UnderworldExpansion.loseCorruption(blackmailedPlayer, 2);
       UnderworldExpansion.gainCorruption(player, 2);
-      player.game.log('${0} blackmailed ${1} and took 2 corruption.', (b) => b.player(player).player(blackmailedPlayer));
+      player.game.log('${0} blackmailed ${1} and was paid 2:r:corruption:.', (b) => b.player(player).player(blackmailedPlayer));
     }
 
     return new SelectPlayer(this.targets(player), 'Select player to blackmail', 'blackmail')

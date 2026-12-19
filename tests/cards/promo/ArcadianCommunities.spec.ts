@@ -90,7 +90,7 @@ describe('ArcadianCommunities', () => {
     expect(cast(card.action(player), SelectSpace).spaces).does.contain(second);
   });
 
-  // Verifies that a regression does not recoccur.
+  // Verifies that a regression does not reoccur.
   it('Not granting when it should not', () => {
     const oceanSpace = board.getAvailableSpacesForOcean(player)[0];
     oceanSpace.bonus = []; // Just to make sure.
@@ -99,5 +99,19 @@ describe('ArcadianCommunities', () => {
     runAllActions(game);
     cast(player.popWaitingFor(), undefined);
     expect(player.megaCredits).to.eq(0);
+  });
+
+  it('Can claim a hazard space without affording to cover it', () => {
+    [game, player] = testGame(2, {expansions: {ares: true}});
+    board = game.board;
+    const hazardSpace = board.getSpaceOrThrow('10');
+    hazardSpace.tile = {tileType: TileType.DUST_STORM_MILD};
+    player.megaCredits = 0;
+
+    expect(cast(card.initialAction(player), SelectSpace).spaces).includes(hazardSpace);
+
+    board.getSpaceOrThrow('05').player = player;
+
+    expect(cast(card.action(player), SelectSpace).spaces).includes(hazardSpace);
   });
 });

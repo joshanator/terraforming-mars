@@ -1,40 +1,42 @@
 <template>
-   <li
-    v-if="message !== undefined && message.data !== undefined && message.message !== undefined"
-    @click.prevent="$emit('click')"
-    :class="maybeAnnouncement">
-    <span v-if="message.type !== LogMessageType.NEW_GENERATION" :title="when" v-html="icon"></span>
-    <template v-for="(data, idx) of entries" :key="idx">
-      <span class="log-plain-text" v-if="typeof(data) === 'string'">{{ data }}</span>
+  <li v-if="message !== undefined && message.data !== undefined && message.message !== undefined" @click.prevent="$emit('click')">
+    <span v-if="(message.type ?? LogMessageType.DEFAULT) === LogMessageType.DEFAULT" :title="when" v-html="icon"></span>
+    <template v-for="(data, idx) in entries" :key="idx">
+      <span class="log-plain-text" v-if="typeof(data) === 'string'" v-html="inlineMarkdown(data)"></span>
       <span v-else>
         <span v-if="data.type === undefined || data.value === undefined"></span>
-        <span v-else-if="data.type === LogMessageDataType.PLAYER" class="log-player" :class="'player_bg_color_' + data.value"> {{ getPlayerName(data.value) }} </span>
+        <span v-else-if="data.type === LogMessageDataType.PLAYER" class="log-player" :class="'player-bg-color-' + data.value"> {{ getPlayerName(data.value) }} </span>
         <span v-else-if="data.type === LogMessageDataType.CARD" v-html="cardToHtml(data)"></span>
         <span v-else-if="data.type === LogMessageDataType.GLOBAL_EVENT" class="log-card background-color-global-event" v-i18n>
-          {{data.value}}
+          {{ data.value }}
         </span>
         <span v-else-if="data.type === LogMessageDataType.TILE_TYPE" v-i18n>
-          {{tileTypeToString[data.value]}}
+          {{ tileTypeToString[data.value] }}
         </span>
         <span v-else-if="data.type === LogMessageDataType.COLONY" class="log-card background-color-colony" v-i18n>
-          {{data.value}}
+          {{ data.value }}
         </span>
         <span v-else-if="data.type === LogMessageDataType.UNDERGROUND_TOKEN" class="log-excavation-token" v-i18n>
-          {{undergroundResourceTokenDescription[data.value]}}
+          {{ undergroundResourceTokenDescription[data.value] }}
         </span>
         <span v-else-if="data.type === LogMessageDataType.SPACE" class="log-space-id" @click.prevent="$emit('spaceClicked', data.value)">
-            <svg width="20" height="14" viewBox="0 0 28 37">
-              <circle cx="14" cy="19" r="16" stroke="black" stroke-width="1" transform="translate(0, 2)" :fill="isMoonSpace(data.value) ? 'gray' : '#b7410e'" />
-            </svg>
-            {{ getSpaceName(data.value) }}
+          <svg width="20" height="14" viewBox="0 0 28 38">
+            <circle cx="14" cy="19" r="16" stroke="black" stroke-width="1" transform="translate(0, 2)" :fill="data.value.startsWith('m') ? 'gray' : '#b7410e'" />
+          </svg>
+          {{ spaceName(data.value) }}
         </span>
         <span v-else-if="data.type === LogMessageDataType.CARDS" v-html="cardsToHtml(data)"></span>
 
+        <span v-else-if="data.type === LogMessageDataType.RESOURCE" v-html="inlineMarkdown(`:r:${data.value}:`)"></span>
+        <span v-else-if="data.type === LogMessageDataType.PRODUCTION" v-html="inlineMarkdown(`:p:${data.value}:`)"></span>
+        <span v-else-if="data.type === LogMessageDataType.CARD_RESOURCE" v-html="inlineMarkdown(`:cr:${cardResourceName(data.value)}:`)"></span>
         <span v-else-if="data.type === LogMessageDataType.RAW_STRING">{{ data.value }}</span>
+        <span v-else-if="data.type === LogMessageDataType.MARKDOWN" v-html="renderIcons(data.value)"></span>
+        <span v-else-if="data.type === LogMessageDataType.STRING" v-html="inlineMarkdown($t(data.value))"></span>
         <span v-else v-i18n>{{ data.value }}</span>
       </span>
     </template>
-   </li>
+  </li>
 </template>
 
 <script lang="ts">
@@ -52,10 +54,14 @@ import {tileTypeToString} from '@/common/TileType';
 import {Log} from '@/common/logs/Log';
 import {getCard} from '@/client/cards/ClientCardManifest';
 import {undergroundResourceTokenDescription} from '@/common/underworld/UndergroundResourceToken';
-import {isMoonSpace, getSpaceName} from '@/common/boards/spaces';
+import {SpaceId} from '@/common/Types';
+import {spacesById} from '@/client/utils/spacesById';
 import {getPreferences} from '@/client/utils/PreferencesManager';
 import {gameLocaleToIntlLocale} from '@/client/utils/LocaleUtils';
 import {range} from '@/common/utils/utils';
+import {renderIcons, renderMarkdown} from '@/client/markdown/markdown';
+import {CardResource} from '@/common/CardResource';
+import {getPlayerName} from '@/client/utils/modelUtils';
 
 const cardTypeToCss: Record<CardType, string | undefined> = {
   event: 'background-color-events',
@@ -71,6 +77,7 @@ const cardTypeToCss: Record<CardType, string | undefined> = {
 
 export default defineComponent({
   name: 'LogMessageComponent',
+  emits: ['click', 'spaceClicked'],
   props: {
     message: {
       type: Object as () => LogMessage,
@@ -82,6 +89,24 @@ export default defineComponent({
     },
   },
   methods: {
+    inlineMarkdown(text: string): string {
+      return renderMarkdown(text, {inline: true, translate: false});
+    },
+    renderIcons(text: string): string {
+      return renderIcons(text);
+    },
+    // Matches the card-resource-* CSS classes, e.g. Syndicate Fleet -> syndicate-fleet.
+    cardResourceName(resource: CardResource): string {
+      return resource.toLowerCase().replaceAll(' ', '-');
+    },
+    spaceName(id: SpaceId): string {
+      const game = this.viewModel.game;
+      const spaces = id.startsWith('m') ? game.moon?.spaces : game.spaces;
+      if (spaces === undefined) {
+        return 'n/a';
+      }
+      return spacesById(spaces).get(id)?.a9 ?? 'n/a';
+    },
     cardToHtml(data: LogMessageData & {type: LogMessageDataType.CARD, value: CardName}) {
       return this.innerCardToHtml(data.value, data.attrs);
     },
@@ -128,8 +153,7 @@ export default defineComponent({
       return '<span class="log-card '+ className + '">' + this.$t(suffixFreeCardName) + tagHTML + costHTML +'</span>';
     },
     getPlayerName(color: Color) {
-      const player = this.viewModel.players.find((player) => player.color === color);
-      return player?.name ?? color;
+      return getPlayerName(this.viewModel, color) ?? color;
     },
   },
   computed: {
@@ -155,12 +179,6 @@ export default defineComponent({
     LogMessageDataType(): typeof LogMessageDataType {
       return LogMessageDataType;
     },
-    getSpaceName(): typeof getSpaceName {
-      return getSpaceName;
-    },
-    isMoonSpace(): typeof isMoonSpace {
-      return isMoonSpace;
-    },
     undergroundResourceTokenDescription(): typeof undergroundResourceTokenDescription {
       return undergroundResourceTokenDescription;
     },
@@ -169,9 +187,6 @@ export default defineComponent({
     },
     formatter(): Intl.ListFormat {
       return new Intl.ListFormat(gameLocaleToIntlLocale(getPreferences().lang), {type: 'conjunction', style: 'long'});
-    },
-    maybeAnnouncement(): string {
-      return this.message.type === LogMessageType.ANNOUNCEMENT ? 'log-announcement' : '';
     },
   },
 });

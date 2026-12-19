@@ -10,7 +10,7 @@ import {cast} from '../../../src/common/utils/utils';
 describe('CommunicationBoom', () => {
   it('resolve play', () => {
     const card = new CommunicationBoom();
-    const [game, player, player2] = testGame(2, {turmoilExtension: true});
+    const [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
 
     const a = fakeCard({name: 'A' as CardName, resourceType: CardResource.MICROBE});
@@ -34,7 +34,7 @@ describe('CommunicationBoom', () => {
     turmoil.dominantParty.delegates.add(player2);
     turmoil.dominantParty.delegates.add(player2);
 
-    card.resolve(game, turmoil);
+    card.resolve(game);
 
     expect(player.megaCredits).eq(0);
     expect(a.resourceCount).eq(0);

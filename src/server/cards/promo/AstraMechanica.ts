@@ -8,6 +8,10 @@ import {CardRenderer} from '../render/CardRenderer';
 import {SelectCard} from '../../inputs/SelectCard';
 import {isSpecialTile} from '../../boards/Board';
 
+const HELP_TEXT = `
+Fan expansion note: You may not choose cards that return cards to your hand. This would create a situation where cards could be endlessly retrieved.
+` as const;
+
 export class AstraMechanica extends Card implements IProjectCard {
   constructor() {
     super({
@@ -21,7 +25,8 @@ export class AstraMechanica extends Card implements IProjectCard {
         renderData: CardRenderer.builder((b) => {
           b.cards(2, {secondaryTag: Tag.EVENT}).asterix();
         }),
-        description: 'RETURN UP TO 2 OF YOUR PLAYED EVENT CARDS TO YOUR HAND. THEY MAY NOT BE CARDS THAT PLACE SPECIAL TILES.',
+        description: 'CHOOSE 2 PROJECT CARDS FROM YOUR EVENT PILE AND TAKE THEM TO HAND. THEY MAY NOT BE CARDS THAT PLACE SPECIAL TILES.',
+        helpText: HELP_TEXT,
       },
     });
   }
@@ -53,22 +58,17 @@ export class AstraMechanica extends Card implements IProjectCard {
 
   public override bespokeCanPlay(player: IPlayer) {
     if (this.hasUnusableCards(player)) {
-      this.warnings.add('unusableEventsForAstraMechanica');
+      this.addWarning('unusableEventsForAstraMechanica');
     }
-    return this.getCards(player).length > 0;
+    return this.getCards(player).length >= 2;
   }
 
   public override bespokePlay(player: IPlayer) {
-    const events = this.getCards(player);
-    if (events.length === 0) {
-      player.game.log('${0} had no events', (b) => b.player(player));
-      return undefined;
-    }
     return new SelectCard(
-      'Select up to 2 events to return to your hand',
+      'Select 2 events to return to your hand',
       'Select',
-      events,
-      {max: 2, min: 0})
+      this.getCards(player),
+      {max: 2, min: 2})
       .andThen(
         (cards) => {
           for (const card of cards) {

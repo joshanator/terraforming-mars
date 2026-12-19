@@ -17,6 +17,24 @@ import {
 /** Current profile schema version for migrations */
 export const PROFILE_VERSION = 10;
 
+/** Per-run roguelike bonuses persisted on the Player so mid-run reloads keep modifiers intact. */
+export interface RoguelikePlayerData {
+  startingVP?: number;
+  startingMCBonus: number;
+  startingSteelBonus: number;
+  startingTitaniumBonus: number;
+  startingPlantsBonus: number;
+  startingEnergyBonus: number;
+  startingHeatBonus: number;
+  productionMegacreditsBonus: number;
+  productionSteelBonus: number;
+  productionTitaniumBonus: number;
+  productionPlantsBonus: number;
+  productionEnergyBonus: number;
+  productionHeatBonus: number;
+  cardCostIncrease: number;
+}
+
 /** Lifetime statistics for the profile */
 export interface ProfileStats {
   totalRuns: number;
@@ -239,7 +257,9 @@ export function canAscend(profile: RoguelikeProfile): boolean {
 
 /** Validate profile structure */
 export function isValidProfile(obj: unknown): obj is RoguelikeProfile {
-  if (typeof obj !== 'object' || obj === null) return false;
+  if (typeof obj !== 'object' || obj === null) {
+    return false;
+  }
   const profile = obj as Record<string, unknown>;
 
   return (

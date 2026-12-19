@@ -35,7 +35,7 @@ describe('Crashlanding', () => {
 
   beforeEach(() => {
     card = new Crashlanding();
-    [game, player] = testGame(2, {pathfindersExpansion: true, aresExtension: true, aresHazards: false});
+    [game, player] = testGame(2, {expansions: {pathfinders: true, ares: true}, aresHazards: false});
     player.megaCredits = card.cost;
     dataCard = fakeCard({name: 'A' as CardName, resourceType: CardResource.DATA});
     microbeCard = fakeCard({name: 'B' as CardName, resourceType: CardResource.MICROBE});
@@ -62,7 +62,7 @@ describe('Crashlanding', () => {
 
   it('play - cannot play next to 2 cities', () => {
     const spaceBetweenTwoCities = game.board.getSpaceOrThrow('36');
-    addCity(player, '37'),
+    addCity(player, '37');
     expect(cast(card.play(player), SelectSpace).spaces).to.include(spaceBetweenTwoCities);
     addCity(player, '35');
     expect(cast(card.play(player), SelectSpace).spaces).to.not.include(spaceBetweenTwoCities);

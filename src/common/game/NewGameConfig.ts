@@ -1,14 +1,13 @@
 import {BoardName} from '../boards/BoardName';
-import {RandomBoardOption} from '../boards/RandomBoardOption';
 import {CardName} from '../cards/CardName';
 import {ColonyName} from '../colonies/ColonyName';
 import {Color} from '../Color';
 import {RandomMAOptionType} from '../ma/RandomMAOptionType';
 import {AgendaStyle} from '../turmoil/Types';
 import {GameId} from '../Types';
-import {Expansion} from '../cards/GameModule';
-
-export type BoardNameType = BoardName | RandomBoardOption;
+import {Expansions} from '../cards/GameModule';
+import {CustomMA} from '../ma/CustomMA';
+import {ShowVP} from './ShowVP';
 
 export interface NewPlayerModel {
   name: string;
@@ -30,12 +29,22 @@ export type EscapeVelocityOptions = {
 };
 
 /**
+ * Experimental game settings, still under development.
+ *
+ * Every option is optional, and an absent option is disabled, so experiments can come and go.
+ */
+export type ExperimentOptions = {
+  /** True when each player must log in, and their seat belongs to the first logged-in user who opens it. */
+  auth?: boolean;
+};
+
+/**
  * Like GameOptions, but the data structure sent from the new game page.
  */
-export interface NewGameConfig {
+export type NewGameConfig = {
   players: Array<NewPlayerModel>;
-  expansions: Record<Expansion, boolean>,
-  board: BoardNameType;
+  expansions: Expansions,
+  boards: Array<BoardName>;
   seed: number;
   randomFirstPlayer: boolean;
 
@@ -46,7 +55,7 @@ export interface NewGameConfig {
   undoOption: boolean;
   showTimers: boolean;
   fastModeOption: boolean;
-  showOtherPlayersVP: boolean;
+  showVP: ShowVP;
 
   // Extensions
   // aresHazards: boolean;
@@ -66,11 +75,11 @@ export interface NewGameConfig {
   randomMA: RandomMAOptionType;
   includeFanMA: boolean,
   soloTR: boolean; // Solo victory by getting TR 63 by game end
-  customCorporationsList: Array<CardName>;
-  bannedCards: Array<CardName>;
-  includedCards: Array<CardName>;
-  customColoniesList: Array<ColonyName>;
-  customPreludes: Array<CardName>;
+  customCorporationsList: ReadonlyArray<CardName>;
+  bannedCards: ReadonlyArray<CardName>;
+  includedCards: ReadonlyArray<CardName>;
+  customColoniesList: ReadonlyArray<ColonyName>;
+  customPreludes: ReadonlyArray<CardName>;
   requiresMoonTrackCompletion: boolean; // Moon must be completed to end the game
   requiresVenusTrackCompletion: boolean; // Venus must be completed to end the game
   moonStandardProjectVariant: boolean;
@@ -78,10 +87,12 @@ export interface NewGameConfig {
   altVenusBoard: boolean;
   escapeVelocity: EscapeVelocityOptions | undefined;
   twoCorpsVariant: boolean;
-  customCeos: Array<CardName>;
+  customCeos: ReadonlyArray<CardName>;
   startingCeos: number;
   startingPreludes: number;
+  customMA?: CustomMA;
+  experiment?: ExperimentOptions;
 
   // Roguelike mode
-  roguelikeProfileId: string | undefined;
+  roguelikeProfileId?: string;
 }

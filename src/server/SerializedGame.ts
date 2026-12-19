@@ -1,4 +1,5 @@
 import {Phase} from '../common/Phase';
+import {SerializedRandom} from '../common/utils/Random';
 import {SerializedClaimedMilestone} from './milestones/ClaimedMilestone';
 import {SerializedFundedAward} from './awards/FundedAward';
 import {DeferredAction} from './deferredActions/DeferredAction';
@@ -18,6 +19,7 @@ import {AwardName} from '../common/ma/AwardName';
 import {GlobalParameter} from '../common/GlobalParameter';
 import {MilestoneName} from '../common/ma/MilestoneName';
 import {Tag} from '../common/cards/Tag';
+import {RunXPSummary} from '../common/roguelike/XPReward';
 
 export type SerializedGame = {
     activePlayer: PlayerId;
@@ -26,7 +28,9 @@ export type SerializedGame = {
     beholdTheEmperor?: boolean;
     board: SerializedBoard;
     ceoDeck: SerializedDeck;
-    currentSeed: number;
+    // TODO(ignac8): Remove after 2027-01-01, along with the SeededRandom fallback in Game.deserialize.
+    /** @deprecated superseded by `rng`; kept to load saves written before `rng` existed. */
+    currentSeed?: number;
     claimedMilestones: Array<SerializedClaimedMilestone>;
     clonedGamedId?: string;
     colonies: Array<SerializedColony>;
@@ -49,8 +53,7 @@ export type SerializedGame = {
     lastSaveId: number;
     milestones: Array<MilestoneName>;
     moonData: SerializedMoonData | undefined;
-    // TODO(kberg): make required by 2026-07-01
-    name?: string;
+    name: string;
     nomadSpace: SpaceId | undefined;
     pathfindersData: SerializedPathfindersData | undefined;
     oxygenLevel: number;
@@ -60,7 +63,13 @@ export type SerializedGame = {
     preludeDeck: SerializedDeck,
     projectDeck: SerializedDeck,
     researchedPlayers: Array<PlayerId>;
-    seed: number;
+    roguelikeXPSummary?: RunXPSummary;
+    // TODO(ignac8): Remove after 2027-01-01, along with the SeededRandom fallback in Game.deserialize.
+    /** @deprecated superseded by `rng`; kept to load saves written before `rng` existed. */
+    seed?: number;
+    // TODO(ignac8): Remove '?' after 2027-01-01
+    /** The game's random generator. Absent only in saves written before `rng` existed, which carry `seed`/`currentSeed`. */
+    rng?: SerializedRandom;
     someoneHasRemovedOtherPlayersPlants: boolean;
     spectatorId: SpectatorId;
     stJosephCathedrals: Array<SpaceId>;

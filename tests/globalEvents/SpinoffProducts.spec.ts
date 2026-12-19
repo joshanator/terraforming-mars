@@ -16,7 +16,7 @@ describe('SpinoffProducts', () => {
 
   beforeEach(() => {
     card = new SpinoffProducts();
-    [game, player, player2] = testGame(2, {turmoilExtension: true});
+    [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
     turmoil = game.turmoil!;
   });
 
@@ -30,7 +30,7 @@ describe('SpinoffProducts', () => {
     turmoil.dominantParty.delegates.add(player2);
     turmoil.dominantParty.delegates.add(player2);
 
-    card.resolve(game, turmoil);
+    card.resolve(game);
     expect(player.megaCredits).to.eq(4);
     expect(player2.megaCredits).to.eq(14);
   });
@@ -45,7 +45,7 @@ describe('SpinoffProducts', () => {
     turmoil.dominantParty.delegates.add(player2);
     turmoil.dominantParty.delegates.add(player2);
 
-    card.resolve(game, turmoil);
+    card.resolve(game);
 
     expect(player.megaCredits).to.eq(10);
   });

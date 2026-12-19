@@ -11,15 +11,12 @@ describe('BoardSpaceTile', () => {
       props: {
         space: {
           id: '01',
-          x: 0,
-          y: 0,
           bonus: [],
           color: undefined,
           tileType: undefined,
           spaceType: SpaceType.LAND,
           highlight: undefined,
         },
-        aresExtension: false,
       },
     });
     expect(wrapper.exists()).to.be.true;

@@ -9,12 +9,11 @@
   "Spend 1 microbe from ANY of your cards to gain 5 plants": "1微生物を支払う. 5植物獲得.",
 
   "Icy Impactors": "凍結衝突体",
-  "Action: Spend 10 M€ (titanium may be used) to add 2 asteroids here.": "アクション：10M€支払い、このカード上に2小惑星追加. ※チタンでの支払い可能.",
-  "Action: Spend 1 asteroid here to place an ocean tile. FIRST PLAYER CHOOSES WHERE YOU MUST PLACE IT.": "アクション：このカード上から1小惑星を除去し、海洋配置. 配置場所は第1プレイヤーが決める.",
+  "Action: Spend 10 M€ (titanium may be used) to add 2 asteroids here, or spend 1 asteroid here to place an ocean tile. FIRST PLAYER CHOOSES WHERE YOU MUST PLACE IT.": "アクション：10M€支払い、このカード上に2小惑星追加. ※チタンでの支払い可能 または このカード上から1小惑星を除去し、海洋配置. 配置場所は第1プレイヤーが決める.",
 
   "Floyd Continuum": "フロイド連続体",
   "Action: Gain 3 M€ per completed terraforming parameter.": "アクション：完了済みのグローバルパラメーター1つ毎に3MC獲得.",
-  "FAN NOTE: This will apply to Venus but not The Moon.": "拡張注記：酸素、温度、海洋、金星の4種のみ参照。ファン拡張パラメーターは除外.",
+  "Fan expansion note: This will apply to Venus but not The Moon.": "拡張注記：酸素、温度、海洋、金星の4種のみ参照。ファン拡張パラメーターは除外.",
 
   "Martian Lumber Corp": "火星木材",
   "Effect: When playing a building tag, plants may be used as 3 M€ each.": "効果：土建タグをプレイ時、植物を3MCとして支払ってもよい.",
@@ -60,8 +59,8 @@
   "Effect: When playing a space or city tag, graphenes may be used as 4 M€ each.": "効果：宇宙タグ または 都市タグをプレイ時、このカード上のグラフェンを4MCとして支払ってもよい.",
 
   "Astra Mechanica": "アストラメカニカ",
-  "Fan note: You may not choose cards that return cards to your hand.": "ファン拡張：カードを手札に戻すカードを選ぶことはできない.",
-  "RETURN UP TO 2 OF YOUR PLAYED EVENT CARDS TO YOUR HAND. THEY MAY NOT BE CARDS THAT PLACE SPECIAL TILES.": "プレイ済みのイベントカード2枚を手札に戻す. ※特殊タイルを配置するカードは不可.",
+  "Fan expansion note: You may not choose cards that return cards to your hand. This would create a situation where cards could be endlessly retrieved.": "ファン拡張：カードを手札に戻すカードを選ぶことはできない. カードを無限に回収できてしまうため.",
+  "CHOOSE 2 PROJECT CARDS FROM YOUR EVENT PILE AND TAKE THEM TO HAND. THEY MAY NOT BE CARDS THAT PLACE SPECIAL TILES.": "イベント置き場からプロジェクトカード2枚を選び、手札に加える. ※特殊タイルを配置するカードは不可.",
 
   "Aqueduct Systems": "水路システム",
   "Requires you have a city next to an ocean. Draw 3 cards with a building tag.": "条件：海洋に隣接する都市を所持. 土建タグカードを3枚入手.",
@@ -80,8 +79,7 @@
   "Increase titanium production 2 steps. Gain 3 titanium.": "チタン産出+2. 3チタン獲得.",
 
   "Comet Aiming": "彗星誘導",
-  "Action: Spend 1 titanium to add 1 asteroid resource to ANY CARD.": "アクション：1チタンを支払い、1小惑星獲得.",
-  "Action: Remove 1 asteroid here to place an ocean.": "アクション：このカード上から1小惑星を除去し、海洋配置.",
+  "Action: Spend 1 titanium to add 1 asteroid resource to ANY CARD, or remove 1 asteroid here to place an ocean.": "アクション：1チタンを支払い、1小惑星獲得 または このカード上から1小惑星を除去し、海洋配置.",
 
   "Cutting Edge Technology": "最先端テクノロジー",
   "Effect: When playing a card with a requirement, you pay 2 M€ less for it.": "効果：条件付きカードのプレイコスト-2MC.",
@@ -90,8 +88,7 @@
   "Requires that a player removed ANOTHER PLAYER's plants this generation. Gain 1 titanium or 2 steel.": "条件：この世代中に植物が除去されていること. 1チタン または 2建材獲得.",
 
   "Directed Impactors": "誘導落下",
-  "Action: Spend 6 M€ to add 1 asteroid to ANY CARD (titanium may be used to pay for this).": "アクション：6MC支払い、1小惑星獲得. ※チタンでの支払い可能.",
-  "Action: Remove 1 asteroid here to raise temperature 1 step.": "アクション：このカード上から1小惑星を除去し、温度+1段階.",
+  "Action: Spend 6 M€ to add 1 asteroid to ANY CARD (titanium may be used to pay for this), or remove 1 asteroid here to raise temperature 1 step.": "アクション：6MC支払い、1小惑星獲得. ※チタンでの支払い可能 または このカード上から1小惑星を除去し、温度+1段階.",
 
   "Field-Capped City": "磁界都市",
   "Increase your M€ production 2 steps, increase your energy production 1 step, gain 3 plants, and place a city tile.": "MC産出+2. 電力産出+1. 3植物獲得. 都市タイルを配置.",
@@ -132,8 +129,6 @@
 
   "Meat Industry": "食肉産業",
   "Effect: When you gain an animal to ANY CARD, gain 2 M€.": "カード上に1動物配置する毎に2MC獲得.",
-
-  "Decrease your energy production 4 steps and increase your plant production 2 steps. Raise your TR 3 steps and place this tile.": "電力産出-4し、植物産出+2. TR+3段階. 特殊タイルを配置.",
 
   "Orbital Cleanup": "軌道清掃",
   "Action: Gain 1 M€ per science tag you have.": "アクション：科学タグ1つ毎に1MC獲得獲得.",
@@ -180,12 +175,9 @@
   "Effect: Your titanium resources are worth 1 M€ extra.": "効果：チタンの価値+1MC.",
 
   "Energy Market": "電力市場",
-  "Action: Spend 2X M€ to gain X energy.": "アクション：2xMC支払い、x電力獲得.",
-  "Action: Decrease energy production 1 step to gain 8 M€.": "アクション：電力産出-1し、8MC獲得.",
 
   "Asteroid Rights": "小惑星の所有権",
-  "Action: Spend 1 M€ to add 1 asteroid to ANY card.": "アクション：1MC支払い、1小惑星獲得.",
-  "Action: Spend 1 asteroid here to increase M€ production 1 step OR gain 2 titanium.": "アクション：このカード上から1小惑星を除去し、2チタン獲得 または MC産出+1.",
+  "Action: Spend 1 M€ to add 1 asteroid to ANY card OR spend 1 asteroid here to increase M€ production 1 step OR gain 2 titanium.": "アクション：1MC支払い、1小惑星獲得 または このカード上から1小惑星を除去し、2チタン獲得 または MC産出+1.",
   "Add 2 asteroids to this card.": "このカード上に2小惑星追加.",
 
   "Stanford Torus": "スタンフォード・トーラス",
@@ -200,7 +192,6 @@
   "Magnetic Field Generators:promo": "磁場発生装置",
   "Decrease your energy production 4 steps and increase your plant production 2 steps. Raise your TR 3 steps. Place this tile.": "電力産出-4し、植物産出+2. TR+3段階. 特殊タイルを配置.",
 
-  "Requires 8 oceans. 1 VP for each animal on this card.": "条件：海洋8枚以上. このカード上の1動物毎に1VP.",
   "Requires 2 science tags.": "条件：科学タグ2つ以上.",
   "Action: Spend 2X M€ to gain X energy, or decrease energy production 1 step to gain 8 M€.": "アクション：2xMC支払い、x電力獲得 または 電力産出-1し、8MC獲得.",
 

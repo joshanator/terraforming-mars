@@ -5,7 +5,6 @@ import {IProjectCard} from '../IProjectCard';
 import {MoonExpansion} from '../../moon/MoonExpansion';
 import {TileType} from '../../../common/TileType';
 import {CardRenderer} from '../render/CardRenderer';
-import {Size} from '../../../common/cards/render/Size';
 import {Card} from '../Card';
 import {Resource} from '../../../common/Resource';
 import {all} from '../Options';
@@ -25,26 +24,24 @@ export class HeavyDutyRovers extends Card implements IProjectCard {
         description: 'Gain 4 M€ for each mining tile adjacent to a road tile. Raise the logistic rate 1 step.',
         cardNumber: 'M39',
         renderData: CardRenderer.builder((b) => {
-          b.megacredits(4).slash().moonRoad({size: Size.SMALL, all})
-            .moonMine({size: Size.SMALL, all});
+          b.megacredits(4).slash().moonRoad({all}).moonMine({all});
           b.br;
-          b.moonLogisticRate({size: Size.SMALL});
+          b.moonLogisticRate();
         }),
       },
     });
   }
 
   public override bespokePlay(player: IPlayer) {
-    MoonExpansion.ifMoon(player.game, (moonData) => {
-      const mines = MoonExpansion.spaces(player.game, TileType.MOON_MINE);
-      const minesNextToRoads = mines.filter((mine) => {
-        const spacesNextToMine = moonData.moon.getAdjacentSpaces(mine);
-        const firstRoad = spacesNextToMine.find((s) => MoonExpansion.spaceHasType(s, TileType.MOON_ROAD));
-        return firstRoad !== undefined;
-      });
-      const count = minesNextToRoads.length;
-      player.stock.add(Resource.MEGACREDITS, count * 4, {log: true});
+    const moonData = MoonExpansion.getMoonData(player.game);
+    const mines = MoonExpansion.spaces(player.game, TileType.MOON_MINE);
+    const minesNextToRoads = mines.filter((mine) => {
+      const spacesNextToMine = moonData.moon.getAdjacentSpaces(mine);
+      const firstRoad = spacesNextToMine.find((s) => MoonExpansion.spaceHasType(s, TileType.MOON_ROAD));
+      return firstRoad !== undefined;
     });
+    const count = minesNextToRoads.length;
+    player.stock.add(Resource.MEGACREDITS, count * 4, {log: true});
     return undefined;
   }
 }

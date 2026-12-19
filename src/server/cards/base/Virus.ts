@@ -12,7 +12,6 @@ import {RemoveAnyPlants} from '../../deferredActions/RemoveAnyPlants';
 import {RemoveResourcesFromCard} from '../../deferredActions/RemoveResourcesFromCard';
 import {CardRenderer} from '../render/CardRenderer';
 import {all, digit} from '../Options';
-
 export class Virus extends Card implements IProjectCard {
   constructor() {
     super({
@@ -24,28 +23,32 @@ export class Virus extends Card implements IProjectCard {
       metadata: {
         cardNumber: '050',
         renderData: CardRenderer.builder((b) => {
-          b.minus().resource(CardResource.ANIMAL, {amount: 2, all, digit}).nbsp;
-          b.or().nbsp.minus().plants(5, {all, digit});
+          b.resource(CardResource.ANIMAL, {amount: -2, all, digit}).nbsp;
+          b.or().nbsp.plants(-5, {all, digit});
         }),
         description: 'Remove up to 2 animals or 5 plants from any player.',
       },
     });
   }
   public override bespokePlay(player: IPlayer): PlayerInput | undefined {
-    if (player.game.isSoloMode()) {
-      // TODO(kberg): Special case for Mons Insurance owner.
-      player.game.someoneHasRemovedOtherPlayersPlants = true;
-      return undefined;
+    const game = player.game;
+    if (game.isSoloMode()) {
+      const option = player.resolveNeutralPlayerAttack('Remove plants or animals from the neutral opponent', {
+        onAttack: () => {
+          game.someoneHasRemovedOtherPlayersPlants = true;
+        },
+      });
+      return option === undefined ? undefined : new OrOptions(option, new SelectOption('Skip removal'));
     }
 
-    const orOptionsAnimals = new RemoveResourcesFromCard(player, CardResource.ANIMAL, 2, {mandatory: false, log: true}).execute() as OrOptions;
+    const orOptionsAnimals = new RemoveResourcesFromCard(player, CardResource.ANIMAL, 2, {mandatory: false}).execute() as OrOptions;
     const removeAnimals = orOptionsAnimals !== undefined ?
       orOptionsAnimals.options[0] :
       undefined;
 
     const orOptionsPlants = new RemoveAnyPlants(player, 5).execute();
     const removePlants = orOptionsPlants !== undefined ?
-      orOptionsPlants.options.slice(0, -1) :
+      orOptionsPlants.options.filter((option) => option.title !== 'Skip removing plants') :
       undefined;
 
     // If no other player has resources to remove

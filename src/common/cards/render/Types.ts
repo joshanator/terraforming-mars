@@ -89,7 +89,7 @@ export interface ICardRenderItem extends CardComponent {
   /** The thing being drawn */
   type: CardRenderItemType;
   /** The number of times it is drawn (or MC count) */
-  amount: number;
+  amount?: number;
   /** activated for any player */
   anyPlayer?: boolean;
   /** render a digit instead of chain of items */
@@ -104,6 +104,8 @@ export interface ICardRenderItem extends CardComponent {
   isUppercase?: true;
   /** for bold text */
   isBold?: true;
+  /** surround text in parentheses. **/
+  inParens?: true;
   /** used to mark plate a.k.a. text with golden background */
   isPlate?: boolean;
   /** Size of the item. Very much depends on the CSS rendered for this item. */

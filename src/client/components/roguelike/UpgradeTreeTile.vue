@@ -13,7 +13,7 @@
         :key="n"
         class="upgrade-tile__dot"
         :class="{'upgrade-tile__dot--filled': n <= state.level}"
-      />
+      ></span>
     </div>
 
     <div v-if="state.currentBonus" class="upgrade-tile__bonus">

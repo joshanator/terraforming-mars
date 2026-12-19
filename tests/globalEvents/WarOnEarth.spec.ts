@@ -6,7 +6,7 @@ import {testGame} from '../TestingUtils';
 describe('WarOnEarth', () => {
   it('influence >= 4 prevents all TR loss (should not increase TR)', () => {
     const card = new WarOnEarth();
-    const [game, player] = testGame(2, {turmoilExtension: true});
+    const [game, player] = testGame(2, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
 
     // Give player 5 influence: chairman(+1) + partyLeader(+1) + extra delegate(+1) + bonus(+2)
@@ -18,7 +18,7 @@ describe('WarOnEarth', () => {
     turmoil.addInfluenceBonus(player, 2);
 
     player.setTerraformRating(20);
-    card.resolve(game, turmoil);
+    card.resolve(game);
 
     // 5 influence covers all 4 TR loss; TR should stay at 20, not increase
     expect(player.terraformRating).to.eq(20);
@@ -26,7 +26,7 @@ describe('WarOnEarth', () => {
 
   it('resolve play', () => {
     const card = new WarOnEarth();
-    const [game, player, player2] = testGame(2, {turmoilExtension: true});
+    const [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
     turmoil.chairman = player2;
     turmoil.dominantParty = new Kelvinists();
@@ -37,7 +37,7 @@ describe('WarOnEarth', () => {
     player.setTerraformRating(15);
     player2.setTerraformRating(15);
 
-    card.resolve(game, turmoil);
+    card.resolve(game);
     expect(player.terraformRating).to.eq(11);
     expect(player2.terraformRating).to.eq(14);
   });

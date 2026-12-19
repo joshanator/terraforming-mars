@@ -4,6 +4,7 @@ import {PlayerInputType} from '../common/input/PlayerInputType';
 import {InputResponse} from '../common/inputs/InputResponse';
 import {IPlayer} from './IPlayer';
 import {PlayerInputModel} from '../common/models/PlayerInputModel';
+import {stringToBoolean} from './database/utils';
 
 export interface PlayerInput {
     type: PlayerInputType;
@@ -26,7 +27,7 @@ export interface PlayerInput {
      */
   optional?: boolean;
 
-    cb(...item: any): PlayerInput | undefined;
+    cb(...item: Array<unknown>): PlayerInput | undefined;
 
     /**
      * Converts this PlayerInput to the model received by the UI.
@@ -36,7 +37,7 @@ export interface PlayerInput {
     /**
      * Processes and validates `response` for this PlayerInput which is meant for the given `player`.
      *
-     * This is another mechainsm for calling cb() with a client-side response.
+     * This is another mechanism for calling cb() with a client-side response.
      */
     process(response: InputResponse, player: IPlayer): PlayerInput | undefined;
 }
@@ -63,7 +64,7 @@ export abstract class BasePlayerInput<T> implements PlayerInput {
 
   public andThen(cb: (param: T) => PlayerInput | undefined): this {
     if (this.cb !== NULL_FUNCTION) {
-      const THROW_STATE_ERRORS = Boolean(process.env.THROW_STATE_ERRORS);
+      const THROW_STATE_ERRORS = stringToBoolean(process.env.THROW_STATE_ERRORS, false);
       if (THROW_STATE_ERRORS) {
         throw new Error('andThen called twice');
       } else {
@@ -103,4 +104,8 @@ export function getCardFromPlayerInput<T extends ICard>(cards: ReadonlyArray<T>,
   }
   const card = cards[idx];
   return {card, idx};
+}
+
+export function isNonNegativeInteger(val: number) {
+  return val !== undefined && val >= 0 && Math.floor(val) === val;
 }

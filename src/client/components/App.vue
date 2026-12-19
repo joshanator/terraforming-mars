@@ -3,7 +3,7 @@
     <section>
       <dialog id="alert-dialog" class="alert-dialog">
         <form method="dialog">
-          <p id="alert-title" class="title" v-i18n>Error with input</p>
+          <p id="alert-dialog-title" class="title" v-i18n>Error with input</p>
           <p id="alert-dialog-message"></p>
           <menu class="dialog-menu centered-content">
             <button id="alert-dialog-button" class="btn btn-lg btn-primary">OK</button>
@@ -12,11 +12,11 @@
       </dialog>
     </section>
     <div class="main-container">
-      <StartScreen v-if="screen === 'start-screen'"/>
+      <StartScreen v-if="screen === 'start-screen'" />
       <CreateGameForm
         v-else-if="screen === 'create-game-form'"
       />
-      <LoadGameForm v-else-if="screen === 'load'"/>
+      <LoadGameForm v-else-if="screen === 'load'" />
       <GameHome
         v-else-if="screen === 'game-home' && game !== undefined"
         :game="game"
@@ -24,26 +24,23 @@
       <PlayerHome
         v-else-if="screen === 'player-home' && playerView !== undefined"
         :player-view="playerView"
-        :key="playerkey"
       />
       <SpectatorHome
         v-else-if="screen === 'spectator-home' && spectator !== undefined"
         :spectator="spectator"
-        :key="'spectator-' + playerkey"
       />
       <GameEnd
-        v-else-if="screen === 'the-end'"
-        :player-view="playerView"
-        :spectator="spectator"
+        v-else-if="screen === 'the-end' && participant !== undefined"
+        :participant="participant"
       />
       <GamesOverview
         v-else-if="screen === 'games-overview'"
       />
-      <CardList v-else-if="screen === 'cards'"/>
-      <AdminHome v-else-if="screen === 'admin'"/>
-      <LoginHome v-else-if="screen === 'login-home'"/>
-      <Help v-else-if="screen === 'help'"/>
-      <RoguelikeHub v-else-if="screen === 'roguelike'"/>
+      <CardList v-else-if="screen === 'cards'" />
+      <AdminHome v-else-if="screen === 'admin'" />
+      <LoginHome v-else-if="screen === 'login-home'" />
+      <Help v-else-if="screen === 'help'" />
+      <RoguelikeHub v-else-if="screen === 'roguelike'" />
     </div>
     <div class="notice" v-i18n>
       Not affiliated with FryxGames, Asmodee Digital or Steam in any way.
@@ -55,21 +52,23 @@
 import {defineAsyncComponent, defineComponent} from 'vue';
 import * as constants from '@/common/constants';
 
-const AdminHome = defineAsyncComponent(() => import(/* webpackChunkName: "admin" */ '@/client/components/admin/AdminHome.vue'));
-const CardList = defineAsyncComponent(() => import(/* webpackChunkName: "card-list" */ '@/client/components/cardlist/CardList.vue'));
-const CreateGameForm = defineAsyncComponent(() => import(/* webpackChunkName: "create-game" */ '@/client/components/create/CreateGameForm.vue'));
-const GameEnd = defineAsyncComponent(() => import(/* webpackChunkName: "game-end" */ '@/client/components/GameEnd.vue'));
-const GameHome = defineAsyncComponent(() => import(/* webpackChunkName: "game-home" */ '@/client/components/GameHome.vue'));
-const GamesOverview = defineAsyncComponent(() => import(/* webpackChunkName: "games-overview" */ '@/client/components/GamesOverview.vue'));
-const Help = defineAsyncComponent(() => import(/* webpackChunkName: "help" */ '@/client/components/help/Help.vue'));
-const LoginHome = defineAsyncComponent(() => import(/* webpackChunkName: "login" */ '@/client/components/auth/LoginHome.vue'));
-const LoadGameForm = defineAsyncComponent(() => import(/* webpackChunkName: "load-game" */ '@/client/components/LoadGameForm.vue'));
-const PlayerHome = defineAsyncComponent(() => import(/* webpackChunkName: "player-home" */ '@/client/components/PlayerHome.vue'));
-const RoguelikeHub = defineAsyncComponent(() => import(/* webpackChunkName: "roguelike" */ '@/client/components/roguelike/RoguelikeHub.vue'));
-const SpectatorHome = defineAsyncComponent(() => import(/* webpackChunkName: "spectator-home" */ '@/client/components/SpectatorHome.vue'));
-const StartScreen = defineAsyncComponent(() => import(/* webpackChunkName: "start-screen" */ '@/client/components/StartScreen.vue'));
+const AdminHome = defineAsyncComponent(() => import('@/client/components/admin/AdminHome.vue'));
+const CardList = defineAsyncComponent(() => import('@/client/components/cardlist/CardList.vue'));
+const CreateGameForm = defineAsyncComponent(() => import('@/client/components/create/CreateGameForm.vue'));
+const GameEnd = defineAsyncComponent(() => import('@/client/components/GameEnd.vue'));
+const GameHome = defineAsyncComponent(() => import('@/client/components/GameHome.vue'));
+const GamesOverview = defineAsyncComponent(() => import('@/client/components/GamesOverview.vue'));
+const Help = defineAsyncComponent(() => import('@/client/components/help/Help.vue'));
+const LoginHome = defineAsyncComponent(() => import('@/client/components/auth/LoginHome.vue'));
+const LoadGameForm = defineAsyncComponent(() => import('@/client/components/LoadGameForm.vue'));
+const PlayerHome = defineAsyncComponent(() => import('@/client/components/PlayerHome.vue'));
+const RoguelikeHub = defineAsyncComponent(() => import('@/client/components/roguelike/RoguelikeHub.vue'));
+const SpectatorHome = defineAsyncComponent(() => import('@/client/components/SpectatorHome.vue'));
+const StartScreen = defineAsyncComponent(() => import('@/client/components/StartScreen.vue'));
 import {$t, setTranslationContext} from '@/client/directives/i18n';
 import {paths} from '@/common/app/paths';
+import {LoginRequiredResponse} from '@/common/app/LoginRequiredResponse';
+import {statusCode} from '@/common/http/statusCode';
 import {PlayerViewModel, ViewModel} from '@/common/models/PlayerModel';
 import {SimpleGameModel} from '@/common/models/SimpleGameModel';
 import {SpectatorModel} from '@/common/models/SpectatorModel';
@@ -104,10 +103,6 @@ type MainAppData = {
      */
     spectator?: SpectatorModel;
     playerView?: PlayerViewModel;
-    // playerKey might seem to serve no function, but it's basically an arbitrary value used
-    // to force a rerender / refresh.
-    // See https://michaelnthiessen.com/force-re-render/
-    playerkey: number;
     isServerSideRequestInProgress: boolean;
     componentsVisibility: {[x: string]: boolean};
     game: SimpleGameModel | undefined;
@@ -126,7 +121,6 @@ export default defineComponent({
   data(): MainAppData {
     return {
       screen: 'empty',
-      playerkey: 0,
       isServerSideRequestInProgress: false,
       componentsVisibility: {
         'milestones': true,
@@ -159,6 +153,11 @@ export default defineComponent({
     AdminHome,
     LoginHome,
     RoguelikeHub,
+  },
+  computed: {
+    participant(): ViewModel | undefined {
+      return this.playerView ?? this.spectator;
+    },
   },
   methods: {
     showAlert(title: string, message: string, cb: () => void = () => {}): void {
@@ -204,27 +203,54 @@ export default defineComponent({
         );
       }
     },
-    update(path: typeof paths.PLAYER | typeof paths.SPECTATOR): void {
+    /**
+     * Fetches and shows the latest player or spectator view.
+     *
+     * Resolves to false when the fetch fails.
+     */
+    update(path: typeof paths.PLAYER | typeof paths.SPECTATOR): Promise<boolean> {
       const currentPathname = getLastPathSegment();
       const app = this as unknown as MainAppData;
 
       const url = 'api/' + path + window.location.search.replace('&noredirect', '');
 
-      fetch(url)
-        .then((resp) => {
+      return fetch(url)
+        .then(async (resp) => {
+          if (path === paths.PLAYER) {
+            switch (resp.status) {
+            // TODO(kberg): send any 401 to the login page, which needs a shared fetch helper.
+            case statusCode.unauthorized: {
+              // Access to this player page is denied because the player isn't logged in.
+              const redirect = window.location.pathname + window.location.search;
+              window.location.replace(`${paths.LOGIN}?redirect=${encodeURIComponent(redirect)}`);
+              return undefined;
+            }
+
+            case statusCode.forbidden:
+              if (resp.headers.get('Content-Type')?.startsWith('application/json')) {
+                // Access to this player page is denied because they don't own that player.
+                const refusal: LoginRequiredResponse = await resp.json();
+                window.location.replace(`${paths.SPECTATOR}?id=${refusal.spectatorId}`);
+                return undefined;
+              }
+            }
+          }
+
           if (!resp.ok) {
             throw new Error(`Error getting game data: ${resp.statusText}`);
           }
           return resp.json();
         })
-        .then((model: ViewModel) => {
+        .then((model: ViewModel | undefined) => {
+          if (model === undefined) {
+            return false;
+          }
           if (path === paths.PLAYER) {
             app.playerView = model as PlayerViewModel;
             setTranslationContext(app.playerView);
           } else if (path === paths.SPECTATOR) {
             app.spectator = model as SpectatorModel;
           }
-          app.playerkey++;
           if (
             model.game.phase === 'end' &&
               window.location.search.includes('&noredirect') === false
@@ -244,17 +270,19 @@ export default defineComponent({
               );
             }
           }
+          return true;
         })
         .catch((err) => {
           alert('Error getting game data');
           console.error(err);
+          return false;
         });
     },
-    updatePlayer() {
-      this.update(paths.PLAYER);
+    updatePlayer(): Promise<boolean> {
+      return this.update(paths.PLAYER);
     },
-    updateSpectator() {
-      this.update(paths.SPECTATOR);
+    updateSpectator(): Promise<boolean> {
+      return this.update(paths.SPECTATOR);
     },
   },
   mounted() {
@@ -319,6 +347,14 @@ export default defineComponent({
     } else {
       // Default to roguelike mode - this is now the main experience
       app.screen = 'roguelike';
+    }
+  },
+  errorCaptured(err: unknown) {
+    // Chunk errors occur when the server is redeployed with new chunk names
+    // and the client doesn't know about them. In that case, reload the page.
+    if (err instanceof Error && err.name === 'ChunkLoadError') {
+      console.error(err);
+      this.showAlert('Page out of date', 'This page is out of date. Click OK to refresh it.', () => setTimeout(() => window.location.reload(), 100));
     }
   },
 });

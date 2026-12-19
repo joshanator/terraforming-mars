@@ -21,7 +21,7 @@
           placeholder="New profile name"
           maxlength="40"
           @keyup.enter="createProfile"
-        />
+        >
         <button
           type="button"
           class="rl-hub__primary-btn"
@@ -91,7 +91,7 @@
               ({{ selectedProfile.totalXP }} total)
             </div>
             <div class="rl-hub__xp-track">
-              <div class="rl-hub__xp-fill" :style="{width: levelProgressPercent + '%'}" />
+              <div class="rl-hub__xp-fill" :style="{width: levelProgressPercent + '%'}"></div>
             </div>
           </div>
         </div>
@@ -164,7 +164,6 @@
 
 <script lang="ts">
 import {defineComponent} from 'vue';
-import AscensionTreeView from '@/client/components/roguelike/AscensionTreeView.vue';
 import UpgradeTreeView from '@/client/components/roguelike/UpgradeTreeView.vue';
 import RoguelikePlayTab from '@/client/components/roguelike/RoguelikePlayTab.vue';
 import RoguelikeCardUpgradeQueue from '@/client/components/roguelike/RoguelikeCardUpgradeQueue.vue';
@@ -247,7 +246,6 @@ function toProfileSummary(profile: RoguelikeProfile | ProfileSummary): ProfileSu
 export default defineComponent({
   name: 'RoguelikeHub',
   components: {
-    AscensionTreeView,
     UpgradeTreeView,
     RoguelikePlayTab,
     RoguelikeCardUpgradeQueue,
@@ -410,13 +408,15 @@ export default defineComponent({
     },
     async selectProfile(profile: ProfileSummary): Promise<void> {
       this.statusNotice = '';
+      let loaded: RoguelikeProfile;
       try {
         const res = await fetch('/api/roguelike/profile?id=' + encodeURIComponent(profile.id));
         if (!res.ok) {
           this.showNotice('Failed to load profile.');
           return;
         }
-        this.selectedProfile = await res.json();
+        loaded = await res.json();
+        this.selectedProfile = loaded;
       } catch (e) {
         console.error('Failed to load profile:', e);
         this.showNotice('Failed to load profile.');
@@ -426,7 +426,7 @@ export default defineComponent({
       window.history.replaceState(
         null,
         '',
-        `${paths.ROGUELIKE}?id=${encodeURIComponent(this.selectedProfile!.id)}`,
+        `${paths.ROGUELIKE}?id=${encodeURIComponent(loaded.id)}`,
       );
       await this.fetchSettings();
     },

@@ -6,7 +6,7 @@ import {testGame} from '../TestingUtils';
 describe('VolcanicEruptions', () => {
   it('resolve play', () => {
     const card = new VolcanicEruptions();
-    const [game, player, player2] = testGame(2, {turmoilExtension: true});
+    const [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
     turmoil.chairman = player2;
     turmoil.dominantParty = new Kelvinists();
@@ -14,7 +14,7 @@ describe('VolcanicEruptions', () => {
     turmoil.dominantParty.delegates.add(player2);
     turmoil.dominantParty.delegates.add(player2);
 
-    card.resolve(game, turmoil);
+    card.resolve(game);
     expect(player.production.heat).to.eq(0);
     expect(player2.production.heat).to.eq(3);
     expect(game.getTemperature()).to.eq(-26);

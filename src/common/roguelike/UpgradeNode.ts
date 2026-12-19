@@ -14,47 +14,49 @@
 export type UpgradeNodeId = string;
 
 /** Categories of upgrades in the tree */
-export enum UpgradeCategory {
-  STARTING_RESOURCES = 'starting_resources',
-  PRODUCTION = 'production',
-  TERRAFORMING = 'terraforming',
-  CORPORATIONS = 'corporations',
-  PRELUDES = 'preludes',
-  CARD_MANAGEMENT = 'card_management',
-  XP = 'xp',
-  EXPANSIONS = 'expansions',
-  ASCENSION = 'ascension',
-}
+export const UpgradeCategory = {
+  STARTING_RESOURCES: 'starting_resources',
+  PRODUCTION: 'production',
+  TERRAFORMING: 'terraforming',
+  CORPORATIONS: 'corporations',
+  PRELUDES: 'preludes',
+  CARD_MANAGEMENT: 'card_management',
+  XP: 'xp',
+  EXPANSIONS: 'expansions',
+  ASCENSION: 'ascension',
+} as const;
+export type UpgradeCategory = typeof UpgradeCategory[keyof typeof UpgradeCategory];
 
 /** Types of bonuses an upgrade can provide */
-export enum UpgradeBonusType {
-  STARTING_TR = 'starting_tr',
-  STARTING_MC = 'starting_mc',
-  STARTING_STEEL = 'starting_steel',
-  STARTING_TITANIUM = 'starting_titanium',
-  STARTING_PLANTS = 'starting_plants',
-  STARTING_ENERGY = 'starting_energy',
-  STARTING_HEAT = 'starting_heat',
-  PRODUCTION_MC = 'production_mc',
-  PRODUCTION_STEEL = 'production_steel',
-  PRODUCTION_TITANIUM = 'production_titanium',
-  PRODUCTION_PLANTS = 'production_plants',
-  PRODUCTION_ENERGY = 'production_energy',
-  PRODUCTION_HEAT = 'production_heat',
-  CORPORATION_CHOICES = 'corporation_choices',
-  PRELUDE_SLOTS = 'prelude_slots',
-  PRELUDE_CHOICES = 'prelude_choices',
-  CARD_DRAW = 'card_draw',
-  CARD_BAN_SLOTS = 'card_ban_slots',
-  CARD_PROGRESS_MULTIPLIER = 'card_progress_multiplier',
-  GENERATION = 'generation',
-  XP_MULTIPLIER = 'xp_multiplier',
-  XP_PARAMETER_BONUS = 'xp_parameter_bonus',
-  XP_WIN_BONUS = 'xp_win_bonus',
-  XP_STREAK_BONUS = 'xp_streak_bonus',
-  UNLOCK_ASCENSION = 'unlock_ascension',
-  UNLOCK_EXPANSION = 'unlock_expansion',
-}
+export const UpgradeBonusType = {
+  STARTING_TR: 'starting_tr',
+  STARTING_MC: 'starting_mc',
+  STARTING_STEEL: 'starting_steel',
+  STARTING_TITANIUM: 'starting_titanium',
+  STARTING_PLANTS: 'starting_plants',
+  STARTING_ENERGY: 'starting_energy',
+  STARTING_HEAT: 'starting_heat',
+  PRODUCTION_MC: 'production_mc',
+  PRODUCTION_STEEL: 'production_steel',
+  PRODUCTION_TITANIUM: 'production_titanium',
+  PRODUCTION_PLANTS: 'production_plants',
+  PRODUCTION_ENERGY: 'production_energy',
+  PRODUCTION_HEAT: 'production_heat',
+  CORPORATION_CHOICES: 'corporation_choices',
+  PRELUDE_SLOTS: 'prelude_slots',
+  PRELUDE_CHOICES: 'prelude_choices',
+  CARD_DRAW: 'card_draw',
+  CARD_BAN_SLOTS: 'card_ban_slots',
+  CARD_PROGRESS_MULTIPLIER: 'card_progress_multiplier',
+  GENERATION: 'generation',
+  XP_MULTIPLIER: 'xp_multiplier',
+  XP_PARAMETER_BONUS: 'xp_parameter_bonus',
+  XP_WIN_BONUS: 'xp_win_bonus',
+  XP_STREAK_BONUS: 'xp_streak_bonus',
+  UNLOCK_ASCENSION: 'unlock_ascension',
+  UNLOCK_EXPANSION: 'unlock_expansion',
+} as const;
+export type UpgradeBonusType = typeof UpgradeBonusType[keyof typeof UpgradeBonusType];
 
 /** Definition of an upgrade node in the tree */
 export interface UpgradeNode {
@@ -159,7 +161,7 @@ export const UPGRADE_TREE: ReadonlyArray<UpgradeNode> = [
     id: 'mc_1',
     name: 'Seed Funding I',
     displayName: 'Seed Funding',
-    description: '+3 Starting M€',
+    description: '+5 Starting M€',
     category: UpgradeCategory.STARTING_RESOURCES,
     cost: 1,
     prerequisites: [],
@@ -1446,8 +1448,12 @@ export function canUnlockNode(
   profileLevel: number = Number.MAX_SAFE_INTEGER,
 ): boolean {
   const node = getUpgradeNode(nodeId);
-  if (!node) return false;
-  if (unlockedNodes.has(nodeId)) return false;
+  if (!node) {
+    return false;
+  }
+  if (unlockedNodes.has(nodeId)) {
+    return false;
+  }
   if (node.requiredProfileLevel !== undefined && profileLevel < node.requiredProfileLevel) {
     return false;
   }

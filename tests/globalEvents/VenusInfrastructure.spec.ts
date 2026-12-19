@@ -6,7 +6,7 @@ import {testGame} from '../TestingUtils';
 describe('VenusInfrastructure', () => {
   it('resolve play', () => {
     const card = new VenusInfrastructure();
-    const [game, player, player2] = testGame(2, {turmoilExtension: true});
+    const [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
     player.tagsForTest = {venus: 1};
     player2.tagsForTest = {venus: 3};
@@ -18,7 +18,7 @@ describe('VenusInfrastructure', () => {
     turmoil.dominantParty.delegates.add(player2);
     turmoil.dominantParty.delegates.add(player2);
 
-    card.resolve(game, turmoil);
+    card.resolve(game);
     expect(player.megaCredits).to.eq(2);
     expect(player2.megaCredits).to.eq(12);
   });

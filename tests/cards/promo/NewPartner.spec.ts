@@ -23,7 +23,7 @@ describe('NewPartner', () => {
 
   beforeEach(() => {
     card = new NewPartner();
-    [game, player] = testGame(2, {preludeExtension: true});
+    [game, player] = testGame(2, {expansions: {prelude: true}});
     smeltingPlant = new SmeltingPlant();
     donation = new Donation();
     hugeAsteroid = new HugeAsteroid();
@@ -53,5 +53,16 @@ describe('NewPartner', () => {
     selectCard.cb([selectCard.cards[0]]);
     runAllActions(game);
     expect(player.megaCredits).eq(15);
+  });
+
+  it('Discards the prelude that was not played', () => {
+    game.preludeDeck.drawPile.push(smeltingPlant, donation);
+
+    const selectCard = cast(card.play(player), SelectCard<IPreludeCard>);
+    selectCard.cb([donation]);
+    runAllActions(game);
+
+    expect(game.preludeDeck.discardPile).contains(smeltingPlant);
+    expect(game.preludeDeck.discardPile).does.not.contain(donation);
   });
 });

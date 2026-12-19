@@ -1,7 +1,8 @@
 {
   "Crescent Research Association": "Crescent Forskningsgruppe",
   "When you play a Moon tag, you pay 1 M€ less for each Moon tag you have.": "Når du spiller et Måne-symbol, betaler du 1 M€ mindre for hvert Måne-symbol du har.",
-  "You start with 50 M€. 1 VP for every 3 Moon tags you have.": "Du starter med 50 M€. 1 VP for hvert 3. Måne-symbol du har.",
+  "You start with 50 M€.": "Du starter med 50 M€.",
+  "1 VP for every 3 Moon tags you have.": "1 VP for hvert 3. Måne-symbol du har.",
 
   "Intragen Sanctuary Headquarters": "Intragen Sanctuary Hovedkvarter",
   "When any player plays an animal tag (including this), add 1 animal on this card.": "Når en spiller spiller et dyr-symbol (inkludert dette), legg til 1 dyr på dette kortet.",
@@ -36,9 +37,9 @@
   "You start with 15 M€ and 10 titanium.": "Du starter med 15 M€ og 10 titan.",
 
   "The Darkside of The Moon Syndicate": "Darkside-syndikatet",
-  "Action: Spend 1 titanium to add 1 syndicate fleet on this card OR remove 1 syndicate fleet from this card to steal 2 M€ from every opponent.": "Handling: Bruk 1 titan for å legge til 1 syndikatflåte på dette kortet ELLER fjern 1 syndikatflåte fra dette kortet for å stjele 2 M€ fra hver motstander.",
+  "Action: Spend 1 titanium to add 1 syndicate fleet on this card OR remove 1 syndicate fleet from this card to steal up to 2 M€ from every opponent.": "Handling: Bruk 1 titan for å legge til 1 syndikatflåte på dette kortet ELLER fjern 1 syndikatflåte fra dette kortet for å stjele opptil 2 M€ fra hver motstander.",
   "You start with 40 M€ and 2 syndicate fleets on this card.": "Du starter med 40 M€ og 2 syndikatflåter på dette kortet.",
-  "When you place a tile on The Moon, steal 2 M€ from opponents for each of their tiles next to yours.": "Når du plasserer en brikke på Månen, stjel 2 M€ fra dine motstandere for hver av deres brikker ved siden av din.",
+  "When you place a tile on The Moon, steal up to 2 M€ from opponents for each of their tiles next to yours.": "Når du plasserer en brikke på Månen, stjel opptil 2 M€ fra dine motstandere for hver av deres brikker ved siden av din.",
 
   "The Grand Luna Capital Group": "Luna Storkapital",
   "When you place a habitat tile, gain 2 M€ for each adjacent habitat tile.": "Når du plasserer en habitat-brikke, få 2 M€ for hver tilstøtende habitat-brikke.",

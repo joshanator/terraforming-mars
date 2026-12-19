@@ -1,3 +1,4 @@
+// eslint-disable-next-line no-restricted-syntax
 export enum CardResource {
   // Base
   ANIMAL = 'Animal',
@@ -9,7 +10,7 @@ export enum CardResource {
   FLOATER = 'Floater',
   ASTEROID = 'Asteroid',
 
-  // Colonines
+  // Colonies
   CAMP = 'Camp',
 
   // Turmoil

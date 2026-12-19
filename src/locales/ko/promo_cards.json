@@ -6,15 +6,14 @@
   "Requires that you have 3 cities. Gain 2 plants.": "조건: 보유한 도시 타일 3장 이상.) (식물 자원 2개 획득.",
 
   "Soil Enrichment": "",
-  "Action: Remove 1 microbe from your any card to gain 5 plants.": "자신의 아무 카드 위의 미생물 자원 1개를 제거하고, 식물 자원 5개 획득.",
+  "Spend 1 microbe from ANY of your cards to gain 5 plants": "자신의 아무 카드 위의 미생물 자원 1개를 제거하고, 식물 자원 5개 획득.",
 
   "Icy Impactors": "",
-  "Action: Spend 10 M€ (titanium may be used) to add 2 asteroids here.": "행동: 10 M€(티타늄 자원으로 지불 가능)를 제거하고, 이 카드 위에 소행성 자원 2개 추가.",
-  "Action: Spend 1 asteroid here to place an ocean tile. FIRST PLAYER CHOOSES WHERE YOU MUST PLACE IT.": "행동: 이 카드 위의 소행성 자원 1개를 제거하고, 해양 타일 1장 배치(배치 위치는 선마커를 가지고 있는 플레이어가 결정)",
+  "Action: Spend 10 M€ (titanium may be used) to add 2 asteroids here, or spend 1 asteroid here to place an ocean tile. FIRST PLAYER CHOOSES WHERE YOU MUST PLACE IT.": "행동: 10 M€(티타늄 자원으로 지불 가능)를 제거하고, 이 카드 위에 소행성 자원 2개 추가 혹은 이 카드 위의 소행성 자원 1개를 제거하고, 해양 타일 1장 배치(배치 위치는 선마커를 가지고 있는 플레이어가 결정)",
 
   "Floyd Continuum": "",
   "Action: Gain 3 M€ per completed terraforming parameter.": "행동: 목표치에 도달한 행성 지표당 3 M€ 획득.",
-  "FAN NOTE: This will apply to Venus but not The Moon.": "주의: 금성개척률은 해당되지만 달개척률에는 영향받지 않음.",
+  "Fan expansion note: This will apply to Venus but not The Moon.": "주의: 금성개척률은 해당되지만 달개척률에는 영향받지 않음.",
 
   "Martian Lumber Corp": "",
   "Effect: When playing a building tag, plants may be used as 3 M€ each.": "지속 효과: 건물 카드의 추진 비용을 지불할 때, 식물 자원을 1개당 3 M€ 가치로 지불할 수 있음.",
@@ -61,8 +60,8 @@
   "Effect: When playing a space or city tag, graphenes may be used as 4 M€ each.": "지속 효과: 우주/도시 카드의 추진 비용을 지불할 때, 이 카드 위의 그래핀 자원을 1개당 4 M€ 가치로 지불할 수 있음.",
 
   "Astra Mechanica": "",
-  "Fan note: You may not choose cards that return cards to your hand.": "주의 사항: 자신의 손에 카드를 되돌려 주는 카드를 선택할 수 없습니다.",
-  "RETURN UP TO 2 OF YOUR PLAYED EVENT CARDS TO YOUR HAND. THEY MAY NOT BE CARDS THAT PLACE SPECIAL TILES.": "자신의 사용한 사건 카드 더미에서 카드 2장을 골라 손으로 가져옴(특수 타일을 배치하는 카드는 불가).",
+  "Fan expansion note: You may not choose cards that return cards to your hand. This would create a situation where cards could be endlessly retrieved.": "주의 사항: 자신의 손에 카드를 되돌려 주는 카드를 선택할 수 없습니다. 카드를 끝없이 회수할 수 있게 되기 때문입니다.",
+  "CHOOSE 2 PROJECT CARDS FROM YOUR EVENT PILE AND TAKE THEM TO HAND. THEY MAY NOT BE CARDS THAT PLACE SPECIAL TILES.": "자신의 사용한 사건 카드 더미에서 카드 2장을 골라 손으로 가져옴(특수 타일을 배치하는 카드는 불가).",
 
   "Aqueduct Systems": "",
   "Requires you have a city next to an ocean. Draw 3 cards with a building tag.": "조건: 해양 타일에 인접한 자신의 도시 타일 1장 이상.) (건물 카드 3장 획득.",
@@ -81,8 +80,7 @@
   "Increase titanium production 2 steps. Gain 3 titanium.": "티타늄 생산력 2 증가. 티타늄 자원 3개 획득",
 
   "Comet Aiming": "혜성 조준발사",
-  "Action: Spend 1 titanium to add 1 asteroid resource to ANY CARD.": "행동: 티타늄 자원 1개 소비해서 자신의 아무 카드 1장에 소행성 자원 1개 추가.",
-  "Action: Remove 1 asteroid here to place an ocean.": "행동: 이 카드에 소행성 자원 1개 소비해서 해양 타일 1장 배치.",
+  "Action: Spend 1 titanium to add 1 asteroid resource to ANY CARD, or remove 1 asteroid here to place an ocean.": "행동: 티타늄 자원 1개 소비해서 자신의 아무 카드 1장에 소행성 자원 1개 추가 혹은 이 카드에 소행성 자원 1개 소비해서 해양 타일 1장 배치.",
 
   "Cutting Edge Technology": "최첨단 기술",
   "Effect: When playing a card with a requirement, you pay 2 M€ less for it.": "지속 효과: 추진 조건을 포함한 카드를 추진 시 2MC 할인.",
@@ -91,15 +89,13 @@
   "Requires that a player removed ANOTHER PLAYER's plants this generation. Gain 1 titanium or 2 steel.": "조건: 이번 세대에 한 플레이어가 다른 플레이어의 식물 자원 1개 이상 제거.) (티타늄 자원 1개 또는 강철 자원 2개 획득.",
 
   "Directed Impactors": "소행성 유도 추력기",
-  "Action: Spend 6 M€ to add 1 asteroid to ANY CARD (titanium may be used to pay for this).": "행동: 6MC 소비해서 자신의 아무 카드 1장에 소행성 자원 1개 추가. (티타늄 자원 소비 가능)",
-  "Action: Remove 1 asteroid here to raise temperature 1 step.": "행동: 이 카드에서 소행성 자원 1개 소비해서 기온 1단계 상승.",
+  "Action: Spend 6 M€ to add 1 asteroid to ANY CARD (titanium may be used to pay for this), or remove 1 asteroid here to raise temperature 1 step.": "행동: 6MC 소비해서 자신의 아무 카드 1장에 소행성 자원 1개 추가. (티타늄 자원 소비 가능) 혹은 이 카드에서 소행성 자원 1개 소비해서 기온 1단계 상승.",
 
   "Field-Capped City": "자기장 방호탑 도시",
   "Increase your M€ production 2 steps, increase your energy production 1 step, gain 3 plants, and place a city tile.": "에너지 생산력 1증가. 메가크레딧 생산력 2증가. 식물 자원 3개 획득. 도시 타일 1장 배치.",
 
 
   "Magnetic Shield": "자기장 방호막",
-  "3 Power": "에너지 태그 3개 이상",
   "Requires 3 power tags. Raise your TR 4 steps.": "조건: 보유한 에너지 태그 3개 이상.) (테라포밍 등급 4TR 상승.",
 
   "Meltworks": "용광로",
@@ -110,7 +106,6 @@
   "Gain 3 plants. Raise temperature 1 step, and place 1 ocean tile.": "식물 자원 3개 획득. 기온 1단계 상승. 해양 타일 1장 배치.",
 
   "Diversity Support": "다양성 지원",
-  "9 Resource types": "보유한 기본, 특수 자원 총 9종류 이상",
   "Requires that you have 9 different types of resources. Gain 1 TR.": "조건: 보유한 기본, 특수 자원 총 9종류 이상.) (테라포밍 등급 1TR 상승.",
 
   "Topsoil Contract": "표토 공급 계약",
@@ -136,8 +131,6 @@
 
   "Meat Industry": "육류 가공 공장",
   "Effect: When you gain an animal to ANY CARD, gain 2 M€.": "지속 효과: 자신의 아무 카드 1장에 동물 자원을 추가할 때마다, 추가한 동물 자원 1개당 2MC 획득.",
-
-  "Decrease your energy production 4 steps and increase your plant production 2 steps. Raise your TR 3 steps and place this tile.": "에너지 생산력 4감소. 식물 생산력 2증가. 테라포밍 등급 3TR 상승. 빈 구역 한 곳에 타일 배치.",
 
   "Orbital Cleanup": "궤도청소",
   "Action: Gain 1 M€ per science tag you have.": "행동: 보유한 과학 태그 수만큼 MC 획득.",
@@ -187,13 +180,10 @@
   "Effect: Your titanium resources are worth 1 M€ extra.": "지속 효과: 보유한 각 티타늄 자원의 가치 1MC 상승.",
 
   "Energy Market": "에너지 시장",
-  "Action: Spend 2X M€ to gain X energy.": "행동: 2X MC을 소비해서 에너지 자원 X개 획득.",
-  "Action: Decrease energy production 1 step to gain 8 M€.": "행동: 에너지 생산력 1감소해서 8MC 획득.",
 
 
   "Asteroid Rights": "소행성 사용수익권",
-  "Action: Spend 1 M€ to add 1 asteroid to ANY card.": "행동: 1MC 소비해서 자신의 아무 카드 1장에 소행성 자원 1개 추가.",
-  "Action: Spend 1 asteroid here to increase M€ production 1 step OR gain 2 titanium.": "행동: 이 카드에 소행성 자원 1개 소비해서 MC 생산력 1 증가 혹은 티타늄 자원 2개 획득.",
+  "Action: Spend 1 M€ to add 1 asteroid to ANY card OR spend 1 asteroid here to increase M€ production 1 step OR gain 2 titanium.": "행동: 1MC 소비해서 자신의 아무 카드 1장에 소행성 자원 1개 추가 혹은 이 카드에 소행성 자원 1개 소비해서 MC 생산력 1 증가 혹은 티타늄 자원 2개 획득.",
   "Add 2 asteroids to this card.": "이 카드에 소행성 자원 2개 획득.",
 
   "Stanford Torus": "스탠포드 토러스",
@@ -205,7 +195,6 @@
   "Requires 4 ocean tiles. Increase your energy production 2 steps. Place this tile ADJACENT TO an ocean tile.": "조건: 해양 타일 4장 이상.) (에너지 생산력 2증가. 해양 타일과 인접한 빈 구역 한 곳에 타일 배치.",
 
 
-  "Requires 8 oceans. 1 VP for each animal on this card.": "조건: 해양 타일 8장 이상.) (이 카드의 동물 자원 1개당 승점 1점.",
   "Action: Spend 2X M€ to gain X energy, or decrease energy production 1 step to gain 8 M€.": "행동: 2X MC을 소비해서 에너지 자원 X개 획득 또는 에너지 생산력 1감소해서 8MC 획득.",
 
   "Bactoviral Research": "세균 및 바이러스 연구",

@@ -283,8 +283,12 @@ export default defineComponent({
   },
   methods: {
     formatDelta(value: number): string {
-      if (value > 0) return '+' + value;
-      if (value < 0) return String(value);
+      if (value > 0) {
+        return '+' + value;
+      }
+      if (value < 0) {
+        return String(value);
+      }
       return '+0';
     },
     bonusStyle(value: number): string {

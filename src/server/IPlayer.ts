@@ -31,11 +31,14 @@ import {DeltaProjectPlayerModel} from '../common/models/DeltaProjectPlayerModel'
 import {AlliedParty} from '../common/turmoil/Types';
 import {IParty} from './turmoil/parties/IParty';
 import {Message} from '../common/logs/Message';
-import {DiscordId} from './server/auth/discord';
+import {SelectOption} from '@/server/inputs/SelectOption';
+import {AuthUserId} from '@/server/server/auth/AuthUser';
 import {PlayedCards} from './cards/PlayedCards';
 import {From} from './logs/From';
 import {Tag} from '../common/cards/Tag';
 import {SelectStandardProjectToPlay} from './inputs/SelectStandardProjectToPlay';
+import {isObject} from '@/common/utils/utils';
+import {RoguelikePlayerData} from '@/common/roguelike/Profile';
 
 /**
  * Represents additional costs a player must pay to execute an action.
@@ -69,12 +72,15 @@ export interface IPlayer {
   handicap: number;
 
   readonly game: IGame;
+  /** True for the player MarsBot plays as. */
+  readonly isMarsBot: boolean;
   tags: Tags;
   colonies: Colonies;
   readonly production: Production;
   readonly stock: Stock;
   readonly terraformRating: number;
   readonly opponents: ReadonlyArray<IPlayer>;
+  roguelikeData?: RoguelikePlayerData;
 
   // Used only during set-up
   pickedCorporationCard?: ICorporationCard;
@@ -141,9 +147,10 @@ export interface IPlayer {
   // Cards this player has played that count toward the Warmonger award but don't live
   // in this player's tableau (e.g. Lawsuit, which lives in the sued player's event pile).
   warmongerCards: number;
-  // For Playwrights corp.
-  // removedFromPlayCards is a bit of a misname: it's a temporary storage for
-  // cards that provide 'next card' discounts. This will clear between turns.
+  // For Playwrights and Odyssey.
+  // removedFromPlayCards is a bit of a misname: it holds replayed events, so their
+  // 'next card' discounts still apply. It is never cleared; stale entries are
+  // harmless because those discounts only apply while lastCardPlayed matches.
   removedFromPlayCards: Array<IProjectCard>;
   /**
    * When true, Preservation Program is in effect, and the player has not triggered a TR gain this generation.
@@ -151,6 +158,13 @@ export interface IPlayer {
    * False when the player does not have Preservation Program, or after the first TR in the action phase.
    */
   preservationProgram: boolean;
+  /**
+   * Total TR gained during this generation's action phase so far. Reset to 0 at the start of
+   * each generation.
+   *
+   * For Preservation Program.
+   */
+  trThisGeneration: number;
   /**
    * The list of standard projects (EXCEPT SELL PATENTS) this player has taken this generation.
    *
@@ -182,10 +196,30 @@ export interface IPlayer {
   deltaProjectData?: DeltaProjectPlayerModel;
   readonly alliedParty?: AlliedParty;
 
-  tearDown(): void;
+  /**
+   * The user controlling this player, if set.
+   *
+   * When this server has Require Login turned on, only they (or an admin) may act as this player.
+   *
+   * If this is not set, anybody may act as this player, except in a game that requires login, where a logged-in user
+   * must claim the seat first.
+   */
+  user?: AuthUserId;
 
-  // When set, this player can only be accessed by the user.
-  user?: DiscordId;
+  /**
+   * When this player was given their current input request. Used to throttle bots.
+   *
+   * Not serialized: reloading the game asks for input again, which resets it.
+   */
+  inputRequestedAt?: number;
+
+  /**
+   * The id of the current input request.
+   *
+   * The client sends it back with its response. Not serialized: reloading the game asks for
+   * input again, which sets a new one.
+   */
+  requestId?: string;
 
   setup(game: IGame): void;
 
@@ -247,6 +281,15 @@ export interface IPlayer {
    * disappears.
    */
   resolveInsuranceInSoloGame(): void;
+  /**
+   * An attack on the neutral player in a solo game, offered as an option to a Mons Insurance owner.
+   *
+   * Attacking the neutral player only costs a Mons Insurance owner, so only they get a choice. Anyone else
+   * attacks immediately, and this returns `undefined`. Callers supply their own skip option.
+   */
+  resolveNeutralPlayerAttack(
+    title: string | Message,
+    options?: {buttonLabel?: string, onAttack?: () => void}): SelectOption | undefined;
   /**
    * Returns the number of colonies this player has on all the colony types.
    *
@@ -345,7 +388,7 @@ export interface IPlayer {
   affordOptionsForCard(card: IProjectCard): CanAffordOptions;
   canAfford(options: number | CanAffordOptions): boolean;
   getStandardProjectOption(): SelectStandardProjectToPlay;
-  takeAction(saveBeforeTakingAction?: boolean): void;
+  takeAction(): void;
   /** Return possible mid-game actions like play a card and fund an award, but not play prelude card. */
   getActions(): OrOptions;
   process(input: InputResponse): void;
@@ -363,6 +406,8 @@ export interface IPlayer {
   setAlliedParty(party: IParty): void;
 }
 
-export function isIPlayer(object: any): object is IPlayer {
-  return object !== undefined && object.hasOwnProperty('id') && isPlayerId(object.id) && isIGame(object.game);
+export function isIPlayer(object: unknown): object is IPlayer {
+  return isObject(object) &&
+    'id' in object && isPlayerId(object.id) &&
+    'game' in object && isIGame(object.game);
 }

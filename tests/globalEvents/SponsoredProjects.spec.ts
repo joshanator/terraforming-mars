@@ -9,7 +9,7 @@ import {testGame} from '../TestingUtils';
 describe('SponsoredProjects', () => {
   it('resolve play', () => {
     const card = new SponsoredProjects();
-    const [game, player, player2] = testGame(2, {turmoilExtension: true});
+    const [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
 
     const ants = new Ants();
@@ -29,7 +29,7 @@ describe('SponsoredProjects', () => {
     turmoil.dominantParty.delegates.add(player2);
     turmoil.dominantParty.delegates.add(player2);
 
-    card.resolve(game, turmoil);
+    card.resolve(game);
     expect(ants.resourceCount).to.eq(2);
     expect(securityFleet.resourceCount).to.eq(2);
     expect(fish.resourceCount).to.eq(0);

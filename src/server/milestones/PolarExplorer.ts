@@ -3,6 +3,7 @@ import {IPlayer} from '../IPlayer';
 import {Board} from '../boards/Board';
 
 export class PolarExplorer extends BaseMilestone {
+  public readonly automaDescription = '3+ tiles in the two bottom rows';
   constructor() {
     super(
       'Polar Explorer',
@@ -10,10 +11,11 @@ export class PolarExplorer extends BaseMilestone {
       3);
   }
   public getScore(player: IPlayer): number {
-    return player.game.board.spaces
+    const board = player.game.board;
+    return board.spaces
       .filter(Board.ownedBy(player))
       .filter(Board.hasRealTile)
-      .filter((space) => space.y >= 7 && space.y <= 8).length;
+      .filter((space) => space.y >= board.bottomRow - 1).length;
   }
 }
 

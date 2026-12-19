@@ -6,8 +6,8 @@ import {DEFAULT_GAME_OPTIONS} from '../../src/server/game/GameOptions';
 import {MultiSet} from 'mnemonist';
 import {SpaceName} from '../../src/common/boards/SpaceName';
 import {ArabiaTerraBoard} from '../../src/server/boards/ArabiaTerraBoard';
-import {preservingShuffle} from '../../src/server/boards/BoardBuilder';
-import {AmazonisBoard} from '../../src/server/boards/AmazonisBoard';
+import {BoardBuilder, preservingShuffle} from '../../src/server/boards/BoardBuilder';
+import {AmazonisPlanitiaFanBoard} from '../../src/server/boards/AmazonisPlanitiaFanBoard';
 import {CardName} from '../../src/common/cards/CardName';
 
 describe('BoardBuilder', () => {
@@ -78,7 +78,7 @@ describe('BoardBuilder', () => {
   it('Randomized maps do not have spaces bonuses on restricted spaces #6593', () => {
     for (let idx = 0; idx < 500; idx++) {
       const seed = Math.random();
-      const board = AmazonisBoard.newInstance({
+      const board = AmazonisPlanitiaFanBoard.newInstance({
         ...DEFAULT_GAME_OPTIONS,
         shuffleMapOption: true,
       },
@@ -90,34 +90,54 @@ describe('BoardBuilder', () => {
   it('Venera base spot shows when Pathfinders, Venus & Turmoil are all in play', () => {
     const board = TharsisBoard.newInstance({
       ...DEFAULT_GAME_OPTIONS,
-      pathfindersExpansion: true,
-      venusNextExtension: true,
-      turmoilExtension: true,
+      expansions: {...DEFAULT_GAME_OPTIONS.expansions, pathfinders: true, venus: true, turmoil: true},
     },
     new SeededRandom(0));
-    expect(board.getSpaceOrThrow('78')).to.not.be.undefined;
+    expect(board.getSpaceOrThrow('c78')).to.not.be.undefined;
   });
 
   it('Venera base spot does not show when Turmoil is not in play', () => {
     const board = TharsisBoard.newInstance({
       ...DEFAULT_GAME_OPTIONS,
-      pathfindersExpansion: true,
-      venusNextExtension: true,
-      turmoilExtension: false,
+      expansions: {...DEFAULT_GAME_OPTIONS.expansions, pathfinders: true, venus: true, turmoil: false},
     },
     new SeededRandom(0));
-    expect(() => board.getSpaceOrThrow('78')).to.throw();
+    expect(() => board.getSpaceOrThrow('c78')).to.throw();
   });
 
   it('Venera base spot shows when added to deck, even when Pathfinders is not in play', () => {
     const board = TharsisBoard.newInstance({
       ...DEFAULT_GAME_OPTIONS,
-      pathfindersExpansion: false,
-      venusNextExtension: true,
-      turmoilExtension: true,
+      expansions: {...DEFAULT_GAME_OPTIONS.expansions, pathfinders: false, venus: true, turmoil: true},
       includedCards: [CardName.VENERA_BASE],
     },
     new SeededRandom(0));
-    expect(board.getSpaceOrThrow('78')).to.not.be.undefined;
+    expect(board.getSpaceOrThrow('c78')).to.not.be.undefined;
+  });
+
+  it('tilesPerRow parameter is respected', () => {
+    const builder = new BoardBuilder(DEFAULT_GAME_OPTIONS, new SeededRandom(0), [3, 4, 5, 4, 3]);
+    builder.row((r) => r.land().land().land());
+    builder.row((r) => r.land().land().land().land());
+    builder.row((r) => r.land().land().land().land().land());
+    builder.row((r) => r.land().land().land().land());
+    builder.row((r) => r.land().land().land());
+    const spaces = builder.build().filter((s) => s.spaceType !== SpaceType.COLONY);
+    expect(spaces).has.length(19);
+
+    // Row 0: 3 tiles, xOffset = 5-3 = 2, x in {2, 3, 4}
+    const row0 = spaces.filter((s) => s.y === 0);
+    expect(row0).has.length(3);
+    expect(row0.map((s) => s.x)).to.have.members([2, 3, 4]);
+
+    // Row 2: 5 tiles, xOffset = 0, x in {0..4}
+    const row2 = spaces.filter((s) => s.y === 2);
+    expect(row2).has.length(5);
+    expect(row2.map((s) => s.x)).to.have.members([0, 1, 2, 3, 4]);
+
+    // Row 4: 3 tiles, xOffset = 2, x in {2, 3, 4}
+    const row4 = spaces.filter((s) => s.y === 4);
+    expect(row4).has.length(3);
+    expect(row4.map((s) => s.x)).to.have.members([2, 3, 4]);
   });
 });

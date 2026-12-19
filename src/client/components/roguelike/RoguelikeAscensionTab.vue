@@ -15,7 +15,7 @@
         <span class="rl-ascension-tab__accent">{{ ascensionProgress.xpToNext }} XP to next point</span>
       </div>
       <div class="rl-ascension-tab__bar-track">
-        <div class="rl-ascension-tab__bar-fill" :style="{width: progressPercent + '%'}" />
+        <div class="rl-ascension-tab__bar-fill" :style="{width: progressPercent + '%'}"></div>
       </div>
       <div class="rl-ascension-tab__progress-note">
         Point {{ ascensionProgress.earned + 1 }} costs {{ ascensionProgress.xpForNext }} cycle XP
