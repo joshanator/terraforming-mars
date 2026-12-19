@@ -10,7 +10,7 @@ import {
 } from './AscensionPoints';
 import {PendingRelicDraft, RunRelicId} from './RunRelics';
 import {PendingContractDraft, RunContractId} from './RunContracts';
-import {CompletedRunEvent, PendingRunEvent} from './RunEvents';
+import {CompletedRunEvent, PendingRunEvent, RunEventType} from './RunEvents';
 
 /**
  * Player's persistent roguelike progression profile.
@@ -176,6 +176,10 @@ export interface RoguelikeProfile {
   runHistory?: RunHistoryEntry[];
   /** Custom cards unlocked by rare Blueprint Relics for the duration of the current ascension */
   ascensionUnlockedCards?: CardName[];
+  /** Lifetime Codex discoveries kept across ascensions */
+  discoveredRelics?: RunRelicId[];
+  discoveredContracts?: RunContractId[];
+  discoveredEvents?: RunEventType[];
   /** Timestamp of profile creation */
   createdAt: number;
   /** Timestamp of last update */

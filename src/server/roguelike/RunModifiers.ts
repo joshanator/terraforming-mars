@@ -99,12 +99,16 @@ export function applyRunRelic(player: IPlayer, relic: RunRelicDef): void {
     }
   }
 
+  const profileId = game.gameOptions.roguelikeProfileId;
+  if (profileId) {
+    ProfileManager.getInstance().recordDiscoveredRelic(profileId, relic.id);
+  }
+
   game.log('${0} claimed [${1}] Relic: ${2} (${3})', (b) =>
     b.player(player).string(RELIC_RARITY_LABELS[relic.rarity]).string(relic.name).string(relic.description),
   );
 
   if (relic.unlockedCardName) {
-    const profileId = game.gameOptions.roguelikeProfileId;
     if (profileId) {
       ProfileManager.getInstance().unlockAscensionCard(profileId, relic.unlockedCardName);
     }
@@ -423,6 +427,11 @@ export function resolvePendingContractDraft(
   }
   player.roguelikeData.contracts = chosen;
 
+  const profileId = game.gameOptions.roguelikeProfileId;
+  if (profileId) {
+    ProfileManager.getInstance().recordDiscoveredContract(profileId, contractId);
+  }
+
   game.log('📜 ${0} accepted [${1}] Contract: ${2} (${3}, +${4} XP)', (b) =>
     b.player(player)
       .string(RELIC_RARITY_LABELS[contract.rarity])
@@ -624,6 +633,11 @@ export function resolvePendingRunEvent(
   history.push(completed);
   player.roguelikeData.completedEvents = history;
   player.roguelikeData.pendingEvent = undefined;
+
+  const profileId = game.gameOptions.roguelikeProfileId;
+  if (profileId) {
+    ProfileManager.getInstance().recordDiscoveredEvent(profileId, pending.type);
+  }
 
   game.log('🛡️ ${0} complete — Score ${1} (${2}): ${3}', (b) =>
     b.string(RUN_EVENT_LABELS[pending.type]).number(score).string(reward.tierLabel).string(rewardSummary),

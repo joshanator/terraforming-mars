@@ -205,6 +205,11 @@
             @unlock="unlockAscensionNode"
           />
 
+          <RoguelikeUnlocksTab
+            v-else-if="activeTab === 'unlocks'"
+            :profile="selectedProfile"
+          />
+
           <RoguelikeStatsTab
             v-else-if="activeTab === 'stats'"
             :profile="selectedProfile"
@@ -222,6 +227,7 @@ import RoguelikePlayTab from '@/client/components/roguelike/RoguelikePlayTab.vue
 import RoguelikeCardUpgradeQueue from '@/client/components/roguelike/RoguelikeCardUpgradeQueue.vue';
 import RoguelikeCardsTab from '@/client/components/roguelike/RoguelikeCardsTab.vue';
 import RoguelikeAscensionTab from '@/client/components/roguelike/RoguelikeAscensionTab.vue';
+import RoguelikeUnlocksTab from '@/client/components/roguelike/RoguelikeUnlocksTab.vue';
 import RoguelikeStatsTab from '@/client/components/roguelike/RoguelikeStatsTab.vue';
 import {paths} from '@/common/app/paths';
 import {CardName} from '@/common/cards/CardName';
@@ -293,7 +299,7 @@ interface PlaySettingsModel {
   };
 }
 
-type RoguelikeTabId = 'play' | 'upgrades' | 'cards' | 'ascension' | 'stats';
+type RoguelikeTabId = 'play' | 'upgrades' | 'cards' | 'ascension' | 'unlocks' | 'stats';
 
 function toProfileSummary(profile: RoguelikeProfile | ProfileSummary): ProfileSummary {
   if ('totalRuns' in profile && typeof profile.totalRuns === 'number') {
@@ -323,6 +329,7 @@ export default defineComponent({
     RoguelikeCardUpgradeQueue,
     RoguelikeCardsTab,
     RoguelikeAscensionTab,
+    RoguelikeUnlocksTab,
     RoguelikeStatsTab,
   },
   data() {
@@ -347,6 +354,7 @@ export default defineComponent({
         {id: 'upgrades' as RoguelikeTabId, label: 'Upgrades'},
         {id: 'cards' as RoguelikeTabId, label: 'Cards'},
         {id: 'ascension' as RoguelikeTabId, label: 'Ascension'},
+        {id: 'unlocks' as RoguelikeTabId, label: 'Unlocks'},
         {id: 'stats' as RoguelikeTabId, label: 'Stats'},
       ],
     };

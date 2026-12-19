@@ -20,6 +20,8 @@ import {
   PROFILE_VERSION,
 } from '../../common/roguelike/Profile';
 import {RunRelicId} from '../../common/roguelike/RunRelics';
+import {RunContractId} from '../../common/roguelike/RunContracts';
+import {RunEventType} from '../../common/roguelike/RunEvents';
 import {getEarnedAscensionPoints} from '../../common/roguelike/AscensionPoints';
 import {createUpgradeTreeState} from '../../common/roguelike/UpgradeTreeState';
 import {RunStats} from '../../common/roguelike/XPReward';
@@ -894,6 +896,54 @@ export class ProfileManager {
     }
     list.push(cardName);
     profile.ascensionUnlockedCards = list;
+    this.saveProfile(profile);
+    return true;
+  }
+
+  /** Record a lifetime Codex relic discovery on the profile. */
+  public recordDiscoveredRelic(profileId: string, relicId: RunRelicId): boolean {
+    const profile = this.profiles.get(profileId);
+    if (!profile) {
+      return false;
+    }
+    const list = profile.discoveredRelics ?? [];
+    if (list.includes(relicId)) {
+      return false;
+    }
+    list.push(relicId);
+    profile.discoveredRelics = list;
+    this.saveProfile(profile);
+    return true;
+  }
+
+  /** Record a lifetime Codex contract discovery on the profile. */
+  public recordDiscoveredContract(profileId: string, contractId: RunContractId): boolean {
+    const profile = this.profiles.get(profileId);
+    if (!profile) {
+      return false;
+    }
+    const list = profile.discoveredContracts ?? [];
+    if (list.includes(contractId)) {
+      return false;
+    }
+    list.push(contractId);
+    profile.discoveredContracts = list;
+    this.saveProfile(profile);
+    return true;
+  }
+
+  /** Record a lifetime Codex random event discovery on the profile. */
+  public recordDiscoveredEvent(profileId: string, eventType: RunEventType): boolean {
+    const profile = this.profiles.get(profileId);
+    if (!profile) {
+      return false;
+    }
+    const list = profile.discoveredEvents ?? [];
+    if (list.includes(eventType)) {
+      return false;
+    }
+    list.push(eventType);
+    profile.discoveredEvents = list;
     this.saveProfile(profile);
     return true;
   }
