@@ -14,7 +14,7 @@ import {ColonyName} from '../colonies/ColonyName';
 import {GlobalParameter} from '../GlobalParameter';
 import {Tag} from '../cards/Tag';
 import {RunXPSummary} from '../roguelike/XPReward';
-import {RunContractProgress} from '../roguelike/RunContracts';
+import {PendingContractDraft, RunContractProgress} from '../roguelike/RunContracts';
 import {PendingRunEvent} from '../roguelike/RunEvents';
 import {PendingRelicDraft, RelicRarity} from '../roguelike/RunRelics';
 
@@ -52,12 +52,15 @@ export type RoguelikeBonusesModel = {
   seed?: string;
   pendingEvent?: PendingRunEvent;
   pendingRelicDraft?: PendingRelicDraft;
+  pendingContractDraft?: PendingContractDraft;
   eventChance?: number;
   eventRewardMultiplier?: number;
   completedEventsCount?: number;
   debugEvents?: boolean;
   totalLuck?: number;
   supplyDropsPerRun?: number;
+  contractSlotsPerRun?: number;
+  contractChoicesPerPick?: number;
 };
 
 // Per-card roguelike progression info, keyed by card name. Used to render

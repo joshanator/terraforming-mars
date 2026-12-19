@@ -75,6 +75,8 @@ export interface ComputedUpgradeBonuses {
   eventRewardBonus: number;
   supplyDropsBonus: number;
   luckBonus: number;
+  contractSlotsBonus: number;
+  contractChoicesBonus: number;
   ascensionUnlocked: boolean;
 }
 
@@ -112,6 +114,8 @@ export function calculateUpgradeBonuses(state: UpgradeTreeState): ComputedUpgrad
     eventRewardBonus: 0,
     supplyDropsBonus: 0,
     luckBonus: 0,
+    contractSlotsBonus: 0,
+    contractChoicesBonus: 0,
     ascensionUnlocked: false,
   };
 
@@ -205,6 +209,12 @@ export function calculateUpgradeBonuses(state: UpgradeTreeState): ComputedUpgrad
       break;
     case UpgradeBonusType.LUCK:
       bonuses.luckBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.CONTRACT_SLOTS:
+      bonuses.contractSlotsBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.CONTRACT_CHOICES:
+      bonuses.contractChoicesBonus += node.bonusValue;
       break;
     case UpgradeBonusType.UNLOCK_ASCENSION:
       if (node.bonusValue > 0) {

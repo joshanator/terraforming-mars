@@ -34,8 +34,9 @@ import {StrongRandom} from '../../common/utils/Random';
 import {safeCast, isGameId, isPlayerId, isSpectatorId, SpaceId} from '../../common/Types';
 import {isIProjectCard} from '../cards/IProjectCard';
 import {buildRoguelikeGameOptions, pickRandomRoguelikeBoard, getRoguelikeSettings} from './RoguelikeGameSetup';
-import {resolvePendingRelicDraft, resolvePendingRunEvent} from './RunModifiers';
+import {resolvePendingContractDraft, resolvePendingRelicDraft, resolvePendingRunEvent} from './RunModifiers';
 import {RELIC_RARITY_ORDER, getRunRelic} from '../../common/roguelike/RunRelics';
+import {getRunContract} from '../../common/roguelike/RunContracts';
 import {ProfileManager} from './ProfileManager';
 import {RunXPSummary} from '../../common/roguelike/XPReward';
 import {getLevel} from '../../common/roguelike/Leveling';
@@ -642,6 +643,17 @@ export function simulateSingleRun(options: {
   let stalled = false;
 
   while (game.phase !== Phase.END && steps < maxSteps) {
+    if (player.roguelikeData?.pendingContractDraft) {
+      const draft = player.roguelikeData.pendingContractDraft;
+      const best = [...draft.choices].sort((a, b) => {
+        const ca = getRunContract(a);
+        const cb = getRunContract(b);
+        return (cb?.xpBonus ?? 0) - (ca?.xpBonus ?? 0);
+      })[0];
+      if (best) {
+        resolvePendingContractDraft(game, player, draft.id, best);
+      }
+    }
     if (player.roguelikeData?.pendingEvent) {
       // Simulate an average human arcade score (500–1700)
       const simScore = 500 + game.rng.nextInt(1200);

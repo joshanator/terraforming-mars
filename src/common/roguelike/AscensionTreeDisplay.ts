@@ -105,6 +105,13 @@ export function getAscensionTileCurrentEffects(
     totals.moonExpansionUnlocked = totals.moonExpansionUnlocked || (node.effects.moonExpansionUnlocked ?? false);
     totals.venusExpansionUnlocked = totals.venusExpansionUnlocked || (node.effects.venusExpansionUnlocked ?? false);
     totals.coloniesExpansionUnlocked = totals.coloniesExpansionUnlocked || (node.effects.coloniesExpansionUnlocked ?? false);
+    totals.productionMCBonus += node.effects.productionMCBonus ?? 0;
+    totals.eventChanceBonus += node.effects.eventChanceBonus ?? 0;
+    totals.eventRewardBonus += node.effects.eventRewardBonus ?? 0;
+    totals.supplyDropsBonus += node.effects.supplyDropsBonus ?? 0;
+    totals.luckBonus += node.effects.luckBonus ?? 0;
+    totals.contractSlotsBonus += node.effects.contractSlotsBonus ?? 0;
+    totals.contractChoicesBonus += node.effects.contractChoicesBonus ?? 0;
   }
   return totals;
 }
@@ -177,6 +184,12 @@ export function formatAscensionEffectsSummary(effects: AscensionEffects): string
   }
   if ((effects.luckBonus ?? 0) !== 0) {
     parts.push(`+${effects.luckBonus} Luck`);
+  }
+  if ((effects.contractSlotsBonus ?? 0) !== 0) {
+    parts.push(`+${effects.contractSlotsBonus} Contract slot${effects.contractSlotsBonus === 1 ? '' : 's'}`);
+  }
+  if ((effects.contractChoicesBonus ?? 0) !== 0) {
+    parts.push(`+${effects.contractChoicesBonus} Contract choice${effects.contractChoicesBonus === 1 ? '' : 's'}`);
   }
   if ((effects.unlockedCustomCards?.length ?? 0) > 0) {
     parts.push(`Adds ${effects.unlockedCustomCards.join(', ')} to deck`);

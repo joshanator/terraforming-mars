@@ -100,15 +100,13 @@
       </div>
       <div
         v-if="game.roguelikeBonuses.contracts && game.roguelikeBonuses.contracts.length > 0"
-        style="flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 6px; border-top: 1px solid rgba(244,164,96,0.25);">
-        <span style="color: #8cf; font-weight: bold; font-size: 12px;">Contracts:</span>
-        <span
+        style="flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; padding-top: 8px; border-top: 1px solid rgba(244,164,96,0.25);">
+        <span style="color: #8cf; font-weight: bold; font-size: 12px; align-self: center;">Contracts:</span>
+        <ContractCard
           v-for="contract in game.roguelikeBonuses.contracts"
           :key="contract.id"
-          :title="contract.description + ' (+' + contract.xpBonus + ' XP)'"
-          :style="contract.completed ? 'padding: 2px 8px; background: rgba(80,200,120,0.22); border: 1px solid #6d6; border-radius: 999px; font-size: 12px; color: #b8ffbe;' : 'padding: 2px 8px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.2); border-radius: 999px; font-size: 12px; color: #ddd;'">
-          {{ contract.completed ? '✓' : '○' }} {{ contract.name }} ({{ contract.current }}/{{ contract.target }}) +{{ contract.xpBonus }} XP
-        </span>
+          :contract="contract"
+        />
       </div>
     </div>
 
@@ -139,6 +137,13 @@
       :draft="game.roguelikeBonuses.pendingRelicDraft"
       :player-id="playerView.id"
       @claimed="onRandomEventResolved"
+    />
+
+    <ContractDraftModal
+      v-if="game.roguelikeBonuses && game.roguelikeBonuses.pendingContractDraft && !game.roguelikeBonuses.pendingEvent && !game.roguelikeBonuses.pendingRelicDraft && game.phase !== 'end'"
+      :draft="game.roguelikeBonuses.pendingContractDraft"
+      :player-id="playerView.id"
+      @accepted="onRandomEventResolved"
     />
 
     <div v-if="game.phase === 'end'">
@@ -328,6 +333,8 @@ import MarsDefenseGame from '@/client/components/roguelike/MarsDefenseGame.vue';
 import AsteroidSweeperGame from '@/client/components/roguelike/AsteroidSweeperGame.vue';
 import SolarFlareGame from '@/client/components/roguelike/SolarFlareGame.vue';
 import RelicDraftModal from '@/client/components/roguelike/RelicDraftModal.vue';
+import ContractCard from '@/client/components/roguelike/ContractCard.vue';
+import ContractDraftModal from '@/client/components/roguelike/ContractDraftModal.vue';
 
 type PlayerHomeModel = {
   showHand: boolean;
@@ -463,6 +470,8 @@ export default defineComponent({
     AsteroidSweeperGame,
     SolarFlareGame,
     RelicDraftModal,
+    ContractCard,
+    ContractDraftModal,
   },
   methods: {
     isPlayerActing(playerView: PlayerViewModel) : boolean {

@@ -6,9 +6,11 @@ import {Response} from '../Response';
 import {readBody} from './readBody';
 import {isPlayerId} from '../../common/Types';
 import {RunRelicId} from '../../common/roguelike/RunRelics';
+import {RunContractId} from '../../common/roguelike/RunContracts';
 import {ALL_RUN_EVENT_TYPES, RunEventType} from '../../common/roguelike/RunEvents';
 import {
   queueRelicDraft,
+  resolvePendingContractDraft,
   resolvePendingRelicDraft,
   resolvePendingRunEvent,
   triggerRandomEvent,
@@ -133,6 +135,68 @@ export class ApiRoguelikeRelicChoice extends Handler {
       responses.writeJson(res, {
         ok: true,
         relic: claimed,
+        playerModel: Server.getPlayerModel(player),
+      });
+    } catch (error) {
+      responses.internalServerError(req, res, error);
+    }
+  }
+}
+
+/**
+ * POST /api/roguelike/contract-choice
+ * Body: { playerId: string, draftId: string, contractId: string }
+ * Accepts one of the offered Mission Contracts from a pending Contract Draft.
+ */
+export class ApiRoguelikeContractChoice extends Handler {
+  public static readonly INSTANCE = new ApiRoguelikeContractChoice();
+
+  public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
+    try {
+      const rawBody = await readBody(req);
+      let parsed: {playerId?: unknown; draftId?: unknown; contractId?: unknown};
+      try {
+        parsed = JSON.parse(rawBody) as {playerId?: unknown; draftId?: unknown; contractId?: unknown};
+      } catch {
+        responses.badRequest(req, res, 'Invalid JSON body');
+        return;
+      }
+
+      if (typeof parsed.playerId !== 'string' || !isPlayerId(parsed.playerId)) {
+        responses.badRequest(req, res, 'Invalid playerId');
+        return;
+      }
+      if (typeof parsed.draftId !== 'string' || !parsed.draftId) {
+        responses.badRequest(req, res, 'Missing draftId');
+        return;
+      }
+      if (typeof parsed.contractId !== 'string' || !parsed.contractId) {
+        responses.badRequest(req, res, 'Missing contractId');
+        return;
+      }
+
+      const game = await ctx.gameLoader.getGame(parsed.playerId);
+      if (!game) {
+        responses.notFound(req, res, 'Game not found');
+        return;
+      }
+
+      const player = game.getPlayerById(parsed.playerId);
+      const accepted = resolvePendingContractDraft(
+        game,
+        player,
+        parsed.draftId,
+        parsed.contractId as RunContractId,
+      );
+      if (!accepted) {
+        responses.badRequest(req, res, 'Invalid or expired contract draft');
+        return;
+      }
+
+      game.save();
+      responses.writeJson(res, {
+        ok: true,
+        contract: accepted,
         playerModel: Server.getPlayerModel(player),
       });
     } catch (error) {

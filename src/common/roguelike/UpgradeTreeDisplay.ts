@@ -39,7 +39,7 @@ export const UPGRADE_TILE_ORDER: ReadonlyArray<string> = [
   'prelude_slots', 'prelude_choices',
   'card_draw', 'ban_slots', 'card_progress',
   'xp_mult', 'xp_param', 'xp_win', 'xp_streak',
-  'supply_drops', 'luck', 'event_chance', 'event_reward',
+  'supply_drops', 'luck', 'contract_slots', 'contract_choices', 'event_chance', 'event_reward',
   'ascension_unlock',
 ];
 
@@ -51,7 +51,7 @@ const UPGRADE_CATEGORY_LABELS: Record<UpgradeCategory, string> = {
   [UpgradeCategory.PRELUDES]: 'Preludes',
   [UpgradeCategory.CARD_MANAGEMENT]: 'Cards & Bans',
   [UpgradeCategory.XP]: 'XP Rewards',
-  [UpgradeCategory.EVENTS]: 'Relics & Events',
+  [UpgradeCategory.EVENTS]: 'Contracts, Relics & Events',
   [UpgradeCategory.EXPANSIONS]: 'Expansions',
   [UpgradeCategory.ASCENSION]: 'Ascension',
 };
@@ -64,7 +64,7 @@ const UPGRADE_CATEGORY_DESCRIPTIONS: Partial<Record<UpgradeCategory, string>> = 
   [UpgradeCategory.PRELUDES]: 'Unlock and expand prelude options.',
   [UpgradeCategory.CARD_MANAGEMENT]: 'More starting cards, wildcard ban slots, and faster card leveling.',
   [UpgradeCategory.XP]: 'Earn more profile XP from runs.',
-  [UpgradeCategory.EVENTS]: 'Unlock more Supply Drops per run, boost Luck for rarer Relics, and increase Random Event odds.',
+  [UpgradeCategory.EVENTS]: 'Expand Mission Contracts & draft choices, unlock Supply Drops, boost Luck for rarer Relics & Contracts, and increase Random Event odds.',
   [UpgradeCategory.ASCENSION]: 'Unlock the permanent ascension tree.',
 };
 

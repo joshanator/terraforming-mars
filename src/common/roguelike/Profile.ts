@@ -9,7 +9,7 @@ import {
   getHighestAscensionRecordXPMultiplier,
 } from './AscensionPoints';
 import {PendingRelicDraft, RunRelicId} from './RunRelics';
-import {RunContractId} from './RunContracts';
+import {PendingContractDraft, RunContractId} from './RunContracts';
 import {CompletedRunEvent, PendingRunEvent} from './RunEvents';
 
 /**
@@ -59,6 +59,8 @@ export interface RoguelikePlayerData {
   debugEvents?: boolean;
   /** Currently active 1-of-3 relic draft awaiting selection in RelicDraftModal */
   pendingRelicDraft?: PendingRelicDraft;
+  /** Currently active contract draft awaiting selection in ContractDraftModal */
+  pendingContractDraft?: PendingContractDraft;
   /** Cumulative in-run Luck gained from luck-promoting relics */
   runLuckBonus?: number;
 }

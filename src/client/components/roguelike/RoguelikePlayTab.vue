@@ -4,7 +4,7 @@
       <div>
         <h3 class="roguelike-play__title">Start a Run</h3>
         <p class="roguelike-play__subtitle">
-          Solo roguelike on a random board with rarity-tiered Orbital Relics, 3 Mission Contracts, and rare Random Events.
+          Solo roguelike on a random board with rarity-tiered Mission Contracts, Orbital Relics, and rare Random Events.
         </p>
         <p class="roguelike-play__meta">
           {{ upgradesUnlocked }} upgrade{{ upgradesUnlocked === 1 ? '' : 's' }} unlocked
@@ -54,6 +54,10 @@
             <strong>{{ winTRTarget }} TR · 🌍 Full Terraform (Bonus XP!)</strong>
           </div>
           <div class="roguelike-play__highlight">
+            <span class="roguelike-play__highlight-label">Mission Contracts</span>
+            <strong>{{ totalContractSlots }} (pick from {{ totalContractChoices }})</strong>
+          </div>
+          <div class="roguelike-play__highlight">
             <span class="roguelike-play__highlight-label">Random events / gen</span>
             <strong>{{ Math.round(effectiveEventChance * 100) }}%{{ debugEvents ? ' (Debug)' : '' }}</strong>
           </div>
@@ -81,7 +85,7 @@
       </section>
 
       <section class="roguelike-play__section">
-        <h4 class="roguelike-play__section-title">🍀 Luck Impact (Luck {{ totalLuck }})</h4>
+        <h4 class="roguelike-play__section-title">🍀 Luck Impact (Luck {{ totalLuck }} · Relics &amp; Contracts)</h4>
         <div class="roguelike-play__luck-bars">
           <span class="roguelike-play__rarity-pill roguelike-play__rarity-pill--common">
             Common {{ luckOdds.common }}%
@@ -204,6 +208,12 @@ import {ComputedUpgradeBonuses} from '@/common/roguelike/UpgradeTreeState';
 import {ROGUELIKE_WIN_TR} from '@/common/roguelike/constants';
 import {LUCK_EVENT_CHANCE_PER_POINT, computeEffectiveEventChance, computeHiddenRelicSpawnChance} from '@/common/roguelike/RunEvents';
 import {BASE_SUPPLY_DROPS, MAX_SUPPLY_DROPS, getRelicRarityWeights} from '@/common/roguelike/RunRelics';
+import {
+  BASE_CONTRACT_CHOICES,
+  BASE_CONTRACT_SLOTS,
+  MAX_CONTRACT_CHOICES,
+  MAX_CONTRACT_SLOTS,
+} from '@/common/roguelike/RunContracts';
 
 type PlaySettings = {
   totalGenerations: number;
@@ -234,6 +244,8 @@ type PlaySettings = {
       eventRewardBonus?: number;
       supplyDropsBonus?: number;
       luckBonus?: number;
+      contractSlotsBonus?: number;
+      contractChoicesBonus?: number;
     };
   };
 };
@@ -313,6 +325,8 @@ export default defineComponent({
         eventRewardBonus: 0,
         supplyDropsBonus: 0,
         luckBonus: 0,
+        contractSlotsBonus: 0,
+        contractChoicesBonus: 0,
         ascensionUnlocked: false,
       };
     },
@@ -327,6 +341,14 @@ export default defineComponent({
     totalSupplyDrops(): number {
       const extra = this.bonuses.supplyDropsBonus + (this.settings?.ascension?.effects.supplyDropsBonus ?? 0);
       return Math.min(MAX_SUPPLY_DROPS, BASE_SUPPLY_DROPS + extra);
+    },
+    totalContractSlots(): number {
+      const extra = this.bonuses.contractSlotsBonus + (this.settings?.ascension?.effects.contractSlotsBonus ?? 0);
+      return Math.min(MAX_CONTRACT_SLOTS, BASE_CONTRACT_SLOTS + extra);
+    },
+    totalContractChoices(): number {
+      const extra = this.bonuses.contractChoicesBonus + (this.settings?.ascension?.effects.contractChoicesBonus ?? 0);
+      return Math.min(MAX_CONTRACT_CHOICES, BASE_CONTRACT_CHOICES + extra);
     },
     totalLuck(): number {
       return this.bonuses.luckBonus + (this.settings?.ascension?.effects.luckBonus ?? 0);

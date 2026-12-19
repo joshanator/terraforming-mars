@@ -33,7 +33,13 @@ import {ProfileManager} from '../roguelike/ProfileManager';
 import {getRunRelic} from '../../common/roguelike/RunRelics';
 import {ROGUELIKE_WIN_TR} from '../../common/roguelike/constants';
 import {computeEffectiveEventChance, computeEffectiveEventRewardMultiplier} from '../../common/roguelike/RunEvents';
-import {getLiveContractProgress, getPlayerSupplyDropCount, getPlayerTotalLuck} from '../roguelike/RunModifiers';
+import {
+  getLiveContractProgress,
+  getPlayerContractChoices,
+  getPlayerContractSlots,
+  getPlayerSupplyDropCount,
+  getPlayerTotalLuck,
+} from '../roguelike/RunModifiers';
 import {escapeVelocityPenalty} from '../game/calculateVictoryPoints';
 import {providerId} from '@/server/server/auth/AuthUser';
 
@@ -200,6 +206,7 @@ export class Server {
       seed: player?.roguelikeData?.seed,
       pendingEvent: player?.roguelikeData?.pendingEvent,
       pendingRelicDraft: player?.roguelikeData?.pendingRelicDraft,
+      pendingContractDraft: player?.roguelikeData?.pendingContractDraft,
       eventChance: computeEffectiveEventChance(
         settings.upgradeBonuses.eventChanceBonus,
         settings.ascension.effects.eventChanceBonus,
@@ -214,6 +221,8 @@ export class Server {
       debugEvents: Boolean(player?.roguelikeData?.debugEvents),
       totalLuck: player ? getPlayerTotalLuck(game, player) : 0,
       supplyDropsPerRun: getPlayerSupplyDropCount(game),
+      contractSlotsPerRun: getPlayerContractSlots(game),
+      contractChoicesPerPick: getPlayerContractChoices(game),
     };
   }
 

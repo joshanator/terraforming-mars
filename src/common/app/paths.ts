@@ -25,6 +25,7 @@ export const paths = {
   API_ROGUELIKE_EVENT_RESULT: 'api/roguelike/event-result',
   API_ROGUELIKE_DEBUG_EVENT: 'api/roguelike/debug-event',
   API_ROGUELIKE_RELIC_CHOICE: 'api/roguelike/relic-choice',
+  API_ROGUELIKE_CONTRACT_CHOICE: 'api/roguelike/contract-choice',
   API_SPECTATOR: 'api/spectator',
   API_STATS: 'api/stats',
   API_WAITING_FOR: 'api/waitingfor',

@@ -17,9 +17,18 @@ import {
   rollSupplyDropRelics,
 } from '../../common/roguelike/RunRelics';
 import {
+  BASE_CONTRACT_CHOICES,
+  BASE_CONTRACT_SLOTS,
+  MAX_CONTRACT_CHOICES,
+  MAX_CONTRACT_SLOTS,
+  PendingContractDraft,
+  RunContractDef,
+  RunContractId,
   RunContractMetrics,
   RunContractProgress,
   evaluateAllContracts,
+  getRunContract,
+  rollContractChoices,
 } from '../../common/roguelike/RunContracts';
 import {
   ALL_RUN_EVENT_TYPES,
@@ -56,6 +65,22 @@ export function getPlayerSupplyDropCount(game: IGame): number {
   const settings = profileId ? getRoguelikeSettings(profileId) : undefined;
   const extra = (settings?.upgradeBonuses.supplyDropsBonus ?? 0) + (settings?.ascension.effects.supplyDropsBonus ?? 0);
   return Math.min(MAX_SUPPLY_DROPS, BASE_SUPPLY_DROPS + extra);
+}
+
+/** Compute how many Mission Contract slots this run gets from base + upgrades + ascension. */
+export function getPlayerContractSlots(game: IGame): number {
+  const profileId = game.gameOptions.roguelikeProfileId;
+  const settings = profileId ? getRoguelikeSettings(profileId) : undefined;
+  const extra = (settings?.upgradeBonuses.contractSlotsBonus ?? 0) + (settings?.ascension.effects.contractSlotsBonus ?? 0);
+  return Math.min(MAX_CONTRACT_SLOTS, BASE_CONTRACT_SLOTS + extra);
+}
+
+/** Compute how many Mission Contract choices are offered per draft pick. */
+export function getPlayerContractChoices(game: IGame): number {
+  const profileId = game.gameOptions.roguelikeProfileId;
+  const settings = profileId ? getRoguelikeSettings(profileId) : undefined;
+  const extra = (settings?.upgradeBonuses.contractChoicesBonus ?? 0) + (settings?.ascension.effects.contractChoicesBonus ?? 0);
+  return Math.min(MAX_CONTRACT_CHOICES, BASE_CONTRACT_CHOICES + extra);
 }
 
 /**
@@ -330,6 +355,106 @@ export function getLiveContractProgress(game: IGame, player: IPlayer): RunContra
     return [];
   }
   return evaluateAllContracts(contractIds, collectContractMetrics(game, player));
+}
+
+/**
+ * Queue the run-start Mission Contract Draft weighted by the player's Luck.
+ * Players start with 1 contract slot (drafted from 2 choices) and can expand
+ * both slots and choices via the Upgrade Tree and Ascension Tree.
+ */
+export function queueInitialContractDraft(game: IGame): PendingContractDraft | undefined {
+  if (!game.isSoloMode() || !game.gameOptions.roguelikeProfileId) {
+    return undefined;
+  }
+  const player = game.players[0];
+  if (!player?.roguelikeData) {
+    return undefined;
+  }
+  if (player.roguelikeData.pendingContractDraft) {
+    return player.roguelikeData.pendingContractDraft;
+  }
+
+  const totalPicks = getPlayerContractSlots(game);
+  const choicesPerPick = getPlayerContractChoices(game);
+  const luck = getPlayerTotalLuck(game, player);
+  const alreadyChosen = player.roguelikeData.contracts ?? [];
+  const choices = rollContractChoices((max) => game.rng.nextInt(max), alreadyChosen, choicesPerPick, luck);
+  if (choices.length === 0) {
+    return undefined;
+  }
+
+  const draft: PendingContractDraft = {
+    id: `ctr_${game.id}_${Date.now().toString(36)}_${game.rng.nextInt(10000)}`,
+    picksRemaining: totalPicks,
+    totalPicks,
+    choicesPerPick,
+    luck,
+    choices,
+  };
+  player.roguelikeData.pendingContractDraft = draft;
+  return draft;
+}
+
+/**
+ * Resolve one pick of the player's pending Mission Contract Draft.
+ * If more contract slots remain, immediately rolls the next Luck-weighted set of choices.
+ */
+export function resolvePendingContractDraft(
+  game: IGame,
+  player: IPlayer,
+  draftId: string,
+  contractId: RunContractId,
+): RunContractDef | undefined {
+  const draft = player.roguelikeData?.pendingContractDraft;
+  if (!draft || draft.id !== draftId || !player.roguelikeData) {
+    return undefined;
+  }
+  if (!draft.choices.includes(contractId)) {
+    return undefined;
+  }
+  const contract = getRunContract(contractId);
+  if (!contract) {
+    return undefined;
+  }
+
+  const chosen = player.roguelikeData.contracts ?? [];
+  if (!chosen.includes(contractId)) {
+    chosen.push(contractId);
+  }
+  player.roguelikeData.contracts = chosen;
+
+  game.log('📜 ${0} accepted [${1}] Contract: ${2} (${3}, +${4} XP)', (b) =>
+    b.player(player)
+      .string(RELIC_RARITY_LABELS[contract.rarity])
+      .string(contract.name)
+      .string(contract.description)
+      .number(contract.xpBonus),
+  );
+
+  const nextRemaining = draft.picksRemaining - 1;
+  if (nextRemaining > 0) {
+    const luck = getPlayerTotalLuck(game, player);
+    const nextChoices = rollContractChoices(
+      (max) => game.rng.nextInt(max),
+      chosen,
+      draft.choicesPerPick,
+      luck,
+    );
+    if (nextChoices.length > 0) {
+      player.roguelikeData.pendingContractDraft = {
+        id: `ctr_${game.id}_${Date.now().toString(36)}_${game.rng.nextInt(10000)}`,
+        picksRemaining: nextRemaining,
+        totalPicks: draft.totalPicks,
+        choicesPerPick: draft.choicesPerPick,
+        luck,
+        choices: nextChoices,
+      };
+      return contract;
+    }
+  }
+
+  player.roguelikeData.pendingContractDraft = undefined;
+  return contract;
 }
 
 /**

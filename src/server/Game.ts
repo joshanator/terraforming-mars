@@ -94,8 +94,7 @@ import {newProjectCard} from './createCard';
 import {generateGameName} from './GameName';
 import {XPCalculator} from './roguelike/XPCalculator';
 import {applyRoguelikeStartingBonuses, drawRoguelikeInitialCards, getRoguelikeCardDealCount, getRoguelikeCorporationCount, getRoguelikePreludeConfig, getRoguelikeLastGeneration, getBannedCards, getUnlockedCustomCards} from './roguelike/RoguelikeGameSetup';
-import {maybeQueueSupplyDrop, maybeTriggerRandomEvent} from './roguelike/RunModifiers';
-import {rollRunContracts} from '../common/roguelike/RunContracts';
+import {maybeQueueSupplyDrop, maybeTriggerRandomEvent, queueInitialContractDraft} from './roguelike/RunModifiers';
 import {ROGUELIKE_WIN_TR} from '../common/roguelike/constants';
 import {RunXPSummary} from '../common/roguelike/XPReward';
 import {byKey} from '@/common/utils/Ordering';
@@ -359,9 +358,6 @@ export class Game implements IGame, Logger {
       // Single player game player starts with 14TR (roguelike uses ROGUELIKE_BASE_TR)
       if (gameOptions.roguelikeProfileId) {
         applyRoguelikeStartingBonuses(players[0], gameOptions);
-        if (players[0].roguelikeData) {
-          players[0].roguelikeData.contracts = rollRunContracts((max) => rng.nextInt(max));
-        }
       } else {
         players[0].setTerraformRating(14);
       }
@@ -370,6 +366,9 @@ export class Game implements IGame, Logger {
     const name = generateGameName(UnseededRandom.INSTANCE);
     const marsBotPlayer = gameOptions.automa ? AutomaGameSetup.createMarsBotPlayer(id) : undefined;
     const game = new Game(id, name, players, marsBotPlayer, firstPlayer, activePlayer, spectatorId, gameOptions, rng, board, projectDeck, corporationDeck, preludeDeck, ceoDeck, Array.from(tags));
+    if (players.length === 1 && gameOptions.roguelikeProfileId) {
+      queueInitialContractDraft(game);
+    }
     // This evaluation of created time doesn't match what's stored in the database, but that's fine.
     game.createdTime = new Date();
     // Initialize Ares data

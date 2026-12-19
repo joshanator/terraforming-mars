@@ -83,8 +83,12 @@ export interface AscensionEffects {
   eventRewardBonus: number;
   /** Extra Orbital Supply Drops per run. */
   supplyDropsBonus: number;
-  /** Permanent Luck bonus for rarer relics and higher Mars Defense relic drop odds. */
+  /** Permanent Luck bonus for rarer relics, contracts, and higher event/relic drop odds. */
   luckBonus: number;
+  /** Extra Mission Contract slots per run. */
+  contractSlotsBonus: number;
+  /** Extra Contract choices offered per draft pick. */
+  contractChoicesBonus: number;
   /** Custom high-power project cards permanently added to your roguelike deck. */
   unlockedCustomCards: CardName[];
 }
@@ -952,6 +956,28 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     effects: {unlockedCustomCards: [CardName.MARTIAN_SINGULARITY_CORE]},
     position: {x: 18, y: 5},
   },
+
+  // ── Branch 21: Syndicate Charter (permanent contract buff) ──────────────
+  {
+    id: 'asc_contract_slots_1',
+    name: 'Syndicate Charter',
+    description: '+1 Mission Contract slot per run (permanent)',
+    type: AscensionNodeType.BUFF,
+    cost: 4,
+    prerequisites: [],
+    effects: {contractSlotsBonus: 1},
+    position: {x: 19, y: 0},
+  },
+  {
+    id: 'asc_contract_choices_1',
+    name: 'Executive Dossier',
+    description: '+1 Mission Contract choice offered when drafting (permanent)',
+    type: AscensionNodeType.BUFF,
+    cost: 3,
+    prerequisites: [],
+    effects: {contractChoicesBonus: 1},
+    position: {x: 19, y: 1},
+  },
 ];
 
 /** Get an ascension node by ID. */
@@ -1020,6 +1046,8 @@ export function emptyAscensionEffects(): AscensionEffects {
     eventRewardBonus: 0,
     supplyDropsBonus: 0,
     luckBonus: 0,
+    contractSlotsBonus: 0,
+    contractChoicesBonus: 0,
     unlockedCustomCards: [],
   };
 }
@@ -1058,6 +1086,8 @@ export function computeAscensionEffects(unlockedNodes: ReadonlyArray<AscensionNo
     totals.eventRewardBonus += node.effects.eventRewardBonus ?? 0;
     totals.supplyDropsBonus += node.effects.supplyDropsBonus ?? 0;
     totals.luckBonus += node.effects.luckBonus ?? 0;
+    totals.contractSlotsBonus += node.effects.contractSlotsBonus ?? 0;
+    totals.contractChoicesBonus += node.effects.contractChoicesBonus ?? 0;
     if (node.effects.unlockedCustomCards) {
       for (const card of node.effects.unlockedCustomCards) {
         if (!totals.unlockedCustomCards.includes(card)) {
