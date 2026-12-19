@@ -8,6 +8,7 @@ import {SelectCardModel} from '../../common/models/PlayerInputModel';
 import {IPlayer} from '../IPlayer';
 import {cardsToModel} from '../models/ModelUtils';
 import {InputError} from './InputError';
+import {SelectOption} from './SelectOption';
 
 export type Options = {
   max: number,
@@ -45,6 +46,13 @@ export class SelectCard<T extends ICard> extends BasePlayerInput<ReadonlyArray<T
     this.buttonLabel = buttonLabel;
   }
 
+  public maybeConvertToSelectOption(title: string | Message): SelectCard<T> | SelectOption {
+    if (this.cards.length !== 1) {
+      return this;
+    }
+    return new SelectOption(title, this.buttonLabel).andThen(() => this.cb(this.cards));
+  }
+
   public toModel(player: IPlayer): SelectCardModel {
     return {
       title: this.title,
@@ -74,6 +82,10 @@ export class SelectCard<T extends ICard> extends BasePlayerInput<ReadonlyArray<T
     }
     if (input.cards.length > this.config.max) {
       throw new InputError('Too many cards selected');
+    }
+    // The same card twice would count twice (e.g. selling patents) while it is removed only once
+    if (new Set(input.cards).size !== input.cards.length) {
+      throw new InputError('Each card can only be selected once');
     }
     const cards = [];
     for (const cardName of input.cards) {

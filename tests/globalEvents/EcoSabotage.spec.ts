@@ -6,7 +6,7 @@ import {testGame} from '../TestingUtils';
 describe('EcoSabotage', () => {
   it('resolve play', () => {
     const card = new EcoSabotage();
-    const [game, player, player2] = testGame(2, {turmoilExtension: true});
+    const [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
 
     turmoil.chairman = player2;
@@ -20,7 +20,7 @@ describe('EcoSabotage', () => {
     expect(turmoil.getInfluence(player)).eq(0);
     expect(turmoil.getInfluence(player2)).eq(2);
 
-    card.resolve(game, turmoil);
+    card.resolve(game);
 
     expect(player.plants).to.eq(3);
     expect(player2.plants).to.eq(5);

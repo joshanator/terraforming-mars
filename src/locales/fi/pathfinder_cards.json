@@ -8,7 +8,7 @@
 
   "Anthozoa": "Kukkaeläimet",
   "Action: Spend 1 plant to add an animal to this card.": "TOIMINTO: Käytä 1 kasvia lisätäksesi eläimen tälle kortille.",
-  "Requires 3 oceans on Mars. 1 VP per 2 animals on this card.": "Vaatii 3 valtamerta Marsissa. 1 VP jokaista 2 eläintä kohti tällä kortilla.",
+  "Requires 3 oceans on Mars.": "Vaatii 3 valtamerta Marsissa.",
 
   "Asteroid Resources": "Asteroidin resurssit",
   "Spend 3 energy. Either increase your steel and titanium production one step, OR place an ocean, and gain 2 steel and one titanium.": "Käytä 3 energiaa. Joko lisää teräs- ja titaanituotantoasi 1 askel TAI aseta valtameri ja saat 2 terästä ja 1 titaanin.",
@@ -48,8 +48,7 @@
   "Add 1 data to any card. Add 1 resource to any card.": "Lisää 1 data mille kortille tahansa. Lisää 1 resurssi mille kortille tahansa.",
 
   "Cryptocurrency": "Kryptovaluutta",
-  "Action: Spend 1 energy to add 1 data to this card.": "TOIMINTO: Käytä 1 energiaa lisätäksesi 1 datan tälle kortille.",
-  "Action: Remove all data from this card to gain 3M€ per data removed.": "TOIMINTO: Poista kaikki data tältä kortilta saadaksesi 3M€ jokaista poistettua dataa kohti.",
+  "Action: Spend 1 energy to add 1 data to this card, or remove all data from this card to gain 3M€ per data removed.": "TOIMINTO: Käytä 1 energiaa lisätäksesi 1 datan tälle kortille TAI poista kaikki data tältä kortilta saadaksesi 3M€ jokaista poistettua dataa kohti.",
 
   "Cultivation of Venus": "Venuksen viljely",
   "Action: Spend 3 plants to raise Venus 1 step.": "TOIMINTO: Käytä 3 kasvia nostaaksesi Venusta 1 askel.",
@@ -107,7 +106,7 @@
   "Place a colony. MAY BE PLACED ON A COLONY TILE WHERE YOU ALREADY HAVE A COLONY. Trade for free. You may use a Trade Fleet that is already on a colony tile, but you may not trade with the tile that fleet came from. Gain 1 TR.": "Aseta siirtokunta. VOI ASETTAA SIIRTOKUNTALAATALLE JOSSA ON JO SIIRTOKUNTASI. Käy kauppaa ilmaiseksi. Voit käyttää kauppalaivastoa joka on jo siirtokuntalaatalla, mutta et voi käydä kauppaa sen laatan kanssa josta laivasto tuli. Nosta MKL:ääsi 1 askel.",
 
   "Hydrogen Processing Plant": "Vetykäsittelylaitos",
-  "Oxygen level must be 3% or higher. Decrease oxygen level 1% Raise your energy production 1 step for every two ocean tiles on Mars.": "Happitason täytyy olla 3 % tai korkeampi. Vähennä happitasoa 1%. Lisää energiatuotantoasi 1 askel jokaista 2 valtamerilaattaa kohti Marsissa.",
+  "Oxygen level must be 3% or higher. Decrease oxygen level 1%. Raise your energy production 1 step for every two ocean tiles on Mars.": "Happitason täytyy olla 3 % tai korkeampi. Vähennä happitasoa 1%. Lisää energiatuotantoasi 1 askel jokaista 2 valtamerilaattaa kohti Marsissa.",
 
   "Interplanetary Transport": "Planeettojen välinen kuljetus",
   "Increase your M€ production 1 step for every offworld city tile.": "Lisää M€-tuotantoasi 1 askel jokaisesta avaruuden kaupungista.",
@@ -129,7 +128,7 @@
 
   "Martian Culture": "Marsilainen kulttuuri",
   "(Action: Add 1 data to ANY card.)": "(TOIMINTO: Lisää 1 data MILLE TAHANSA kortille.)",
-  "(Requires ANY 2 Mars tags in play.  1 VP for every 2 data here.)": "(Vaatii MITKÄ TAHANSA 2 Mars-ympyrää pelissä. 1 VP jokaista 2 dataa kohti täällä.)",
+  "(Requires ANY 2 Mars tags in play. 1 VP for every 2 data here.)": "(Vaatii MITKÄ TAHANSA 2 Mars-ympyrää pelissä. 1 VP jokaista 2 dataa kohti täällä.)",
 
   "Martian Dust Processing Plant": "Marsin pölynkäsittelylaitos",
   "Decrease your energy production 1 step, and raise your steel production 2 steps. Gain 1 TR.": "Vähennä energiatuotantoasi 1 askel ja lisää terästuotantoasi 2 askelta. Nosta MKL:ääsi 1 askel.",
@@ -186,7 +185,7 @@
   "Requires Scientists are ruling or that you have 2 delegates there. All players lose 2M€. Choose a tag (NOT CITY, ? OR PLANETARY TRACK) and draw 2 cards with that tag.": "Vaatii Tutkijoiden hallitsevan tai sinulla on 2 edustajaa siellä. Kaikki pelaajat menettävät 2M€. Valitse ympyrä (EI KAUPUNKI-, ? TAI PLANEETTARATA) ja nosta 2 korttia, joissa on kyseinen ympyrä.",
 
   "Rare-Earth Elements": "Harvinaiset maametallit",
-  "Increase your M€ production by 1 for every special tile you own on Mars.": "Lisää M€-tuotantoasi 1 jokaisesta omistamastasi erikoislaatasta Marsissa.",
+  "Increase your M€ production by 1 for every special tile you own ON MARS.": "Lisää M€-tuotantoasi 1 jokaisesta omistamastasi erikoislaatasta Marsissa.",
 
   "Red City": "Punainen kaupunki",
   "Requires that Reds are ruling or that you have 2 delegates there. -1 energy prod, +2 M€ prod. Place the special tile on Mars ADJACENT TO NO GREENERY. NO GREENERY MAY BE PLACED NEXT TO THIS TILE. 1 VP for every empty space (or hazard) next to this tile.": "Vaatii Punaisten hallitsevan tai sinulla on 2 edustajaa siellä. -1 energiatuotanto, +2 M€-tuotanto. Aseta erikoislaatta Marsiin EI VIHERLAATAN VIEREEN. TÄMÄN LAATAN VIEREEN EI SAA ASETTAA VIHERLAATTAA. 1 VP jokaisesta tyhjästä tilasta (tai vaarasta) tämän laatan vieressä.",
@@ -241,8 +240,8 @@
 
   "Think Tank": "Ajatushautomo",
   "(Action: Spend 2 M€ to place 1 data on any card.)": "(TOIMINTO: Käytä 2 M€ asettaaksesi 1 datan mille kortille tahansa.)",
-  "+/-1 global parameter": "+/-1 globaali parametri",
-  "(Effect: When playing a card, you can remove data from this card to change the card's global requirement by 1 step for every 1 data removed.)": "(VAIKUTUS: Kun pelaat kortin, voit poistaa dataa tältä kortilta muuttaaksesi kortin globaaleja vaatimuksia 1 askel jokaista poistettua dataa kohti.)",
+  "+/-1 global parameter": "+/-1 yhteinen muuttuja",
+  "(Effect: When playing a card, you can remove data from this card to change the card's global requirement by 1 step for every 1 data removed.)": "(VAIKUTUS: Kun pelaat kortin, voit poistaa dataa tältä kortilta muuttaaksesi kortin yleisiä vaatimuksia 1 askel jokaista poistettua dataa kohti.)",
 
   "Venera Base": "Tukikohta Venera",
   "(Action: Add 1 floater to ANY Venus card)": "(TOIMINTO: Lisää 1 kelluke MILLE TAHANSA Venus-kortille)",

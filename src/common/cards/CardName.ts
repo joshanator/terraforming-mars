@@ -1,3 +1,4 @@
+// eslint-disable-next-line no-restricted-syntax
 export enum CardName {
   // Standard projects:
   SELL_PATENTS_STANDARD_PROJECT = 'Sell Patents',
@@ -574,17 +575,23 @@ export enum CardName {
   WEATHER_BALLOONS = 'Weather Balloons',
   ALBEDO_PLANTS = 'Albedo Plants',
   STERLING_VENTS = 'Sterling Vents',
+  BOOM_TOWN = 'Boom Town',
+  SHIPMENT_TO_EARTH = 'Shipment to Earth',
 
+  // Extras
   // Promo cards from Dutch Open
   FLOYD_CONTINUUM = 'Floyd Continuum',
   NEW_HOLLAND = 'New Holland',
   POLDERTECH_DUTCH = 'PolderTECH Dutch',
+  QUANTUM_RESEARCH = 'Quantum Research',
 
   // End of promo cards
 
   // Community corps
+  AEROTECH = 'Aerotech',
   AGRICOLA_INC = 'Agricola Inc',
   CURIOSITY_II = 'Curiosity II',
+  HOTSPRINGS = 'Hotsprings',
   INCITE = 'Incite',
   MIDAS = 'Midas',
   PLAYWRIGHTS = 'Playwrights',
@@ -593,6 +600,7 @@ export enum CardName {
   JUNK_VENTURES = 'Junk Ventures',
   ERIS = 'Eris',
   ATHENA = 'Athena',
+  SPACEWAYS = 'Spaceways',
 
   // Community preludes
   VALUABLE_GASES = 'Valuable Gases',
@@ -602,12 +610,22 @@ export enum CardName {
   POLITICAL_UPRISING = 'Political Uprising',
   BY_ELECTION = 'By-Election',
   EXECUTIVE_ORDER = 'Executive Order',
+  NITRATE_REDUCERS = 'Nitrate Reducers',
+  MARTIAN_LUMBER_YARD = 'Martian Lumber Yard',
+  LASER_FACTORY = 'Laser Factory',
+  MINING_IMPROVEMENTS = 'Mining Improvements',
+  CYANOBACTERIA_PODS = 'Cyanobacteria Pods',
+  WILDLIFE_SPONSORS = 'Wildlife Sponsors',
 
   // Community colonies
   SCIENCE_TAG_BLANK_CARD = '',
 
   // For Playwright.
   SPECIAL_DESIGN_PROXY = 'Special Design:proxy',
+
+  // Proxy for when Executor is used for Global Events.
+  GLOBAL_EVENT_PROXY = 'Global Event Proxy',
+
 
   // Ares expansion.
   BIOENGINEERING_ENCLOSURE = 'Bioengineering Enclosure',
@@ -648,8 +666,8 @@ export enum CardName {
   THE_WOMB = 'The Womb',
   TYCHO_ROAD_NETWORK = 'Tycho Road Network',
   ARISTARCHUS_ROAD_NETWORK = 'Aristarchus Road Network',
-  SINUS_IRDIUM_ROAD_NETWORK = 'Sinus Irdium Road Network',
-  MOMENTUM_VIRUM_HABITAT = 'Momentum Virium Habitat',
+  SINUS_IRIDUM_ROAD_NETWORK = 'Sinus Iridum Road Network',
+  MOMENTUM_VIRIUM_HABITAT = 'Momentum Virium Habitat',
   LUNA_TRADE_STATION = 'Luna Trade Station',
   LUNA_MINING_HUB = 'Luna Mining Hub',
   LUNA_TRAIN_STATION = 'Luna Train Station',

@@ -15,7 +15,7 @@ describe('Reds', () => {
   let game: IGame;
 
   beforeEach(() => {
-    [game, player, secondPlayer] = testGame(2, {turmoilExtension: true});
+    [game, player, secondPlayer] = testGame(2, {expansions: {turmoil: true}});
   });
 
   it('Ruling bonus 1: The player(s) with the lowest TR gains 1 TR', () => {
@@ -54,6 +54,61 @@ describe('Reds', () => {
     expect(secondPlayer.terraformRating).to.eq(initialPlayerTR - 1);
   });
 
+  it('Ruling bonus 1: Solo', () => {
+    const [game, player] = testGame(1, {expansions: {turmoil: true}});
+
+    player.setTerraformRating(20);
+    REDS_BONUS_1.grant(game);
+    expect(player.terraformRating).to.eq(21);
+
+    REDS_BONUS_1.grant(game);
+    expect(player.terraformRating).to.eq(21);
+  });
+
+  it('Ruling bonus 2: Solo', () => {
+    const [game, player] = testGame(1, {expansions: {turmoil: true}});
+
+    player.setTerraformRating(20);
+    REDS_BONUS_2.grant(game);
+    expect(player.terraformRating).to.eq(20);
+
+    player.setTerraformRating(21);
+    REDS_BONUS_2.grant(game);
+    expect(player.terraformRating).to.eq(20);
+  });
+
+  it('Ruling bonus 1: MarsBot\'s TR counts', () => {
+    const [game, human] = testGame(1, {automa: true, expansions: {turmoil: true}});
+    const botPlayer = game.marsBotPlayer!;
+
+    human.setTerraformRating(30);
+    botPlayer.setTerraformRating(25);
+    REDS_BONUS_1.grant(game);
+    expect(human.terraformRating).to.eq(30);
+    expect(botPlayer.terraformRating).to.eq(25);
+
+    human.setTerraformRating(25);
+    REDS_BONUS_1.grant(game);
+    expect(human.terraformRating).to.eq(26);
+    expect(botPlayer.terraformRating).to.eq(25);
+  });
+
+  it('Ruling bonus 2: MarsBot\'s TR counts', () => {
+    const [game, human] = testGame(1, {automa: true, expansions: {turmoil: true}});
+    const botPlayer = game.marsBotPlayer!;
+
+    human.setTerraformRating(20);
+    botPlayer.setTerraformRating(25);
+    REDS_BONUS_2.grant(game);
+    expect(human.terraformRating).to.eq(20);
+    expect(botPlayer.terraformRating).to.eq(25);
+
+    human.setTerraformRating(25);
+    REDS_BONUS_2.grant(game);
+    expect(human.terraformRating).to.eq(24);
+    expect(botPlayer.terraformRating).to.eq(25);
+  });
+
   it('Ruling policy 1: When you take an action that raises TR, you MUST pay 3 M€ per step raised', () => {
     setRulingParty(game, PartyName.REDS, 'rp01');
 
@@ -61,6 +116,19 @@ describe('Reds', () => {
     player.increaseTerraformRating();
     game.deferredActions.runNext();
     expect(player.megaCredits).to.eq(0);
+  });
+
+  it('Ruling policy 1: MarsBot raises its TR without paying', () => {
+    const [game] = testGame(1, {automa: true, expansions: {turmoil: true}});
+    const botPlayer = game.marsBotPlayer!;
+    setRulingParty(game, PartyName.REDS, 'rp01');
+
+    botPlayer.stock.megacredits = 3;
+    botPlayer.setTerraformRating(20);
+    botPlayer.increaseTerraformRating();
+    runAllActions(game);
+    expect(botPlayer.terraformRating).to.eq(21);
+    expect(botPlayer.megaCredits).to.eq(3);
   });
 
   it('Ruling policy 2: When you place a tile, pay 3 M€ or as much as possible', () => {
@@ -91,7 +159,7 @@ describe('Reds', () => {
 
   it('Ruling policy 3: Pay 4 M€ to reduce a non-maxed global parameter 1 step: Moon', () => {
     // Reset the whole game infrastructure to include the Moon
-    [game, player, secondPlayer] = testGame(2, {turmoilExtension: true, moonExpansion: true});
+    [game, player, secondPlayer] = testGame(2, {expansions: {turmoil: true, moon: true}});
     setRulingParty(game, PartyName.REDS, 'rp03');
 
     const redsPolicy = REDS_POLICY_3;

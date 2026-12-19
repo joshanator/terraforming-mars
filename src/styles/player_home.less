@@ -4,7 +4,7 @@
   background: linear-gradient(transparent, #000), url(./assets/stars.jpg);
   background-attachment: fixed;
 
-  > div:not([class]), > div:not([class]) > div.player_home_block:first-child {
+  > div:not([class]), > div:not([class]) > div.player-home-block:first-child {
     > a:after {
       content: '🔗';
       border-radius: 32px;
@@ -21,8 +21,45 @@
   }
 }
 
-.terraformed {
-  background: linear-gradient(transparent, #e28c22, transparent);
+// On phones and tablets a background-attachment: fixed background repaints the whole page
+// on every scroll frame, which crawls once the page holds a few dozen cards.
+// A fixed element behind the page doesn't. Width can't tell phones apart here
+// because the game page sets a 1260px viewport.
+@media (hover: none) and (pointer: coarse) {
+  #player-home, #spectator-home {
+    background: none;
+
+    &::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background: linear-gradient(transparent, #000), url(./assets/stars.jpg);
+    }
+  }
+}
+
+.terraformed-banner {
+  background: linear-gradient(to right, #e28c22, #ffcc64, #e28c22);
+  color: #000;
+  text-align: center;
+  padding: 12px;
+  font-size: 24px;
+  font-family: Prototype, Ubuntu, Sans-Serif;
+  font-weight: bold;
+  text-transform: uppercase;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6);
+  z-index: 100;
+  position: relative;
+  border-bottom: 2px solid #805700;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.terraformed-banner--animated {
+  animation: slide-down 0.6s ease-out;
 }
 
 @keyframes slide-down {
@@ -32,10 +69,10 @@
 
 // text shadows
 each(@players, {
-@c: ~"player_@{value}";
-.player_shadow_color_@{value} {
-  text-shadow: -1px -1px 6px @@c, 1px 1px 1px #333a;
-}
+  @c: ~"player_@{value}";
+  .player-shadow-color-@{value} {
+    text-shadow: -1px -1px 6px @@c, 1px 1px 1px #333a;
+  }
 })
 
 .game-title {
@@ -45,89 +82,6 @@ each(@players, {
 .tag-overview-cont {
   .accordion-body {
     overflow-x: auto;
-  }
-}
-
-.tags-grid {
-  display: grid;
-  grid-template-columns: max-content repeat(20, 50px);
-
-  row-gap: 10px;
-  margin-top: 10px;
-
-  &.hide-colony-count {
-    grid-template-columns: max-content repeat(19, 50px);
-  }
-
-  &.hide-influence-count {
-    grid-template-columns: max-content repeat(19, 50px);
-  }
-
-  &.hide-colony-influence-counts {
-    grid-template-columns: max-content repeat(18, 50px);
-  }
-
-  .hide_tag {
-    visibility: hidden;
-  }
-
-  .grid_end {
-    border-top-right-radius: 4px;
-    border-bottom-right-radius: 4px;
-  }
-
-  .highlighter_box {
-    border-top-right-radius: 0;
-    border-bottom-right-radius: 0;
-  }
-
-  .grid-item {
-    text-align: center;
-  }
-
-  each(@players, {
-  @v: ~"player_@{value}_tag_bg";
-  .grid-item.player_tag_bg_color_@{value} {
-    background-color: @@v;
-  }
-})
-  .city-count {
-    background: url(./assets/icon_city.png) center no-repeat;
-    filter: invert(100%) contrast(200%);
-  }
-
-  .colony-count {
-    background: url(./assets/icon_colony.png) center no-repeat;
-    background-size: 24px;
-  }
-
-  .influence-count {
-    background: url(./assets/icon_influence.png) center no-repeat;
-    filter: invert(100%) contrast(200%);
-    background-size: 28px;
-  }
-
-  .card-count {
-    background: url(./assets/preferences_cards.png) center no-repeat;
-  }
-
-  .vp-count {
-    background-image: url(./assets/board/mars.png);
-    background-size: 65px;
-    background-position: center;
-
-    line-height: 1.7;
-    text-align: center;
-
-    color: black;
-    font-weight: bold;
-    text-shadow: 0 0 5px darkorange;
-  }
-
-  .player_name_cont {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
   }
 }
 
@@ -332,29 +286,7 @@ each(@players, {
   margin-top: 11px;
 }
 
-.icon-vp {
-  text-shadow: 0 0 5px darkorange;
-  color: #000;
-  width: 60px;
-  height: 60px;
-  line-height: 60px;
-  font-size: 28px;
-  background-image: url(./assets/board/mars.png);
-  background-size: 120px 120px;
-  background-position: 88px 92px;
-  border-top: 5px solid #bb8760;
-  border-left: 5px solid #bb8760;
-  border-bottom: 5px solid #744631;
-  border-right: 5px solid #744631;
-}
-
-.player_home_block--resources {
-  position: sticky;
-  top: -13px;
-  z-index: 20;
-}
-
-.player_home_anchor {
+.player-home-anchor {
   position: relative;
   top: -100px;
   visibility: hidden;
@@ -365,49 +297,33 @@ each(@players, {
   scroll-margin-top: 70px;
 }
 
-.highlighter_box {
+.highlighter-box {
   text-shadow: 1px 1px 1px @grey_900, -1px -1px 1px #666;
   padding: 1px 10px;
   border-radius: 4px;
 }
 
-.help_tip {
-  color: #aaa;
-  font-size: smaller;
-  text-shadow: none;
-  font-family: Ubuntu, sans-serif;
-}
-
-.player_home_block {
+.player-home-block {
   margin-bottom: 20px;
 
   .accordion-header {
     display: inline-block;
   }
 
-  .player_item {
+  .player-item {
     display: inline-block;
     vertical-align: middle;
     white-space: nowrap;
     margin-right: 15px;
   }
 
-  .player_name {
+  .player-name {
     text-shadow: 1px 1px 1px @grey_900, -1px -1px 2px #666;
     padding: 2px 5px;
     border-radius: 4px;
   }
 
-  .tags_cont {
-    display: inline-block;
-    vertical-align: top;
-
-    .player_name_cont {
-      text-align: left;
-    }
-  }
-
-  .player_name_cont {
+  .player-name-cont {
     text-align: center;
     width: 150px;
     overflow: hidden;
@@ -416,38 +332,17 @@ each(@players, {
     display: inline-block;
     vertical-align: middle;
 
-    .player_number {
+    .player-number {
       margin-right: 5px;
       text-shadow: 1px 1px 1px @grey_900, -1px -1px 1px #666;
     }
-
-    .corporation-name-cont {
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-
-      .corporation-name {
-        font-size: 16px;
-      }
-    }
   }
-  .pin_icon {
-    width: 40px;
-    height: 40px;
-  }
-  .player_pin {
-    cursor: pointer;
-    vertical-align: middle;
-    display: inline-block;
-    width: 40px;
-    height: 40px;
-  }
-  .other_player {
+  .other-player {
     display: flex;
     flex-wrap: wrap;
   }
 
-  .player_separator {
+  .player-separator {
     display: inline-block;
     vertical-align: top;
     font-size: 20px;
@@ -455,14 +350,14 @@ each(@players, {
     color: #7e7c7c;
   }
 
-  .player_is_active {
+  .player-is-active {
     box-shadow: -1px -1px 5px #f80, 1px 1px 5px #f80;
     scale: 1.2;
     border: 2px solid #fff;
   }
 }
 
-.milestones_cont, .awards_cont {
+.milestones-cont, .awards-cont {
   vertical-align: top;
 }
 
@@ -539,6 +434,14 @@ each(@players, {
       text-align: center;
       font-weight: bold;
       border-radius: 10px 10px 0 0;
+
+      // The name is sized by measuring the rendered text (see fitText). The
+      // measurement needs the name in a block that spans the medal's width, so
+      // overflow from a too-long word is detectable; otherwise an inline span
+      // just grows to fit and never reports overflow.
+      & > span {
+        display: block;
+      }
     }
 
     .claimable {
@@ -564,20 +467,20 @@ each(@players, {
 
       lunar-magnate, lunarchitect, full-moon, one-giant-step,
 
-      economizer, pioneer, land-specialist, martian,
+      economizer, land-specialist, martian,
       cosmic-settler, botanist, promoter, zoologist, a-manufacturer,
 
       v-electrician, v-spacefarer, smith, tradesman, irrigator, capitalist,
-      forecaster, edgedancer, visionary, naturalist, voyager,
+      forecaster, visionary, naturalist, voyager,
 
       rugged, purifier,
 
       agronomist, engineer, farmer,
 
-      colonizer, minimalist, terran, tropicalist,
+      minimalist, terran, tropicalist,
       curator, tourist, a-engineer, a-zoologist,
 
-      t-collector, firestarter, terra-pioneer, spacefarer, gambler,
+      t-collector, firestarter, terra-pioneer, t-spacefarer, gambler,
       biologist, t-politician, urbanist, warmonger,
       incorporator, manufacturer, politician,
 
@@ -591,15 +494,16 @@ each(@players, {
 
       architect, c-forester, coastguard,
 
-      builder7, legend4, pioneer4, metallurgist, spacefarer4, tactician4,
+      builder7, legend4, pioneer, metallurgist, spacefarer, tactician4,
       terraformer29, terran5, trader, tycoon10, suburbian, briber, merchant,
+
+      // Amazonis Planitia milestone/award additions.
+      merchant3, innovator, physicist,
     ;
     each(@ma-name, {
-    .ma-name--@{value} {
-      background-image: url("assets/ma/@{value}.png");
-      // Images are expected to be 140px x 83px
-      // background-size: 200px;
-      // background-position: -30px -5px;
+      .ma-name--@{value} {
+        // Images are expected to be 140px x 83px
+        background-image: url("assets/ma/@{value}.png");
       }
     })
 
@@ -665,16 +569,7 @@ each(@players, {
   text-align: center;
 }
 
-.active-award-or-milestone {
-  color: #000;
-  text-transform: uppercase;
-  background: #c2c2c2;
-  padding: 3px 30px 2px 7px;
-  font-size: 15px;
-  font-weight: bold;
-}
-
-.player_home_block--setup {
+.player-home-block--setup {
   .wf-action {
     margin: 20px 0 40px;
     text-align: center;
@@ -694,15 +589,15 @@ each(@players, {
   }
 }
 
-.player_home_colony_cont {
+.player-home-colony-cont {
   margin: 0 auto;
 
-  .player_home_colony {
+  .player-home-colony {
     display: inline-block;
     vertical-align: top;
     margin: 0px 0px 10px 0px;
   }
-  .inactiveColony {
+  .inactive-colony {
     transform: scale(.9);
     opacity: .7;
   }
@@ -712,7 +607,7 @@ each(@players, {
   margin-bottom: 25px;
   margin-top: -25px;
 
-  .small_colony {
+  .small-colony {
     transform:scale(.5);
     width: 220px;
     height: 150px;
@@ -769,9 +664,17 @@ each(@players, {
   &.colonies-fleet-pink {
     background-position: -490px 0;
   }
+
+  &.colonies-fleet-turquoise {
+    background: url(./assets/player_colors_extra.png) 0 0 no-repeat;
+  }
+
+  &.colonies-fleet-clear {
+    background: url(./assets/player_colors_extra.png) -70px 0 no-repeat;
+  }
 }
 
-.player_home_block--underground-tokens {
+.player-home-block--underground-tokens {
   height: 50px;
 }
 
@@ -837,11 +740,8 @@ each(@players, {
     }
   }
 
-  .player-status, .player-info-top {
+  .player-status {
     display: none !important;
-  }
-  .player-info-bottom {
-    background: @grey_850 !important;
   }
 
   .player-info {
@@ -885,6 +785,13 @@ each(@players, {
     font-weight: bold;
     margin-top: 12px;
     font-size: 16px;
+  }
+
+  .card-sort-buttons {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 10px 0 0 10px;
   }
 }
 
@@ -940,7 +847,7 @@ each(@players, {
 }
 
 .select-initial-cards {
-  .megacredits {
+  .starting-megacredits {
     display: inline-block;
     font-size: 26px;
     width: 50px;

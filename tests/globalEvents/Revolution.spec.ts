@@ -16,7 +16,7 @@ describe('Revolution', () => {
 
   beforeEach(() => {
     card = new Revolution();
-    [game, player, player2] = testGame(2, {turmoilExtension: true});
+    [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
     turmoil = game.turmoil!;
     turmoil.chairman = player2;
     turmoil.dominantParty = new Kelvinists();
@@ -28,7 +28,7 @@ describe('Revolution', () => {
     player.playedCards.push(new Sponsors());
     player2.playedCards.push(new Sponsors());
 
-    card.resolve(game, turmoil);
+    card.resolve(game);
     expect(player.terraformRating).to.eq(19);
     expect(player2.terraformRating).to.eq(18);
   });
@@ -36,7 +36,7 @@ describe('Revolution', () => {
   it('doesn not reduce TR for players with 0 Earth tags + influence', () => {
     player2.playedCards.push(new Sponsors());
 
-    card.resolve(game, turmoil);
+    card.resolve(game);
     expect(player.terraformRating).to.eq(20);
     expect(player2.terraformRating).to.eq(18);
   });

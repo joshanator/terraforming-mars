@@ -48,15 +48,15 @@ export function maxOutOceans(player: IPlayer, toValue: number = constants.MAX_OC
 }
 
 export function setTemperature(game: IGame, temperature: number) {
-  (game as any).temperature = temperature;
+  Reflect.set(game, 'temperature', temperature);
 }
 
 export function setOxygenLevel(game: IGame, oxygenLevel: number) {
-  (game as any).oxygenLevel = oxygenLevel;
+  Reflect.set(game, 'oxygenLevel', oxygenLevel);
 }
 
 export function setVenusScaleLevel(game: IGame, venusScaleLevel: number) {
-  (game as any).venusScaleLevel = venusScaleLevel;
+  Reflect.set(game, 'venusScaleLevel', venusScaleLevel);
 }
 
 export function addGreenery(player: IPlayer, spaceId?: SpaceId): Space {
@@ -99,16 +99,11 @@ export function setRulingParty(game: IGame, partyName: PartyName, policyId?: Pol
 
 // Just shortcuts to some often called methods
 // related to the deferred actions queue
-export function runAllActions(game: IGame) {
-  game.deferredActions.runAll(() => {});
+export function runAllActions(game: IGame): void {
+  game.drainQueue(() => {});
 }
 
-export function runNextAction(game: IGame) {
-  const action = game.deferredActions.pop();
-  return action?.execute();
-}
-
-export function forceGenerationEnd(game: IGame) {
+export function forceGenerationEnd(game: IGame): void {
   while (game.deferredActions.pop() !== undefined) { /* empty */ }
   game.playersInGenerationOrder.forEach((player) => player.pass());
   game.playerIsFinishedTakingActions();
@@ -119,7 +114,7 @@ export function formatMessage(message: Message | string): string {
   if (typeof message === 'string') {
     return message;
   }
-  const text = Log.applyData(message, (datum) => datum.value.toString());
+  const text = Log.applyData(message, (datum) => Log.shortcode(datum) ?? datum.value.toString());
   const prefix = (message instanceof LogMessage && message.playerId) ?
     `(${message.playerId}): ` : '';
   return prefix + text;
@@ -128,7 +123,7 @@ export function formatMessage(message: Message | string): string {
 /**
  * Run a few tests to see that a canPlay or canAct behaves correctly in the face of reds costs.
  *
- * @param cb the code to invoke that indicates wheter the action can be taken.
+ * @param cb the code to invoke that indicates whether the action can be taken.
  * @param player player taking the action
  * @param initialMegacredits starting money
  * @param passingDelta additional money required to take this action when Reds are in power.. Typically a multiple of 3
@@ -193,6 +188,12 @@ class FakeCard implements IProjectCard {
   public metadata = {};
   public resourceCount = 0;
   public tilesBuilt = [];
+  public addWarning(warning: Warning): void {
+    this.warnings.add(warning);
+  }
+  public clearWarnings(): void {
+    this.warnings.clear();
+  }
 }
 
 export function fakeCard(attrs: Partial<IProjectCard> = {}): IProjectCard {
@@ -246,7 +247,7 @@ export function churn(pi: PlayerInput | (() => PlayerInput | undefined) | undefi
  * Get the PlayerInput a player is waiting for. Expect it to be of type `klass` and call `f` with it.
  * Afterwards, call any additional callback.
  */
-export function doWait<T>(player: TestPlayer, klass: new (...args: any[]) => T, f: (waitingFor: T) => void) {
+export function doWait<T, A extends unknown[]>(player: TestPlayer, klass: new (...args: A) => T, f: (waitingFor: T) => void) {
   const [waitingFor, cb] = player.popWaitingFor2();
   f(cast(waitingFor, klass));
   cb?.();

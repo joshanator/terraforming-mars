@@ -10,6 +10,7 @@ import {message} from '../logs/MessageBuilder';
 import {Message} from '../../common/logs/Message';
 import {ProfileManager} from '../roguelike/ProfileManager';
 import {CardName} from '../../common/cards/CardName';
+import {Aerotech} from '../cards/community/Aerotech';
 
 export const LogType = {
   DREW: 'drew',
@@ -42,10 +43,11 @@ export class ChooseCards extends DeferredAction {
     let max = options.keepMax || cards.length;
     let msg: string | Message = message('Select ${0} card(s) to keep', (b) => b.number(max));
     if (options.paying) {
-      const spendableMegacredits = this.player.spendableMegacredits();
-      const freeCardsInOffer = countFreeDeckPurchaseCards(player, cards);
-      const affordablePaidCards = Math.floor(spendableMegacredits / this.player.cardCost);
-      max = Math.min(max, freeCardsInOffer + affordablePaidCards);
+      if (player.cardCost > 0) {
+        const freeCardsInOffer = countFreeDeckPurchaseCards(player, cards);
+        const affordablePaidCards = Math.floor(player.spendableMegacredits() / player.cardCost);
+        max = Math.min(max, freeCardsInOffer + affordablePaidCards);
+      }
       if (max === 0) {
         msg = 'You cannot afford any cards';
       } else if (max < this.cards.length) {
@@ -107,6 +109,9 @@ function countPaidDeckPurchaseCards(player: IPlayer, cards: ReadonlyArray<IProje
   return cards.filter((card) => !isFreeDeckPurchase(player, card.name)).length;
 }
 
+/**
+ * Adds `cards` to the player's hand, discards `discards` to the project deck, and logs the outcome per `logType`.
+ */
 export function keep(player: IPlayer, cards: ReadonlyArray<IProjectCard>, discards: ReadonlyArray<IProjectCard>, logType: LogType = LogType.DREW): void {
   player.cardsInHand.push(...cards);
   player.game.projectDeck.discard(...discards);
@@ -125,7 +130,14 @@ export function keep(player: IPlayer, cards: ReadonlyArray<IProjectCard>, discar
   case LogType.DREW:
   case LogType.BOUGHT:
     player.game.log('${0} ${1} ${2} card(s)', (b) => b.player(player).string(logType).number(cards.length));
-    LogHelper.logDrawnCards(player, cards, /* privateMessage */ true);
+    if (logType === LogType.BOUGHT) {
+      if (cards.length > 0) {
+        player.game.log('You bought ${0}', (b) => b.cards(cards), {reservedFor: player});
+      }
+    } else {
+      LogHelper.logDrawnCards(player, cards, /* privateMessage */ true);
+    }
     break;
   }
+  Aerotech.onDrawCards(player, cards, discards);
 }

@@ -2,7 +2,7 @@
   <div class="card-item-container">
     <div class="card-res-amount" v-if="item.showDigit">{{ amountAbs }}</div>
     <div :class="componentClasses" v-for="index in itemsToShow" v-html="itemHtmlContent" :key="index"></div>
-    <div class="card-over" v-if="item.over !== undefined">over {{item.over}}</div>
+    <div class="card-over" v-if="item.over !== undefined">over {{ item.over }}</div>
   </div>
 </template>
 
@@ -16,17 +16,18 @@ import {Tag} from '@/common/cards/Tag';
 import {ICardRenderItem, isICardRenderItem} from '@/common/cards/render/Types';
 import {cardResourceCSS} from '../common/cardResources';
 
+// Secondary icons that are resources, not tags.
+const secondaryResourceClasses: Partial<Record<Tag | AltSecondaryTag, string>> = {
+  [AltSecondaryTag.FLOATER]: 'card-icon-resource--floater',
+  [AltSecondaryTag.WILD_RESOURCE]: 'card-icon-resource--wild',
+};
+
 export default defineComponent({
   name: 'CardRenderItemComponent',
   props: {
     item: {
       type: Object as () => ICardRenderItem,
       required: true,
-    },
-  },
-  methods: {
-    sized(clazz: string, size: string | undefined) {
-      return size !== undefined ? `${clazz}--${size}` : clazz;
     },
   },
   computed: {
@@ -43,11 +44,11 @@ export default defineComponent({
       if (this.item.tag === undefined) {
         return '';
       }
-      return 'card-tag-' + this.item.tag.toLowerCase().replaceAll(' ', '-');
+      return 'tag-' + this.item.tag.toLowerCase().replaceAll(' ', '-');
     },
     tagSizeClass(): string {
       if (this.item.size !== undefined) {
-        return 'card-tag-size--' + this.item.size;
+        return 'tag-size--' + this.item.size;
       }
       return '';
     },
@@ -96,6 +97,12 @@ export default defineComponent({
         }
       }
       return classes;
+    },
+    tileSizeClass(): string {
+      const size = this.item.size ?? Size.MEDIUM;
+      const tileSizeClass = `tile-size--${size}`;
+      const secondaryTag = this.item.secondaryTag || (this.item.type === CardRenderItemType.MOON_MINING_RATE || this.item.type === CardRenderItemType.MOON_LOGISTIC_RATE || this.item.type === CardRenderItemType.MOON_HABITAT_RATE);
+      return secondaryTag ? `tile-size--${size}-square` : tileSizeClass;
     },
     componentClassArray(): Array<string> {
       let cardResource = 'card-resource';
@@ -167,7 +174,6 @@ export default defineComponent({
           return ['card-resource-trade'];
         }
       case CardRenderItemType.COLONIES:
-        // TODO (chosta): think about an abstraction for item size
         if (this.item.size === Size.SMALL) {
           return ['card-resource-colony', 'card-resource-colony--S'];
         } else {
@@ -189,39 +195,29 @@ export default defineComponent({
       case CardRenderItemType.NO_TAGS:
         return ['card-resource-tag', 'card-no-tags'];
       case CardRenderItemType.EMPTY_TAG:
-        return ['card-resource-tag', 'card-tag-empty'];
+        return ['card-resource-tag', 'tag-empty'];
       case CardRenderItemType.CITY:
-        return ['card-tile', `city-tile--${this.item.size}`];
+        return ['card-tile', 'city-tile', this.tileSizeClass];
       case CardRenderItemType.GREENERY:
-        if (this.item.secondaryTag === AltSecondaryTag.OXYGEN) {
-          return ['card-tile', `greenery-tile-oxygen--${this.item.size}`];
-        } else {
-          return ['card-tile', `greenery-tile--${this.item.size}`];
-        }
+        return [
+          'card-tile',
+          this.item.secondaryTag === AltSecondaryTag.OXYGEN ? 'greenery-tile-oxygen' : 'greenery-tile',
+          this.tileSizeClass];
       case CardRenderItemType.EMPTY_TILE:
-        if (this.item.size !== undefined) {
-          return ['card-tile-ares', `board-space-tile--empty-tile--${this.item.size}`];
-        } else {
-          return ['card-tile-ares'];
-        }
+        return ['card-tile', 'empty-tile', this.tileSizeClass];
       case CardRenderItemType.EMPTY_TILE_GOLDEN:
         return ['card-tile-ares', 'board-space-tile--adjacency-tile'];
       case CardRenderItemType.EMPTY_TILE_SPECIAL:
-        if (this.item.size !== undefined) {
-          return ['card-tile', `special-tile--${this.item.size}`];
-        } else {
-          return ['card-tile', 'special-tile'];
-        }
+        return ['card-tile', 'special-tile', this.tileSizeClass];
       case CardRenderItemType.CITY_OR_SPECIAL_TILE:
-        return ['card-tile', 'city-or-special-tile'];
+        return ['card-tile', 'city-or-special-tile', this.tileSizeClass];
       case CardRenderItemType.COMMUNITY:
         return [cardResource, 'card-resource-community'];
       case CardRenderItemType.MOON_HABITAT:
-        if (this.item.secondaryTag === AltSecondaryTag.MOON_HABITAT_RATE) {
-          return [this.sized('card-tile-lunar-habitat-rate', this.item.size)];
-        } else {
-          return [this.sized('card-tile-lunar-habitat', this.item.size)];
-        }
+        return [
+          'card-tile',
+          this.item.secondaryTag === AltSecondaryTag.MOON_HABITAT_RATE ? 'card-tile-lunar-habitat-rate' : 'card-tile-lunar-habitat',
+          this.tileSizeClass];
       case CardRenderItemType.GLOBAL_EVENT:
         return ['turmoil-global-event'];
       case CardRenderItemType.POLICY:
@@ -237,41 +233,23 @@ export default defineComponent({
       case CardRenderItemType.ADJACENCY_BONUS:
         return ['card-adjacency-bonus'];
       case CardRenderItemType.HAZARD_TILE:
-        if (this.item.size !== undefined && this.item.size !== Size.MEDIUM) {
-          return [`card-hazard-tile--${this.item.size}`];
-        } else {
-          return ['card-hazard-tile'];
-        }
+        return ['card-hazard-tile', this.tileSizeClass];
       case CardRenderItemType.MOON_HABITAT_RATE:
-        if (this.item.size !== undefined) {
-          return ['card-habitat-rate', `card-habitat-rate--${this.item.size}`];
-        } else {
-          return ['card-habitat-rate'];
-        }
+        return ['card-habitat-rate', this.tileSizeClass];
       case CardRenderItemType.MOON_MINE:
-        if (this.item.secondaryTag === AltSecondaryTag.MOON_MINING_RATE) {
-          return [this.sized('card-tile-lunar-mine-rate', this.item.size)];
-        } else {
-          return [this.sized('card-tile-lunar-mine', this.item.size)];
-        }
+        return [
+          'card-tile',
+          this.item.secondaryTag === AltSecondaryTag.MOON_MINING_RATE ? 'card-tile-lunar-mine-rate' : 'card-tile-lunar-mine',
+          this.tileSizeClass];
       case CardRenderItemType.MOON_MINING_RATE:
-        if (this.item.size !== undefined) {
-          return ['card-mining-rate', `card-mining-rate--${this.item.size}`];
-        } else {
-          return ['card-mining-rate'];
-        }
+        return ['card-mining-rate', this.tileSizeClass];
       case CardRenderItemType.MOON_ROAD:
-        if (this.item.secondaryTag === AltSecondaryTag.MOON_LOGISTIC_RATE) {
-          return [this.sized('card-tile-lunar-road-rate', this.item.size)];
-        } else {
-          return [this.sized('card-tile-lunar-road', this.item.size)];
-        }
+        return [
+          'card-tile',
+          this.item.secondaryTag === AltSecondaryTag.MOON_LOGISTIC_RATE ? 'card-tile-lunar-road-rate' : 'card-tile-lunar-road',
+          this.tileSizeClass];
       case CardRenderItemType.MOON_LOGISTIC_RATE:
-        if (this.item.size !== undefined) {
-          return ['card-logistic-rate', `card-logistic-rate--${this.item.size}`];
-        } else {
-          return ['card-logistic-rate'];
-        }
+        return ['card-logistic-rate', this.tileSizeClass];
       case CardRenderItemType.PLANETARY_TRACK:
         return ['card-planetary-track'];
       case CardRenderItemType.CATHEDRAL:
@@ -303,7 +281,7 @@ export default defineComponent({
       }
     },
     amountAbs(): number {
-      return this.item.amountInside ? 1 : Math.abs(this.item.amount);
+      return this.item.amountInside ? 1 : Math.abs(this.item.amount ?? 1);
     },
     itemsToShow(): number {
       return this.item.showDigit ? 1 : this.amountAbs;
@@ -316,12 +294,12 @@ export default defineComponent({
         if (this.item.innerText) {
           result += this.item.innerText;
         } else if (this.item.amountInside) {
-          if (this.item.amount !== 0) {
+          if (this.item.amount) {
             result += this.item.amount.toString();
           }
 
           if (this.item.clone) {
-            result += '<div style="-webkit-filter: greyscale(100%);filter: grayscale(100%)">🪐</div>';
+            result += '<div style="filter: grayscale(100%)">🪐</div>';
           }
         }
       }
@@ -335,10 +313,17 @@ export default defineComponent({
       // Oxygen is handled specially separately.
       const secondaryTag = this.item.secondaryTag;
       if (secondaryTag !== undefined && !previouslyRendered.includes(secondaryTag)) {
-        result += '<div class="card-icon card-tag-' + secondaryTag + '"></div>';
+        const secondaryClass = secondaryResourceClasses[secondaryTag] ?? 'tag-' + secondaryTag;
+        result += '<div class="card-icon ' + secondaryClass + '"></div>';
       }
       if (this.item.isPlate || this.item.text !== undefined) {
+        if (this.item.inParens) {
+          result += '(';
+        }
         result += this.item.text || 'n/a';
+        if (this.item.inParens) {
+          result += ')';
+        }
       }
       if (this.item.type === CardRenderItemType.MULTIPLIER_WHITE) {
         result = 'X';
@@ -378,7 +363,6 @@ export default defineComponent({
       if (this.item.type === CardRenderItemType.MEGACREDITS && this.item.amount === undefined) {
         result = '?';
       }
-      // TODO(chosta): abstract once another case of cancel (X) on top of an item is needed
       if (this.item.cancelled === true) {
         switch (this.item.type) {
         case CardRenderItemType.TR:

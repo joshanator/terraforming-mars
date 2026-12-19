@@ -10,6 +10,7 @@ import {SELECT_CORPORATION_TITLE, SELECT_PROJECTS_TITLE} from '@/common/inputs/S
 import {PlayerViewModel, PublicPlayerModel} from '@/common/models/PlayerModel';
 import {PartyName} from '@/common/turmoil/PartyName';
 import {RecursivePartial} from '@/common/utils/utils';
+import {asComplete} from './utils/models';
 
 describe('PlayerInputFactory', () => {
   it('AndOptions', async () => {
@@ -131,7 +132,7 @@ describe('PlayerInputFactory', () => {
     const wrapper = mount(PlayerInputFactory, {
       ...globalConfig,
       props: {
-        playerView: playerView,
+        playerView: asComplete(playerView),
         playerinput: {
           type: 'option',
           title: 'test',
@@ -144,7 +145,7 @@ describe('PlayerInputFactory', () => {
         showtitle: true,
       },
     });
-    (wrapper.vm as any).saveData();
+    wrapper.vm.saveData();
     expect(saved).to.be.true;
   });
 
@@ -167,7 +168,7 @@ describe('PlayerInputFactory', () => {
     const wrapper = mount(PlayerInputFactory, {
       ...globalConfig,
       props: {
-        playerView: playerView,
+        playerView: asComplete(playerView),
         playerinput: {
           type: 'option',
           title: 'test',
@@ -178,7 +179,7 @@ describe('PlayerInputFactory', () => {
         showtitle: true,
       },
     });
-    expect((wrapper.vm as any).canSave()).to.be.true;
+    expect(wrapper.vm.canSave()).to.be.true;
   });
 
   it('ShiftAresGlobalParameters', async () => {
@@ -231,8 +232,8 @@ function runTest(playerInput: Partial<PlayerInputModel>) {
     },
     props: {
       players: [],
-      playerView: playerView,
-      playerinput: fullInput,
+      playerView: asComplete(playerView),
+      playerinput: asComplete<PlayerInputModel>(fullInput),
       onsave: () => {
       },
       showsave: true,
@@ -240,5 +241,5 @@ function runTest(playerInput: Partial<PlayerInputModel>) {
     },
   });
   expect(component).not.is.undefined;
-  expect((component.vm as any).$refs.childInput.saveData).not.is.undefined;
+  expect(component.vm.typedRefs.childInput.saveData).not.is.undefined;
 }

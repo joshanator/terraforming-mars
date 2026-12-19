@@ -23,7 +23,7 @@
                 class="delta-project-board__cube"
               ></i>
               <div
-                v-for="n in emptySlotsStart()"
+                v-for="n in emptySlotsStart"
                 :key="'empty-start-' + n"
                 class="delta-project-board__slot"
               ></div>
@@ -81,33 +81,33 @@ const STEPS: ReadonlyArray<DeltaBoardStep> = [
     tag: Tag.BUILDING,
     dynamicSlots: true,
     rewardIcons: [
-      {cssClass: 'resource_icon resource_icon--steel'},
-      {cssClass: 'resource_icon resource_icon--steel'},
+      {cssClass: 'resource-icon resource-icon--steel'},
+      {cssClass: 'resource-icon resource-icon--steel'},
       {cssClass: '', or: true},
-      {cssClass: 'resource_icon resource_icon--plants'},
-      {cssClass: 'resource_icon resource_icon--plants'},
+      {cssClass: 'resource-icon resource-icon--plants'},
+      {cssClass: 'resource-icon resource-icon--plants'},
     ],
   },
   {
     tag: Tag.POWER,
     dynamicSlots: true,
     rewardIcons: [
-      {cssClass: 'resource_icon resource_icon--energy', production: true},
+      {cssClass: 'resource-icon resource-icon--energy', production: true},
       {cssClass: '', or: true},
-      {cssClass: 'resource_icon resource_icon--heat', production: true},
+      {cssClass: 'resource-icon resource-icon--heat', production: true},
     ],
   },
   {
     tag: Tag.EARTH,
     dynamicSlots: true,
     rewardIcons: [
-      {cssClass: 'resource money', production: true, text: '2'},
+      {cssClass: 'resource megacredits', production: true, text: '2'},
     ],
   },
   {
     tag: Tag.SPACE,
     dynamicSlots: true,
-    rewardIcons: [{cssClass: 'resource_icon resource_icon--titanium', production: true}],
+    rewardIcons: [{cssClass: 'resource-icon resource-icon--titanium', production: true}],
   },
   {
     tag: Tag.SCIENCE,
@@ -123,7 +123,7 @@ const STEPS: ReadonlyArray<DeltaBoardStep> = [
     tag: Tag.PLANT,
     dynamicSlots: true,
     rewardIcons: [
-      {cssClass: 'resource_icon resource_icon--plants'},
+      {cssClass: 'resource-icon resource-icon--plants'},
       {cssClass: '', separator: true},
       {cssClass: 'resource-tag tag-plant delta-project-board__reward-tag'},
     ],
@@ -172,6 +172,12 @@ export default defineComponent({
       steps: STEPS,
     };
   },
+  computed: {
+    emptySlotsStart(): number {
+      const occupied = this.playersAtPosition(0).length;
+      return Math.max(0, this.players.length - occupied);
+    },
+  },
   methods: {
     cubeCss(color: Color): string {
       const css = 'board-cube board-cube--' + color;
@@ -190,10 +196,6 @@ export default defineComponent({
       const occupied = this.playersAtPosition(position).length;
       const minSlots = step.dynamicSlots ? this.players.length : 1;
       return Math.max(0, minSlots - occupied);
-    },
-    emptySlotsStart(): number {
-      const occupied = this.playersAtPosition(0).length;
-      return Math.max(0, this.players.length - occupied);
     },
   },
 });
@@ -388,7 +390,7 @@ export default defineComponent({
   filter: none;
 }
 
-.delta-project-board__reward :deep(.resource_icon) {
+.delta-project-board__reward :deep(.resource-icon) {
   display: block;
 }
 

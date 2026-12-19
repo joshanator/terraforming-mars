@@ -75,7 +75,7 @@ describe('SelectInitialCards', () => {
   });
 
   it('Full', () => {
-    const [/* game */, player] = testGame(1, {ceoExtension: true, preludeExtension: true});
+    const [/* game */, player] = testGame(1, {expansions: {ceo: true, prelude: true}});
     player.game.projectDeck.discardPile.length = 0; // Emptying the discard pile, which has 4 cards setting up the solo opponent.
     player.game.corporationDeck.discardPile.length = 0;
     player.dealtCorporationCards = corporationCardsFromJSON([CardName.INVENTRIX, CardName.HELION]);
@@ -110,7 +110,7 @@ describe('SelectInitialCards', () => {
     (ProfileManager.getInstance() as unknown as {profiles: Map<string, unknown>}).profiles.set(profile.id, profile);
 
     player.game.gameOptions.roguelikeProfileId = profile.id;
-    player.game.gameOptions.preludeExtension = false;
+    player.game.gameOptions.expansions.prelude = false;
     player.game.projectDeck.discardPile.length = 0;
     player.game.corporationDeck.discardPile.length = 0;
     player.dealtCorporationCards = corporationCardsFromJSON([CardName.INVENTRIX, CardName.HELION]);
@@ -148,8 +148,9 @@ describe('SelectInitialCards', () => {
     const [/* game */, player] = testGame(1);
     const profile = createProfile('cost-reduction-test');
     const progress = grantCardLevels(createCardProgress(), 3);
-    purchaseCardUpgrade(progress, 'cost_reduction', CardType.ACTIVE);
-    purchaseCardUpgrade(progress, 'cost_reduction', CardType.ACTIVE);
+    const baseCost = newCard(CardName.ANTS).cost!;
+    purchaseCardUpgrade(progress, 'cost_reduction', CardType.ACTIVE, baseCost);
+    purchaseCardUpgrade(progress, 'cost_reduction', CardType.ACTIVE, baseCost);
     setCardProgress(profile, CardName.ANTS, progress);
     (ProfileManager.getInstance() as unknown as {profiles: Map<string, unknown>}).profiles.set(profile.id, profile);
 
@@ -175,7 +176,7 @@ describe('SelectInitialCards', () => {
     (ProfileManager.getInstance() as unknown as {profiles: Map<string, unknown>}).profiles.set(profile.id, profile);
 
     player.game.gameOptions.roguelikeProfileId = profile.id;
-    player.game.gameOptions.preludeExtension = false;
+    player.game.gameOptions.expansions.prelude = false;
     player.dealtCorporationCards = corporationCardsFromJSON([CardName.INVENTRIX]);
     player.dealtProjectCards = cardsFromJSON([CardName.ANTS]);
     player.dealtPreludeCards = preludesFromJSON([
@@ -193,5 +194,44 @@ describe('SelectInitialCards', () => {
       expect(preludeOption!.min).eq(3);
       expect(preludeOption!.max).eq(3);
     }
+  });
+
+  it('A failed selection leaves the hands unchanged', () => {
+    const [/* game */, player] = testGame(1, {expansions: {ceo: true, prelude: true}});
+    player.dealtCorporationCards = corporationCardsFromJSON([CardName.INVENTRIX, CardName.HELION]);
+    player.dealtProjectCards = cardsFromJSON([CardName.ANTS, CardName.BACTOVIRAL_RESEARCH, CardName.COMET_AIMING, CardName.DIRIGIBLES]);
+    player.dealtPreludeCards = preludesFromJSON([CardName.LOAN, CardName.BIOLAB, CardName.DONATION, CardName.SUPPLIER]);
+    player.dealtCeoCards = ceosFromJSON([CardName.ASIMOV, CardName.MUSK]);
+    selectInitialCards = new SelectInitialCards(player, cb);
+
+    // Preludes and CEO are fine, the project card is not: nothing may stay in the hands
+    expect(() => selectInitialCards.process({type: 'initialCards', responses: [
+      {type: 'card', cards: [CardName.INVENTRIX]},
+      {type: 'card', cards: [CardName.LOAN, CardName.BIOLAB]},
+      {type: 'card', cards: [CardName.ASIMOV]},
+      {type: 'card', cards: [CardName.THARSIS_REPUBLIC]},
+    ]}, player)).to.throw(/not found/);
+
+    expect(player.preludeCardsInHand).is.empty;
+    expect(player.ceoCardsInHand.size).eq(0);
+    expect(player.cardsInHand).is.empty;
+  });
+
+  it('Luna Trade Federation may use its starting titanium to keep cards', () => {
+    const projectCards = [
+      CardName.ANTS, CardName.BACTOVIRAL_RESEARCH, CardName.COMET_AIMING, CardName.DIRIGIBLES, CardName.ALGAE,
+      CardName.ARCHAEBACTERIA, CardName.ASTEROID, CardName.BIRDS, CardName.FISH, CardName.PETS,
+    ];
+    player.dealtCorporationCards = corporationCardsFromJSON([CardName.LUNA_TRADE_FEDERATION, CardName.HELION]);
+    player.dealtProjectCards = cardsFromJSON(projectCards);
+    selectInitialCards = new SelectInitialCards(player, cb);
+
+    selectInitialCards.process({type: 'initialCards', responses: [
+      {type: 'card', cards: [CardName.LUNA_TRADE_FEDERATION]},
+      {type: 'card', cards: projectCards},
+    ]}, player);
+
+    expect(corp!.name).eq(CardName.LUNA_TRADE_FEDERATION);
+    expect(player.cardsInHand.map(toName)).to.have.members(projectCards);
   });
 });

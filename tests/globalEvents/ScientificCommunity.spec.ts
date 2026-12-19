@@ -8,7 +8,7 @@ import {testGame} from '../TestingUtils';
 describe('ScientificCommunity', () => {
   it('resolve play', () => {
     const card = new ScientificCommunity();
-    const [game, player, player2] = testGame(2, {turmoilExtension: true});
+    const [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
     player.cardsInHand.push(new Ants());
     player2.cardsInHand.push(new SecurityFleet(), new Ants());
@@ -19,7 +19,7 @@ describe('ScientificCommunity', () => {
     turmoil.dominantParty.delegates.add(player2);
     turmoil.dominantParty.delegates.add(player2);
 
-    card.resolve(game, turmoil);
+    card.resolve(game);
     expect(player.megaCredits).to.eq(1);
     expect(player2.megaCredits).to.eq(5);
   });

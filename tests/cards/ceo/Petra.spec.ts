@@ -24,7 +24,7 @@ describe('Petra', () => {
 
   beforeEach(() => {
     card = new Petra();
-    [game, player] = testGame(2, {ceoExtension: true, turmoilExtension: true});
+    [game, player] = testGame(2, {expansions: {ceo: true, turmoil: true}});
 
     turmoil = game.turmoil!;
     scientists = turmoil.getPartyByName(PartyName.SCIENTISTS)!;
@@ -89,7 +89,7 @@ describe('Petra', () => {
     expect(player.megaCredits).to.eq(15);
 
     // Make sure that the player has the correct amount of spare delegates
-    expect(turmoil.getAvailableDelegateCount(player)).eq(2); // 1 Reserve + 1 Lobby
+    expect(turmoil.delegateReserve.get(player)).eq(2); // 1 Reserve + 1 Lobby
     expect(turmoil.delegateReserve.has(player)).is.true;
     expect(turmoil.chairman).eq(player);
 
@@ -115,7 +115,7 @@ describe('Petra', () => {
 
     // Replace 6 delegates + chairman
     card.action(player);
-    expect(turmoil.getAvailableDelegateCount(player)).eq(0);
+    expect(turmoil.delegateReserve.get(player)).eq(0);
     expect(turmoil.delegateReserve.has(player)).is.false;
     expect(turmoil.chairman).eq(player);
 

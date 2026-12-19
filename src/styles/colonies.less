@@ -9,19 +9,43 @@
 .colony-track-marker {
   background: url(./assets/cube.png);
   position: absolute;
-  margin: 13px 0 0 15px;
+  margin: 10px 0 0 11px;
   top: 0px;
   width: 30px;
   height: 30px;
 }
 
+// Reveals the build bonus beneath the marker while choosing where to build a colony.
+.colony-track-marker--fading {
+  animation: colony-track-marker-fade 4s ease-in-out infinite;
+}
+
+@keyframes colony-track-marker-fade {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .colony-track-marker--fading {
+    animation: none;
+    opacity: 0.4;
+  }
+}
+
 .colony-spaceship {
+  display: flex;
   position: absolute;
   margin-top: 70px;
   margin-left: 250px;
   width: 110px;
   height: 126px;
   transform: scale(1.2);
+
+  // In the rare case there are multiple trade fleets, each ship's image has
+  // transparent padding, so tighten the spacing between ships.
+  .colonies-fleet + .colonies-fleet {
+    margin-left: -20px;
+  }
 }
 
 .colony-card-title-div {
@@ -93,23 +117,6 @@
   height: 47px;
   vertical-align: middle;
   text-shadow: 0 0 5px black;
-}
-.resource-stacked {
-  min-width: 20px;
-  line-height: 18px;
-  position: absolute;
-
-  &.resource-stacked--1 {
-    margin: -60px 0 0 -15px;
-  }
-
-  &.resource-stacked--2 {
-    margin: -60px 0 0 -15px;
-  }
-
-  &.resource-stacked--3 {
-    margin: -60px 0 0 -15px;
-  }
 }
 
 .ocean-tile-colony {
@@ -314,6 +321,9 @@
   color: white;
   background-color: black;
   line-height: 23px;
+  width: 50px;
+  margin-left: 1px;
+  white-space: normal;
 }
 
 .Ceres-background {
@@ -419,12 +429,6 @@
   display: inline-block;
 }
 
-.deimos-colony-bonus-text {
-  position: relative;
-  top: -3px;
-  left: -3px;
-}
-
 .Terra-title {
   text-transform: uppercase;
   background: linear-gradient(to right, #3343d3, transparent);
@@ -440,12 +444,6 @@
 .terra-colony-bonus {
   display: inline-block;
   padding-right: 50px;
-}
-
-.terra-colony-bonus-text {
-  position: relative;
-  top: -3px;
-  left: 43px;
 }
 
 .Kuiper-title {
@@ -469,7 +467,7 @@
   margin-top: 3px;
 }
 
-input[type="radio"]:checked + .colonies.filterDiv {
+input[type="radio"]:checked + .colonies.filter-div {
   box-shadow: inset 0 0 4px 4px #c97e23, 0 0 2px 1px black;
 }
 

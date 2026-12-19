@@ -1,7 +1,7 @@
 {
   "Floyd Continuum": "Floyd kontinuum",
   "Action: Gain 3 M€ per completed terraforming parameter.": "Handling: Få 3 M€ per fullførte terraformingsparameter.",
-  "FAN NOTE: This will apply to Venus but not The Moon.": "Fan notat: Dette gjelder Venus, men ikke Månen.",
+  "Fan expansion note: This will apply to Venus but not The Moon.": "Fan notat: Dette gjelder Venus, men ikke Månen.",
 
   "Martian Lumber Corp": "Mars Trelastselskap",
   "When playing a building tag, plants may be used as 3 M€ each.": "Effekt: Når du spiller et bygningssymbol, kan planter brukes som 3 M€ hver.",
@@ -53,7 +53,7 @@
   "Established Methods": "",
 
   "Astra Mechanica": "",
-  "RETURN UP TO 2 OF YOUR PLAYED EVENT CARDS TO YOUR HAND. THEY MAY NOT BE CARDS THAT PLACE SPECIAL TILES.": "Returner opp til 2 av dine spilte hendelseskort til din hånd. De kan ikke være kort som plasserer spesialbrikker.",
+  "CHOOSE 2 PROJECT CARDS FROM YOUR EVENT PILE AND TAKE THEM TO HAND. THEY MAY NOT BE CARDS THAT PLACE SPECIAL TILES.": "Velg 2 prosjektkort fra din hendelsesbunke og ta dem på hånden. De kan ikke være kort som plasserer spesialbrikker.",
 
   "Aqueduct Systems": "Akveduktsystemer",
   "Requires you have a city next to an ocean. Draw 3 cards with a building tag.": "Krever at du har en by ved siden av en havbrikke. Trekk 3 kort med et bygningssymbol.",
@@ -72,8 +72,7 @@
   "Increase titanium production 2 steps. Gain 3 titanium.": "Øk titanproduksjonen med 2 steg. Få 3 titan.",
 
   "Comet Aiming": "Kometstyring",
-  "Action: Spend 1 titanium to add 1 asteroid resource to ANY CARD.": "Handling: Bruk 1 titan for å legge til 1 asteroideressurs på ET KORT.",
-  "Action: Remove 1 asteroid here to place an ocean.": "Handling: Fjern 1 asteroideressurs her for å plassere en havbrikke.",
+  "Action: Spend 1 titanium to add 1 asteroid resource to ANY CARD, or remove 1 asteroid here to place an ocean.": "Handling: Bruk 1 titan for å legge til 1 asteroideressurs på ET KORT ELLER fjern 1 asteroideressurs her for å plassere en havbrikke.",
 
   "Cutting Edge Technology": "Spydspissteknologi",
   "When playing a card with a requirement, you pay 2 M€ less for it.": "Effekt: Når du spiller et kort med et krav, betaler du 2 M€ mindre for det.",
@@ -82,8 +81,7 @@
   "Requires that a player removed ANOTHER PLAYER's plants this generation. Gain 1 titanium or 2 steel.": "Krever at en spiller fjernet EN ANNEN SPILLERs planter denne generasjonen. Få 1 titan eller 2 stål.",
 
   "Directed Impactors": "Styrte nedslagsobjekter",
-  "Action: Spend 6 M€ to add 1 asteroid to ANY CARD (titanium may be used to pay for this).": "Handling: Bruk 6 M€ for å legge til 1 asteroideressurs på ET VALGFRITT KORT (titan kan brukes til å betale for dette)",
-  "Action: Remove 1 asteroid here to raise temperature 1 step.": "Handling: Fjern 1 asteroideressurs her for å øke temperaturen med 1 trinn.",
+  "Action: Spend 6 M€ to add 1 asteroid to ANY CARD (titanium may be used to pay for this), or remove 1 asteroid here to raise temperature 1 step.": "Handling: Bruk 6 M€ for å legge til 1 asteroideressurs på ET VALGFRITT KORT (titan kan brukes til å betale for dette) ELLER fjern 1 asteroideressurs her for å øke temperaturen med 1 trinn.",
 
   "Field-Capped City": "Feltkappet by",
   "Increase your M€ production 2 steps, increase your energy production 1 step, gain 3 plants, and place a city tile.": "Øk din M€ produksjon med 2 steg, øk din energiproduksjon med 1 steg, få 3 planter og plasser en by-brikke.",
@@ -129,8 +127,6 @@
 
   "Meat Industry": "Kjøttindustri",
   "When you gain an animal to ANY CARD, gain 2 M€.": "Effekt: Når du får et dyr på hvilket som helst kort, få 2 M€.",
-
-  "Decrease your energy production 4 steps and increase your plant production 2 steps. Raise your TR 3 steps and place this tile.": "Senk energiproduksjonen din med 4 og øk planteproduksjonen din med 2. Øk TR med 3 og plasser denne brikken.",
 
   "Orbital Cleanup": "Orbital opprydding",
   "Action: Gain 1 M€ per science tag you have.": "Handling: Få 1 M€ per vitenskapssymbol du har.",
@@ -179,12 +175,9 @@
   "Your titanium resources are worth 1 M€ extra.": "Effekt: Dine titanressurser er verdt 1 M€ mer.",
 
   "Energy Market": "Energimarked",
-  "Action: Spend 2X M€ to gain X energy.": "Handling: Bruk 2X M€ for å få X energi.",
-  "Action: Decrease energy production 1 step to gain 8 M€.": "Handling: Senk energiproduksjonen din med 1 steg for å få 8 M€.",
 
   "Asteroid Rights": "Asteroide-rettigheter",
-  "Action: Spend 1 M€ to add 1 asteroid to ANY card.": "Handling: Bruk 1 M€ for å legge til 1 asteroideressurs på ET KORT.",
-  "Action: Spend 1 asteroid here to increase M€ production 1 step OR gain 2 titanium.": "Handling: Bruk 1 asteroideressurs her for å øke M€ produksjonen med 1 steg ELLER få 2 titan.",
+  "Action: Spend 1 M€ to add 1 asteroid to ANY card OR spend 1 asteroid here to increase M€ production 1 step OR gain 2 titanium.": "Handling: Bruk 1 M€ for å legge til 1 asteroideressurs på ET KORT ELLER bruk 1 asteroideressurs her for å øke M€ produksjonen med 1 steg ELLER få 2 titan.",
   "Add 2 asteroids to this card.": "Legg til 2 asteroideressurser på dette kortet.",
 
   "Stanford Torus": "",
@@ -193,7 +186,6 @@
   "Requires 4 ocean tiles. Increase your energy production 2 steps. Place this tile ADJACENT TO an ocean tile.": "Krever 4 hav. Øk din energiproduksjon med 2 steg. Plasser denne brikken inntil et hav.",
 
 
-  "Requires 8 oceans. 1 VP for each animal on this card.": "Krever 8 hav. 1 SP per dyr på dette kortet.",
   "Action: Spend 2X M€ to gain X energy, or decrease energy production 1 step to gain 8 M€.": "Handling: Bruk 2X M€ for å få X energi, eller senk energiproduksjonen din med 1 steg for å få 8 M€.",
 
   "Bactoviral Research": "Baktoviral forskning",

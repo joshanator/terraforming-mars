@@ -18,6 +18,7 @@ import {PartyName} from '../../../src/common/turmoil/PartyName';
 import {MAX_TEMPERATURE, MAX_OXYGEN_LEVEL} from '../../../src/common/constants';
 import {OrOptions} from '../../../src/server/inputs/OrOptions';
 import {cast} from '../../../src/common/utils/utils';
+import {SelectResource} from '@/server/inputs/SelectResource';
 
 describe('GeologicalSurvey', () => {
   let card: GeologicalSurvey;
@@ -27,7 +28,7 @@ describe('GeologicalSurvey', () => {
 
   beforeEach(() => {
     card = new GeologicalSurvey();
-    [game, player, player2] = testGame(2, {aresExtension: true});
+    [game, player, player2] = testGame(2, {expansions: {ares: true}});
     game.board = EmptyBoard.newInstance();
   });
 
@@ -120,7 +121,7 @@ describe('GeologicalSurvey', () => {
       SpaceBonus.PLANT,
       SpaceBonus.DRAW_CARD,
       SpaceBonus.HEAT,
-    ],
+    ];
     player.playedCards.set(card);
     game.addTile(player, space, {tileType: TileType.RESTRICTED_AREA});
 
@@ -134,7 +135,7 @@ describe('GeologicalSurvey', () => {
   });
 
   it('Works with Mars First policy', () => {
-    [game, player] = testGame(2, {turmoilExtension: true});
+    [game, player] = testGame(2, {expansions: {turmoil: true}});
 
     player.playedCards.push(card);
     game.phase = Phase.ACTION; // Policies are only active in the ACTION phase
@@ -196,7 +197,7 @@ describe('GeologicalSurvey', () => {
   });
 
   it('Works during final greenery placement', () => {
-    const [game, player/* , player2 */] = testGame(2, {aresExtension: true, aresHazards: false});
+    const [game, player/* , player2 */] = testGame(2, {expansions: {ares: true}, aresHazards: false});
 
     player.playedCards.push(card);
     // Set up end-game conditions
@@ -221,5 +222,39 @@ describe('GeologicalSurvey', () => {
 
     expect(player.plants).eq(1);
     expect(player.steel).eq(2);
+  });
+
+  for (const run of [
+    {resource: 'titanium', expected: {titanium: 2, plants: 0}},
+    {resource: 'plants', expected: {titanium: 0, plants: 1}},
+  ] as const) {
+    it('Works with a standard resource space bonus ' + JSON.stringify(run), () => {
+      const space = game.board.getAvailableSpacesOnLand(player)[0];
+      space.bonus = [SpaceBonus.STANDARD_RESOURCE];
+      player.playedCards.set(card);
+      game.addTile(player, space, {tileType: TileType.RESTRICTED_AREA});
+      runAllActions(game);
+      cast(player.popWaitingFor(), SelectResource).process({type: 'resource', resource: run.resource});
+      runAllActions(game);
+
+      expect(player.titanium).eq(run.expected.titanium);
+      expect(player.plants).eq(run.expected.plants);
+    });
+  }
+
+  it('Works with Kelvinists policy', () => {
+    [game, player] = testGame(2, {expansions: {ares: true, turmoil: true}});
+    game.board = EmptyBoard.newInstance();
+    player.playedCards.push(card);
+    const [space1, space2] = game.board.getAvailableSpacesOnLand(player);
+
+    game.addTile(player, space1, {tileType: TileType.RESTRICTED_AREA});
+    runAllActions(game);
+    expect(player.heat).eq(0);
+
+    setRulingParty(game, PartyName.KELVINISTS, 'kp04');
+    game.addTile(player, space2, {tileType: TileType.RESTRICTED_AREA});
+    runAllActions(game);
+    expect(player.heat).eq(3);
   });
 });

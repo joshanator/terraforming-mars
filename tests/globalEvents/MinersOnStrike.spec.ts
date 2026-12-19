@@ -7,7 +7,7 @@ import {testGame} from '../TestingUtils';
 describe('MinersOnStrike', () => {
   it('resolve play', () => {
     const card = new MinersOnStrike();
-    const [game, player, player2] = testGame(2, {turmoilExtension: true});
+    const [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
     player.stock.add(Resource.TITANIUM, 5);
     player2.stock.add(Resource.TITANIUM, 5);
@@ -17,7 +17,7 @@ describe('MinersOnStrike', () => {
     turmoil.dominantParty = new Kelvinists();
     turmoil.dominantParty.partyLeader = player2;
     turmoil.dominantParty.delegates.add(player2);
-    card.resolve(game, turmoil);
+    card.resolve(game);
     expect(player.titanium).to.eq(4);
     expect(player2.titanium).to.eq(5);
   });

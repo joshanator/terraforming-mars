@@ -1,4 +1,4 @@
-import prometheus from 'prom-client';
+import prometheus from '@prometheus-io/client';
 import {Clock} from '../../common/Timer';
 import {paths} from '../../common/app/paths';
 import {Request} from '../Request';
@@ -11,6 +11,7 @@ import {ApiGame} from '../routes/ApiGame';
 import {ApiGameHistory} from '../routes/ApiGameHistory';
 import {ApiGameLogs} from '../routes/ApiGameLogs';
 import {ApiGames} from '../routes/ApiGames';
+import {ApiHeapSnapshot} from '../routes/ApiHeapSnapshot';
 import {ApiIPs} from '../routes/ApiIPs';
 import {ApiLogout} from '../routes/ApiLogout';
 import {ApiMetrics} from '../routes/ApiMetrics';
@@ -32,7 +33,10 @@ import {ApiSpectator} from '../routes/ApiSpectator';
 import {ApiStats} from '../routes/ApiStats';
 import {ApiWaitingFor} from '../routes/ApiWaitingFor';
 import {Autopass} from '../routes/Autopass';
-import {DiscordAuth} from '../routes/DiscordAuth';
+import {AuthDiscordCallback} from '../routes/AuthDiscordCallback';
+import {AuthDiscordStart} from '../routes/AuthDiscordStart';
+import {AuthGoogleCallback} from '@/server/routes/AuthGoogleCallback';
+import {AuthGoogleStart} from '@/server/routes/AuthGoogleStart';
 import {GameHandler} from '../routes/Game';
 import {GamesOverview} from '../routes/GamesOverview';
 import {Context, IHandler} from '../routes/IHandler';
@@ -47,26 +51,52 @@ import {serverId, statsId} from '../utils/server-ids';
 import {newIpBlocklist} from './IPBlocklist';
 import {newIpTracker} from './IPTracker';
 import {SessionManager} from './auth/SessionManager';
-import * as authcookies from './auth/authcookies';
-import {DiscordUser} from './auth/discord';
+import {AuthCookies} from '@/server/server/auth/authcookies';
+import {CookieName} from '@/server/server/auth/CookieName';
+import {AuthUser, configuredLoginProviders} from '@/server/server/auth/AuthUser';
 import {getHerokuIpAddress} from './heroku';
 import * as responses from './responses';
+import {EndGameLog} from '../routes/EndGameLog';
+import {UrlParams} from '../routes/UrlParams';
+import {isObject} from '@/common/utils/utils';
+import {stringToBoolean} from '@/server/database/utils';
 
 const metrics = {
-  count: new prometheus.Counter({
+  request_count: new prometheus.Counter({
     name: 'http_request_count',
     help: 'Request count',
     registers: [prometheus.register],
-    labelNames: ['path', 'method'],
+    labelNames: ['path', 'method', 'logged_in'] as const,
+  }),
+  request_bytes: new prometheus.Histogram({
+    name: 'http_request_bytes',
+    help: 'Request bytes',
+    registers: [prometheus.register],
+    labelNames: ['path'] as const,
+    buckets: [64, 256, 1024, 4096, 16384, 65536, 262144, 1048576, 4194304],
   }),
   latency: new prometheus.Histogram({
     name: 'http_request_latency',
-    help: 'Request latency',
+    help: 'Request latency in milliseconds',
     registers: [prometheus.register],
-    labelNames: ['path'],
-    buckets: [0.1, 0.25, 0.5, 1, 2.5, 5, 10, 25, 50, 100, 250, 500, 1000],
+    labelNames: ['path'] as const,
+    buckets: [0, 0.1, 0.5, 1, 5, 10, 50, 100, 500, 1000, 2500, 5000, 10000, 20000],
+  }),
+  response_count: new prometheus.Counter({
+    name: 'http_response_count',
+    help: 'Response count',
+    registers: [prometheus.register],
+    labelNames: ['code', 'path', 'method'] as const,
+  }),
+  response_bytes: new prometheus.Histogram({
+    name: 'http_response_bytes',
+    help: 'Response bytes',
+    registers: [prometheus.register],
+    labelNames: ['path'] as const,
+    buckets: [64, 256, 1024, 4096, 16384, 65536, 262144, 1048576, 4194304],
   }),
 };
+
 
 const clock = new Clock();
 
@@ -84,6 +114,7 @@ const handlers: Map<string, IHandler> = new Map(
     [paths.API_GAME_HISTORY, ApiGameHistory.INSTANCE],
     [paths.API_GAME_LOGS, ApiGameLogs.INSTANCE],
     [paths.API_GAMES, ApiGames.INSTANCE],
+    [paths.API_HEAP_SNAPSHOT, ApiHeapSnapshot.INSTANCE],
     [paths.API_IPS, ApiIPs.INSTANCE],
     [paths.API_METRICS, ApiMetrics.INSTANCE],
     [paths.API_PLAYER, ApiPlayer.INSTANCE],
@@ -102,6 +133,7 @@ const handlers: Map<string, IHandler> = new Map(
     [paths.API_WAITING_FOR, ApiWaitingFor.INSTANCE],
     [paths.AUTOPASS, Autopass.INSTANCE],
     [paths.CARDS, ServeApp.INSTANCE],
+    [paths.END_GAME_LOG, EndGameLog.INSTANCE],
     ['favicon.ico', ServeAsset.INSTANCE],
     [paths.GAME, GameHandler.INSTANCE],
     [paths.GAMES_OVERVIEW, GamesOverview.INSTANCE],
@@ -110,11 +142,10 @@ const handlers: Map<string, IHandler> = new Map(
     [paths.LOAD_GAME, LoadGame.INSTANCE],
     [paths.LOGIN, Login.INSTANCE],
     [paths.API_LOGOUT, ApiLogout.INSTANCE],
-    ['main.js', ServeAsset.INSTANCE],
-    ['main.js.map', ServeAsset.INSTANCE],
-    ['vendors.js', ServeAsset.INSTANCE],
-    ['vendors.js.map', ServeAsset.INSTANCE],
-    [paths.AUTH_DISCORD_CALLBACK, DiscordAuth.INSTANCE],
+    [paths.AUTH_DISCORD_CALLBACK, AuthDiscordCallback.INSTANCE],
+    [paths.AUTH_DISCORD_START, AuthDiscordStart.INSTANCE],
+    [paths.AUTH_GOOGLE_CALLBACK, AuthGoogleCallback.INSTANCE],
+    [paths.AUTH_GOOGLE_START, AuthGoogleStart.INSTANCE],
     [paths.NEW_GAME, ServeApp.INSTANCE],
     [paths.PLAYER, ServeApp.INSTANCE],
     [paths.PLAYER_INPUT, PlayerInput.INSTANCE],
@@ -122,7 +153,7 @@ const handlers: Map<string, IHandler> = new Map(
     [paths.RESET, Reset.INSTANCE],
     [paths.ROGUELIKE, ServeApp.INSTANCE],
     [paths.SPECTATOR, ServeApp.INSTANCE],
-    ['styles.css', ServeAsset.INSTANCE],
+    ['sw.js', ServeAsset.INSTANCE],
     [paths.THE_END, ServeApp.INSTANCE],
   ],
 );
@@ -133,7 +164,7 @@ function getIPAddress(req: Request): string {
     return herokuIpAddress;
   }
   const socketIpAddress = req.socket.address();
-  if (typeof socketIpAddress === 'object' && 'address' in socketIpAddress) {
+  if (isObject(socketIpAddress) && 'address' in socketIpAddress) {
     return '!' + socketIpAddress.address + '!';
   }
   if (typeof socketIpAddress === 'string') {
@@ -153,12 +184,48 @@ function getHandler(pathname: string): IHandler | undefined {
   if (pathname.startsWith('chunks/')) {
     return ServeAsset.INSTANCE;
   }
+  // Hashed Vite entry and component stylesheet (build/index.html points at them).
+  if (/^main-[A-Za-z0-9_-]+\.js(\.map)?$/.test(pathname)) {
+    return ServeAsset.INSTANCE;
+  }
+  if (/^client-[A-Za-z0-9_-]+\.css(\.map)?$/.test(pathname)) {
+    return ServeAsset.INSTANCE;
+  }
   return undefined;
 }
 
-export function processRequest(req: Request, res: Response): void {
+// Metrics labels must survive a deploy: strip the Vite content hash from build files.
+// assets/ stays aggregated as before; chunks keep their logical name.
+export function metricsPathOf(pathname: string): string {
+  if (pathname.startsWith('assets/')) {
+    return 'assets/';
+  }
+  // Remove the hash part from the name, eg: main-A1b2C3d4.js => main.js
+  return pathname.replace(/-[A-Za-z0-9_-]{8}(?=\.(?:js|css)(?:\.map)?$)/, '');
+}
+
+const AUTH_ENABLED = stringToBoolean(process.env.AUTH_ENABLED, false);
+const LOGIN_PROVIDERS = configuredLoginProviders();
+
+function getAuthenticatedUser(req: Request): { user: AuthUser | undefined; sessionid: SessionId | undefined } {
+  const sessionManager = SessionManager.getInstance();
+  let user: AuthUser | undefined = undefined;
+  let sessionid: SessionId | undefined = undefined;
+  try {
+    sessionid = AuthCookies.extract(req, CookieName.sessionId);
+    if (sessionid !== undefined) {
+      user = sessionManager.get(sessionid);
+    }
+  } catch (e) {
+    console.error('While extracting cookies', e);
+  }
+  return {user, sessionid};
+}
+
+export async function processRequest(req: Request, res: Response): Promise<void> {
   const start = process.hrtime.bigint();
-  let pathnameForLatency: string | undefined = undefined;
+  let metricsPathname = '_unknown_';
+  let loggedIn = false;
   try {
     const ipAddress = getIPAddress(req);
     ipTracker.add(ipAddress);
@@ -176,46 +243,43 @@ export function processRequest(req: Request, res: Response): void {
       return;
     }
 
-    const sessionManager = SessionManager.getInstance();
-    let user: DiscordUser | undefined = undefined;
-    let sessionid: SessionId | undefined = undefined;
-    try {
-      sessionid = authcookies.extract(req);
-      if (sessionid !== undefined) {
-        user = sessionManager.get(sessionid);
-      }
-    } catch (e) {
-      console.error('While extracting cookies', e);
-    }
-
     const url = new URL(req.url, `http://${req.headers.host}`);
-    const ctx: Context = {
-      url: url,
-      clock,
-      gameLoader: GameLoader.getInstance(),
-      sessionManager: sessionManager,
-      ip: getIPAddress(req),
-      ipTracker: ipTracker,
-      ids: {
-        serverId,
-        statsId,
-      },
-      sessionid,
-      user: user,
-    };
 
     const pathname = url.pathname.substring(1); // Remove leading '/'
-    pathnameForLatency = pathname;
     const handler = getHandler(pathname);
     if (handler !== undefined) {
-      metrics.count.inc({path: pathname, method: req.method});
-      handler.processRequest(req, res, ctx);
+      metricsPathname = metricsPathOf(pathname);
+      const {user, sessionid} = getAuthenticatedUser(req);
+      loggedIn = user !== undefined;
+      const ctx: Context = {
+        url: url,
+        clock,
+        gameLoader: GameLoader.getInstance(),
+        sessionManager: SessionManager.getInstance(),
+        ip: getIPAddress(req),
+        ipTracker: ipTracker,
+        ids: {
+          serverId,
+          statsId,
+        },
+        sessionid: sessionid,
+        user: user,
+        requireLoginEnabled: AUTH_ENABLED,
+        loginProviders: LOGIN_PROVIDERS,
+        urlParams: new UrlParams(url.searchParams),
+      };
+
+      await handler.processRequest(req, res, ctx);
     } else {
-      pathnameForLatency = undefined;
       responses.notFound(req, res);
     }
   } finally {
-    const duration = Number(process.hrtime.bigint() - start) / 1_000_000;
-    metrics.latency.observe({path: pathnameForLatency}, Number(duration));
+    const durationNanos = Number(process.hrtime.bigint() - start);
+    const durationMillis = durationNanos / 1_000_000;
+    metrics.request_count.inc({path: metricsPathname, method: req.method, logged_in: String(loggedIn)});
+    metrics.request_bytes.observe({path: metricsPathname}, Number(req.headers['content-length'] || 0));
+    metrics.response_count.inc({code: res.statusCode.toString(), path: metricsPathname, method: req.method});
+    metrics.response_bytes.observe({path: metricsPathname}, Number(res.getHeader('content-length') || 0));
+    metrics.latency.observe({path: metricsPathname}, Number(durationMillis));
   }
 }

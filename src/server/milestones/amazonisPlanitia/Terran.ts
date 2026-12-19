@@ -3,11 +3,12 @@ import {BaseMilestone} from '../IMilestone';
 import {IPlayer} from '../../IPlayer';
 
 export class Terran extends BaseMilestone {
+  public readonly automaDescription = 'Earth track ≥ 5';
   constructor() {
     super(
       'Terran',
-      'Have 6 Earth tags in play',
-      6);
+      'Have 5 Earth tags in play',
+      5);
   }
 
   public getScore(player: IPlayer): number {

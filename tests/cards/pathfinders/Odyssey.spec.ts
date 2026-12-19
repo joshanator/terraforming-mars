@@ -203,7 +203,7 @@ describe('Odyssey', () => {
   it('Be compatible with Diversity Global Event', () => {
     const diversity = new Diversity();
 
-    const [game, player] = testGame(2, {turmoilExtension: true});
+    const [game, player] = testGame(2, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
 
     // player has 8 tags.
@@ -218,12 +218,12 @@ describe('Odyssey', () => {
     turmoil.dominantParty.delegates.add(player);
 
     // Not enough tags, because the event does not count.
-    diversity.resolve(game, turmoil);
+    diversity.resolve(game);
     expect(player.megaCredits).to.eq(0);
 
     // Now there will be enough tags, with the event.
     player.playedCards.push(odyssey);
-    diversity.resolve(game, turmoil);
+    diversity.resolve(game);
 
     expect(player.megaCredits).to.eq(10);
   });

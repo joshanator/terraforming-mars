@@ -16,7 +16,7 @@ describe('UnitedNationsMissionOne', () => {
 
   beforeEach(() => {
     card = new UnitedNationsMissionOne();
-    [game, player, player2] = testGame(3, {turmoilExtension: true});
+    [game, player, player2] = testGame(3, {expansions: {turmoil: true}});
   });
 
   it('Initializes correctly', () => {
@@ -61,7 +61,7 @@ describe('UnitedNationsMissionOne', () => {
     turmoil.initGlobalEvent(game);
 
     const election = new Election();
-    election.resolve(game, turmoil);
+    election.resolve(game);
     expect(player2.terraformRating).eq(22);
     expect(player.megaCredits).eq(0); // no increase
   });

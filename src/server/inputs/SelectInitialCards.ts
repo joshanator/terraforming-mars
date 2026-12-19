@@ -75,7 +75,7 @@ export class SelectInitialCards extends OptionsInput<undefined> {
       }
     }
 
-    if (game.gameOptions.ceoExtension) {
+    if (game.gameOptions.expansions.ceo) {
       this.push('ceo',
         new SelectCard(titles.SELECT_CEO_TITLE, undefined, player.dealtCeoCards, {min: 1, max: 1}).andThen((ceoCards) => {
           if (ceoCards.length !== 1) {
@@ -87,7 +87,7 @@ export class SelectInitialCards extends OptionsInput<undefined> {
     }
 
     this.push('project',
-      new SelectCard(titles.SELECT_PROJECTS_TITLE, undefined, player.dealtProjectCards, {min: 0, max: 10, played: false})
+      new SelectCard(titles.SELECT_PROJECTS_TITLE, undefined, player.dealtProjectCards, {min: 0, max: Math.max(10, player.dealtProjectCards.length), played: false})
         .andThen((cards) => {
           player.cardsInHand.push(...cards);
           return undefined;
@@ -107,7 +107,18 @@ export class SelectInitialCards extends OptionsInput<undefined> {
     // Check for negative M€
     const cardCost = corporation.cardCost !== undefined ? corporation.cardCost : player.cardCost;
     const paidCardCount = this.countPaidStartingCards(player);
-    if (corporation.name !== CardName.BEGINNER_CORPORATION && paidCardCount * cardCost > corporation.startingMegaCredits) {
+    let budget = corporation.startingMegaCredits;
+    if (corporation.name === CardName.LUNA_TRADE_FEDERATION) {
+      // Its 10 starting titanium is worth 2 M€ each.
+      budget += 20;
+    }
+    const roguelikeProfileId = game.gameOptions.roguelikeProfileId;
+    if (roguelikeProfileId) {
+      budget += ProfileManager.getInstance().getCardStartingMegaCreditsBonus(roguelikeProfileId, corporation.name);
+      const mcBonus = player.roguelikeData?.startingMCBonus ?? 0;
+      budget = Math.max(0, budget + mcBonus);
+    }
+    if (corporation.name !== CardName.BEGINNER_CORPORATION && paidCardCount * cardCost > budget) {
       player.cardsInHand = [];
       player.preludeCardsInHand = [];
       throw new InputError('Too many cards selected');
@@ -164,9 +175,24 @@ export class SelectInitialCards extends OptionsInput<undefined> {
     if (input.responses.length !== this.options.length) {
       throw new InputError('Incorrect options provided');
     }
-    for (let i = 0; i < input.responses.length; i++) {
-      player.defer(this.options[i].process(input.responses[i], player));
+    // Each response is processed individually. This provides a rollback on failure,
+    // preventing a bad state with extra cards in hand, good for cheating.
+    const saved = {
+      cards: [...player.cardsInHand],
+      preludeCards: [...player.preludeCardsInHand],
+      ceoCards: new Set(player.ceoCardsInHand),
+    };
+
+    try {
+      for (let i = 0; i < input.responses.length; i++) {
+        player.defer(this.options[i].process(input.responses[i], player));
+      }
+      return this.cb(undefined);
+    } catch (error) {
+      player.cardsInHand = saved.cards;
+      player.preludeCardsInHand = saved.preludeCards;
+      player.ceoCardsInHand = saved.ceoCards;
+      throw error;
     }
-    return this.cb(undefined);
   }
 }

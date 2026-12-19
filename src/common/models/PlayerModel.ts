@@ -17,9 +17,9 @@ import {DeltaProjectPlayerModel} from './DeltaProjectPlayerModel';
 export interface ViewModel {
   game: GameModel;
   players: Array<PublicPlayerModel>;
-  id?: ParticipantId;
+  id: ParticipantId;
+  color: Color;
   thisPlayer: PublicPlayerModel | undefined;
-  runId: string;
 }
 
 type AlliedPartyModel = {
@@ -46,6 +46,8 @@ export type PublicPlayerModel = {
   coloniesCount: number;
   color: Color;
   deltaProject?: DeltaProjectPlayerModel;
+  /** The Discord id of the user holding this seat, when it is claimed. Not sent to spectators. */
+  discordId?: string;
   energy: number;
   energyProduction: number;
   fleetSize: number;
@@ -97,6 +99,8 @@ export interface PlayerViewModel extends ViewModel {
   ceoCardsInHand: ReadonlyArray<CardModel>;
   pickedCorporationCard: ReadonlyArray<CardModel>; // Why Array?
   preludeCardsInHand: ReadonlyArray<CardModel>;
+  /** The id of `waitingFor`, sent back with the response to it. */
+  requestId: string | undefined;
   thisPlayer: PublicPlayerModel;
   waitingFor: PlayerInputModel | undefined;
 }

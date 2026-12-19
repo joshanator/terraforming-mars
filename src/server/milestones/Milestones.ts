@@ -28,14 +28,13 @@ import {VElectrician} from './VElectrician';
 import {Coastguard, Irrigator} from './Irrigator';
 import {Smith} from './Smith';
 import {Tradesman} from './Tradesman';
-import {Colonizer} from './amazonisPlanitia/Colonizer';
 import {Minimalist} from './amazonisPlanitia/Minimalist';
 import {Terran} from './amazonisPlanitia/Terran';
 import {Tropicalist} from './amazonisPlanitia/Tropicalist';
 import {Collector} from './terraCimmeria/Collector';
 import {Firestarter} from './terraCimmeria/Firestarter';
 import {Gambler} from './terraCimmeria/Gambler';
-import {Spacefarer} from './terraCimmeria/Spacefarer';
+import {TSpacefarer} from './terraCimmeria/TSpacefarer';
 import {TerraPioneer} from './terraCimmeria/TerraPioneer';
 import {Risktaker} from './underworld/Risktaker';
 import {Tunneler} from './underworld/Tunneler';
@@ -57,13 +56,14 @@ import {Purifier} from './Purifier';
 import {VSpacefarer} from './VSpacefarer';
 import {Agronomist} from './Agronomist';
 import {Merchant} from './modular/Merchant';
+import {Merchant3} from '@/server/milestones/Merchant3';
 import {MAManifest} from '../ma/MAManifest';
 import {MilestoneName} from '../../common/ma/MilestoneName';
 import {BoardName} from '../../common/boards/BoardName';
 import {Architect} from './Architect';
 import {Legend4} from './modular/Legend4';
 import {Metallurgist} from './Metallurgist';
-import {Spacefarer4} from './terraCimmeria/Spacefarer4';
+import {Spacefarer} from './modular/Spacefarer';
 import {Terraformer29} from './modular/Terraformer29';
 import {Terran5} from './modular/Terran5';
 import {Tycoon10} from './modular/Tycoon10';
@@ -81,7 +81,6 @@ export const milestoneManifest: MAManifest<MilestoneName, IMilestone> = {
     'C. Forester': {Factory: CForester},
     'Capitalist': {Factory: Capitalist},
     'Coastguard': {Factory: Coastguard, random: 'modular'},
-    'Colonizer': {Factory: Colonizer, compatibility: 'colonies'},
     'Diversifier': {Factory: Diversifier, random: 'modular'},
     'Ecologist': {Factory: Ecologist, random: 'both'},
     'Economizer': {Factory: Economizer},
@@ -99,21 +98,21 @@ export const milestoneManifest: MAManifest<MilestoneName, IMilestone> = {
     'Hydrologist': {Factory: Hydrologist, random: 'modular'},
     'Irrigator': {Factory: Irrigator, deprecated: true},
     'Land Specialist': {Factory: LandSpecialist},
-    'Landshaper': {Factory: Landshaper, random: 'modular'},
+    'Landshaper': {Factory: Landshaper, random: 'both'},
     'Legend': {Factory: Legend},
     'Legend4': {Factory: Legend4, random: 'modular'},
-    'Lobbyist': {Factory: Lobbyist, compatibility: 'turmoil', random: 'modular'},
+    'Lobbyist': {Factory: Lobbyist, compatibility: 'turmoil', random: 'both'},
     'Lunarchitect': {Factory: Lunarchitect, compatibility: 'moon'},
     'Martian': {Factory: Martian, compatibility: 'pathfinders'},
     'Mayor': {Factory: Mayor, random: 'both'},
     'Merchant': {Factory: Merchant, random: 'modular'},
+    'Merchant3': {Factory: Merchant3},
     'Metallurgist': {Factory: Metallurgist, random: 'modular'},
     'Minimalist': {Factory: Minimalist},
     'Networker': {Factory: Networker, compatibility: 'ares'},
     'One Giant Step': {Factory: OneGiantStep, compatibility: 'moon'},
     'Philantropist': {Factory: Philantropist, random: 'modular'},
-    'Pioneer': {Factory: Pioneer, compatibility: 'colonies'},
-    'Pioneer4': {Factory: Pioneer, compatibility: 'colonies', random: 'modular'},
+    'Pioneer': {Factory: Pioneer, compatibility: 'colonies', random: 'both'},
     'Planetologist': {Factory: Planetologist, compatibility: 'venus', random: 'modular'},
     'Planner': {Factory: Planner, random: 'both'},
     'Polar Explorer': {Factory: PolarExplorer},
@@ -123,18 +122,18 @@ export const milestoneManifest: MAManifest<MilestoneName, IMilestone> = {
     'Rim Settler': {Factory: RimSettler, random: 'both'},
     'Risktaker': {Factory: Risktaker, compatibility: 'underworld'},
     'Smith': {Factory: Smith},
-    'Spacefarer': {Factory: Spacefarer},
-    'Spacefarer4': {Factory: Spacefarer4, random: 'modular'},
+    'T. Spacefarer': {Factory: TSpacefarer},
+    'Spacefarer': {Factory: Spacefarer, random: 'modular'},
     'Specialist': {Factory: Specialist},
-    'Sponsor': {Factory: Sponsor, random: 'modular'},
+    'Sponsor': {Factory: Sponsor, random: 'both'},
     'T. Collector': {Factory: Collector},
     'Tactician': {Factory: Tactician},
     'Tactician4': {Factory: Tactician4, random: 'modular'},
     'Terra Pioneer': {Factory: TerraPioneer},
     'Terraformer': {Factory: Terraformer},
     'Terraformer29': {Factory: Terraformer29, random: 'modular'},
-    'Terran': {Factory: Terran},
-    'Terran5': {Factory: Terran5, random: 'modular'},
+    'Terran': {Factory: Terran, random: 'both'},
+    'Terran5': {Factory: Terran5, deprecated: true},
     'Thawer': {Factory: Thawer, random: 'modular'},
     'Trader': {Factory: Trader, random: 'modular'},
     'Tradesman': {Factory: Tradesman},
@@ -149,14 +148,15 @@ export const milestoneManifest: MAManifest<MilestoneName, IMilestone> = {
     [BoardName.THARSIS]: ['Terraformer', 'Mayor', 'Gardener', 'Builder', 'Planner'],
     [BoardName.HELLAS]: ['Diversifier', 'Tactician', 'Polar Explorer', 'Energizer', 'Rim Settler'],
     [BoardName.ELYSIUM]: ['Generalist', 'Specialist', 'Ecologist', 'Tycoon', 'Legend'],
-    [BoardName.AMAZONIS]: ['Colonizer', 'Forester', 'Minimalist', 'Terran', 'Tropicalist'],
+    [BoardName.AMAZONIS_PLANITIA_FAN]: ['Pioneer', 'Forester', 'Minimalist', 'Terran', 'Tropicalist'],
     [BoardName.ARABIA_TERRA]: ['Economizer', 'Pioneer', 'Land Specialist', 'Martian', 'Terran'],
-    [BoardName.TERRA_CIMMERIA]: ['T. Collector', 'Firestarter', 'Terra Pioneer', 'Spacefarer', 'Gambler'],
-    [BoardName.VASTITAS_BOREALIS]: ['V. Electrician', 'Smith', 'Tradesman', 'Irrigator', 'Capitalist'],
+    [BoardName.TERRA_CIMMERIA_FAN]: ['T. Collector', 'Firestarter', 'Terra Pioneer', 'T. Spacefarer', 'Gambler'],
+    [BoardName.VASTITAS_BOREALIS_FAN]: ['V. Electrician', 'Smith', 'Tradesman', 'Irrigator', 'Capitalist'],
     [BoardName.UTOPIA_PLANITIA]: ['Land Specialist', 'Pioneer', 'Tradesman', 'Smith', 'Researcher'],
-    [BoardName.VASTITAS_BOREALIS_NOVA]: ['Agronomist', 'V. Spacefarer', 'Geologist', 'Engineer', 'Farmer'],
-    [BoardName.TERRA_CIMMERIA_NOVA]: ['Planetologist', 'Architect', 'Coastguard', 'C. Forester', 'Fundraiser'],
+    [BoardName.VASTITAS_BOREALIS]: ['Agronomist', 'V. Spacefarer', 'Geologist', 'Engineer', 'Farmer'],
+    [BoardName.TERRA_CIMMERIA]: ['Planetologist', 'Architect', 'Coastguard', 'C. Forester', 'Fundraiser'],
     [BoardName.HOLLANDIA]: [],
+    [BoardName.AMAZONIS_PLANITIA]: ['Terran', 'Landshaper', 'Merchant3', 'Sponsor', 'Lobbyist'],
   },
   expansions: {
     venus: ['Hoverlord'],

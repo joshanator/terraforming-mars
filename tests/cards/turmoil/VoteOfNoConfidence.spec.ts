@@ -7,7 +7,7 @@ import {testGame} from '../../TestGame';
 describe('VoteOfNoConfidence', () => {
   it('Should play', () => {
     const card = new VoteOfNoConfidence();
-    const [game, player] = testGame(1, {turmoilExtension: true});
+    const [game, player] = testGame(1, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
     expect(card.canPlay(player)).is.not.true;
 
@@ -26,20 +26,20 @@ describe('VoteOfNoConfidence', () => {
 
   it('Neutral Delegate returns to Reserve', () => {
     const card = new VoteOfNoConfidence();
-    const [game, player] = testGame(1, {turmoilExtension: true});
+    const [game, player] = testGame(1, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
-    const neutralReserve = turmoil.getAvailableDelegateCount('NEUTRAL');
+    const neutralReserve = turmoil.delegateReserve.get('NEUTRAL');
     turmoil.chairman = 'NEUTRAL';
     const greens = game.turmoil!.getPartyByName(PartyName.GREENS);
     greens.partyLeader = player;
     card.play(player);
     runAllActions(game);
-    expect(turmoil.getAvailableDelegateCount('NEUTRAL')).to.eq(neutralReserve+1);
+    expect(turmoil.delegateReserve.get('NEUTRAL')).to.eq(neutralReserve+1);
   });
 
   it('canPlay when Reds are in power', () => {
     const card = new VoteOfNoConfidence();
-    const [game, player] = testGame(1, {turmoilExtension: true});
+    const [game, player] = testGame(1, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
 
     // Card requirements

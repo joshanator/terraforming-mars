@@ -9,7 +9,7 @@ import {ImportedHydrogen} from '../../src/server/cards/base/ImportedHydrogen';
 describe('CelebrityLeaders', () => {
   it('resolve play', () => {
     const card = new CelebrityLeaders();
-    const [game, player, player2] = testGame(2, {turmoilExtension: true});
+    const [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
     player.playedCards.push(new Virus());
     player2.playedCards.push(new IceAsteroid());
@@ -24,7 +24,7 @@ describe('CelebrityLeaders', () => {
     player.megaCredits = 10;
     player2.megaCredits = 10;
 
-    card.resolve(game, turmoil);
+    card.resolve(game);
     expect(player.megaCredits).to.eq(12);
     expect(player2.megaCredits).to.eq(20);
   });

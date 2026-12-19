@@ -156,10 +156,7 @@
   "Increase your TR 3 steps. Draw a card.": "Збільште ваш РТ на 3. Візьміть карту.",
 
   "Acquired Space Agency": "Купівля космічної агенції",
-  "Gain 6 titanium. Reveal cards until you reveal two cards with Space Tags. Take them into your hand, discard the rest.": "Отримайте 6 титану. Розкрийте карти, поки не розкриєте дві карти з мітками космосу. Візьміть їх у руку та відкиньте решту у відбій.",
-
-  "Add resource to card GHG Producing Bacteria": "Додайте ресурс на картку GHG Producing Bacteria",
-  "Add resource to card Fish": "Додайте ресурс на картку Fish",
+  "Gain 6 titanium. Reveal cards until you reveal two cards with space tags. Take them into your hand, discard the rest.": "Отримайте 6 титану. Розкрийте карти, поки не розкриєте дві карти з мітками космосу. Візьміть їх у руку та відкиньте решту у відбій.",
 
   "Albedo Plants": "Альбедо-рослини",
   "Effect: When you play a plant tag, including this, gain 3 heat.": "Ефект: Коли ви граєте мітку рослини, включаючи цю, отримайте 3 тепла.",
@@ -176,7 +173,7 @@
 
   "Floating Trade Hub": "Аеростатний торгівельний хаб",
   "Action: Add 2 floaters to ANY card.": "Дія: Додайте 2 аеростати до БУДЬ-ЯКОЇ карти.",
-  "Action: Remove any number of floaters here to gain that many of one standard resource.": "Дія: Видаліть будь-яку кількість аеростатів звідси, щоб отримати стільки ж одного стандартного ресурсу.",
+  "Action: Add 2 floaters to ANY card, or remove any number of floaters here to gain that many of one standard resource.": "Дія: Додайте 2 аеростати до БУДЬ-ЯКОЇ карти АБО видаліть будь-яку кількість аеростатів звідси, щоб отримати стільки ж одного стандартного ресурсу.",
   "Action: Discard 1 card and spend 1 standard resource to draw 1 card and gain 1 standard resource.": "Дія: Скиньте 1 карту і витратьте 1 стандартний ресурс, щоб витягнути 1 карту і отримати 1 стандартний ресурс.",
 
   "High Circles": "Вищі кола",

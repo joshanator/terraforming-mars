@@ -12,7 +12,7 @@ describe('EconomicHelp', () => {
 
   beforeEach(() => {
     card = new EconomicHelp();
-    [game, player] = testGame(1, {pathfindersExpansion: true, venusNextExtension: true});
+    [game, player] = testGame(1, {expansions: {pathfinders: true, venus: true}});
   });
 
   it('Play - one lowest influence tracks', () => {
@@ -87,7 +87,7 @@ describe('EconomicHelp', () => {
     game.pathfindersData = {
       venus: 17, // At the maximum
       earth: 18, // Max is 22
-      mars: 17, // At the maximmum
+      mars: 17, // At the maximum
       jovian: 14, // At the maximum
       moon: -1,
       vps: [],

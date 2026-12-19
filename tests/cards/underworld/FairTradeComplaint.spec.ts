@@ -14,7 +14,7 @@ describe('FairTradeComplaint', () => {
 
   beforeEach(() => {
     card = new FairTradeComplaint();
-    [game, player] = testGame(2, {turmoilExtension: true});
+    [game, player] = testGame(2, {expansions: {turmoil: true}});
     turmoil = Turmoil.getTurmoil(game);
   });
 
@@ -45,7 +45,7 @@ describe('FairTradeComplaint', () => {
         player.cardsInHand.push(fakeCard());
       }
 
-      card.resolve(game, turmoil);
+      card.resolve(game);
 
       expect(player.cardsInHand).has.length(run.expect.handSize);
       expect(player.megaCredits).eq(run.expect.mc);

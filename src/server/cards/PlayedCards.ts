@@ -38,7 +38,7 @@ const NO_TAGS = {
  * play?"
  *
  * It can also extend to filters such as "What are the events in play?",
- * which is constantly checked. Imagine also if the same coud apply
+ * which is constantly checked. Imagine also if the same could apply
  * to "How mant tags are in play?"
  *
  * Cards are retained in insertion order.
@@ -105,7 +105,7 @@ export class PlayedCards {
    * @param predicate A function that accepts up to three arguments. The filter method calls the predicate function one time for each element in the array.
    * @param thisArg An object to which the this keyword can refer in the predicate function. If thisArg is omitted, undefined is used as the this value.
    */
-  filter(predicate: (value: ICard, index: number, array: ReadonlyArray<ICard>) => unknown, thisArg?: any): Array<ICard> {
+  filter(predicate: (value: ICard, index: number, array: ReadonlyArray<ICard>) => unknown, thisArg?: unknown): Array<ICard> {
     return this.array.filter(predicate, thisArg);
   }
 
@@ -133,7 +133,7 @@ export class PlayedCards {
    * @param thisArg An object to which the this keyword can refer in the predicate function.
    * If thisArg is omitted, undefined is used as the this value.
    */
-  some(predicate: (value: ICard, index: number, array: Array<ICard>) => unknown, thisArg?: any): boolean {
+  some(predicate: (value: ICard, index: number, array: Array<ICard>) => unknown, thisArg?: unknown): boolean {
     return this.array.some(predicate, thisArg);
   }
 
@@ -186,6 +186,7 @@ export class PlayedCards {
     this.array = [];
     this._eventCount = 0;
     this._tags = {...NO_TAGS};
+    this._eventTags = {...NO_TAGS};
 
     this.push(...cards);
   }

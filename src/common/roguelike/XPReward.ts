@@ -120,6 +120,8 @@ export interface RunStats {
   /** Consecutive wins after this run (0 if the run was not a win) */
   winStreak: number;
   cardsPlayedList: CardName[];
+  /** Number of generations completed in this run */
+  generations?: number;
 }
 
 /** Streak multiplier on base XP (2+ consecutive wins in the current ascension cycle). */
@@ -313,10 +315,18 @@ export function calculateXPReward(
   const tilesPlacedXP = calculateTilesPlacedXP(stats.tilesPlaced);
 
   let completedParams = 0;
-  if (stats.temperatureMaxed) completedParams++;
-  if (stats.oxygenMaxed) completedParams++;
-  if (stats.oceansMaxed) completedParams++;
-  if (stats.venusMaxed) completedParams++;
+  if (stats.temperatureMaxed) {
+    completedParams++;
+  }
+  if (stats.oxygenMaxed) {
+    completedParams++;
+  }
+  if (stats.oceansMaxed) {
+    completedParams++;
+  }
+  if (stats.venusMaxed) {
+    completedParams++;
+  }
 
   const parameterBonusXP = completedParams * (XP_CONSTANTS.XP_PER_PARAMETER + upgradeXP.xpParameterBonus);
   const baseXP = vpXP + cardsPlayedXP + tilesPlacedXP + parameterBonusXP;

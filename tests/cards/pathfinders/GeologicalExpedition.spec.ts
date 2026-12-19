@@ -6,6 +6,7 @@ import {testGame} from '../../TestGame';
 import {EmptyBoard} from '../../testing/EmptyBoard';
 import {Space} from '../../../src/server/boards/Space';
 import {SpaceBonus} from '../../../src/common/boards/SpaceBonus';
+import {SpaceType} from '../../../src/common/boards/SpaceType';
 import {IProjectCard} from '../../../src/server/cards/IProjectCard';
 import {addCity, fakeCard, runAllActions} from '../../TestingUtils';
 import {CardResource} from '../../../src/common/CardResource';
@@ -14,6 +15,7 @@ import {OrOptions} from '../../../src/server/inputs/OrOptions';
 import {SpaceName} from '../../../src/common/boards/SpaceName';
 import {TileType} from '../../../src/common/TileType';
 import {cast} from '../../../src/common/utils/utils';
+import {SelectResource} from '@/server/inputs/SelectResource';
 
 describe('GeologicalExpedition', () => {
   let card: GeologicalExpedition;
@@ -31,7 +33,6 @@ describe('GeologicalExpedition', () => {
     microbeCard = fakeCard({resourceType: CardResource.MICROBE});
     scienceCard = fakeCard({resourceType: CardResource.SCIENCE});
     player.playedCards.push(card, microbeCard, scienceCard);
-    player.popWaitingFor();
   });
 
   it('no bonuses, gain 1 steel', () => {
@@ -104,6 +105,23 @@ describe('GeologicalExpedition', () => {
     expect(scienceCard.resourceCount).eq(2);
   });
 
+  it('does not grant covered ocean bonuses', () => {
+    const oceanSpace = game.board.getAvailableSpacesOnLand(player)[0];
+    oceanSpace.spaceType = SpaceType.OCEAN;
+    oceanSpace.bonus = [SpaceBonus.PLANT];
+
+    game.simpleAddTile(player, space, {tileType: TileType.OCEAN});
+
+    game.addTile(player, oceanSpace, {tileType: TileType.OCEAN_FARM, covers: oceanSpace.tile});
+
+    expect(oceanSpace.tile?.tileType).eq(TileType.OCEAN_FARM);
+    expect(oceanSpace.tile?.covers?.tileType).eq(TileType.OCEAN);
+
+    // Covering an existing tile doesn't grant the space bonus, nor does it give the consolation steel.
+    expect(player.plants).eq(0);
+    expect(player.steel).eq(0);
+  });
+
   it('variety', () => {
     space.bonus = [SpaceBonus.MICROBE, SpaceBonus.PLANT, SpaceBonus.HEAT];
     game.addCity(player, space);
@@ -133,5 +151,19 @@ describe('GeologicalExpedition', () => {
     expect(player.stock.asUnits()).deep.eq(Units.of({plants: 2, heat: 2}));
     expect(microbeCard.resourceCount).eq(2);
     expect(scienceCard.resourceCount).eq(0);
+  });
+
+  it('standard resource, choose it again', () => {
+    space.bonus = [SpaceBonus.STANDARD_RESOURCE];
+    game.addCity(player, space);
+    runAllActions(game);
+
+    // The space's bonus, then the additional one from this card.
+    cast(player.popWaitingFor(), SelectResource).process({type: 'resource', resource: 'titanium'});
+    runAllActions(game);
+    cast(player.popWaitingFor(), SelectResource).process({type: 'resource', resource: 'plants'});
+
+    expect(player.stock.asUnits()).deep.eq(Units.of({titanium: 1, plants: 1}));
+    cast(player.getWaitingFor(), undefined);
   });
 });

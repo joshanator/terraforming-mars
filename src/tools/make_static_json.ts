@@ -71,7 +71,7 @@ function getAllTranslations(): {[phrase: string]: Translation} {
           }
         }
       } catch (e) {
-        throw new Error(`While parsing ${filename}:` + e);
+        throw new Error(`While parsing ${filename}`, {cause: e});
       }
     }
   }
@@ -120,7 +120,6 @@ function writeBuildMetadata() {
     builtAt: buildmetadata.date,
     waitingForTimeout: getEnv('WAITING_FOR_TIMEOUT', constants.DEFAULT_WAITING_FOR_TIMEOUT),
     logLength: getEnv('LOG_LENGTH', constants.DEFAULT_LOG_LENGTH),
-    discordClientId: process.env['DISCORD_CLIENT_ID'] ?? '',
   };
   fs.writeFileSync('src/genfiles/settings.json', JSON.stringify(settings));
 }

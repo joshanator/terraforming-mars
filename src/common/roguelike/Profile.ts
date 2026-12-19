@@ -1,6 +1,6 @@
 import {CardName} from '../cards/CardName';
 import {CardProgress, SerializedCardProgress} from './CardProgress';
-import {UpgradeTreeState, calculateUpgradeBonuses} from './UpgradeTreeState';
+import {UpgradeTreeState, calculateSpentUpgradePoints, calculateUpgradeBonuses} from './UpgradeTreeState';
 import {getLevel, getTotalUpgradePoints} from './Leveling';
 import {AscensionTreeState, computeAscensionEffects, getSpentAscensionPointsFromUnlocks} from './AscensionTree';
 import {
@@ -16,6 +16,24 @@ import {
 
 /** Current profile schema version for migrations */
 export const PROFILE_VERSION = 10;
+
+/** Per-run roguelike bonuses persisted on the Player so mid-run reloads keep modifiers intact. */
+export interface RoguelikePlayerData {
+  startingVP?: number;
+  startingMCBonus: number;
+  startingSteelBonus: number;
+  startingTitaniumBonus: number;
+  startingPlantsBonus: number;
+  startingEnergyBonus: number;
+  startingHeatBonus: number;
+  productionMegacreditsBonus: number;
+  productionSteelBonus: number;
+  productionTitaniumBonus: number;
+  productionPlantsBonus: number;
+  productionEnergyBonus: number;
+  productionHeatBonus: number;
+  cardCostIncrease: number;
+}
 
 /** Lifetime statistics for the profile */
 export interface ProfileStats {
@@ -157,10 +175,7 @@ export function getProfileLevel(profile: RoguelikeProfile): number {
 
 /** Upgrade points already spent unlocking tree nodes. */
 export function getSpentUpgradePoints(profile: RoguelikeProfile): number {
-  const {UPGRADE_TREE} = require('./UpgradeNode');
-  return UPGRADE_TREE
-    .filter((node: {id: string; cost: number}) => profile.upgradeTree.unlockedNodes.includes(node.id))
-    .reduce((sum: number, node: {cost: number}) => sum + node.cost, 0);
+  return calculateSpentUpgradePoints(profile.upgradeTree);
 }
 
 /** Free upgrade points from cycle-funding ascension unlocks (not from XP or level). */
@@ -242,7 +257,9 @@ export function canAscend(profile: RoguelikeProfile): boolean {
 
 /** Validate profile structure */
 export function isValidProfile(obj: unknown): obj is RoguelikeProfile {
-  if (typeof obj !== 'object' || obj === null) return false;
+  if (typeof obj !== 'object' || obj === null) {
+    return false;
+  }
   const profile = obj as Record<string, unknown>;
 
   return (

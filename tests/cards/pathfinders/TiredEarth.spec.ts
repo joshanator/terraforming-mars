@@ -5,7 +5,7 @@ import {testGame} from '../../TestingUtils';
 describe('TiredEarth', () => {
   it('resolve play', () => {
     const card = new TiredEarth();
-    const [game, player, player2] = testGame(2, {turmoilExtension: true});
+    const [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
 
     turmoil.initGlobalEvent(game);
@@ -20,7 +20,7 @@ describe('TiredEarth', () => {
     turmoil.dominantParty.delegates.add(player2);
     turmoil.dominantParty.delegates.add(player2);
 
-    card.resolve(game, turmoil);
+    card.resolve(game);
 
     expect(player.plants).to.eq(19);
     expect(player2.plants).to.eq(20);

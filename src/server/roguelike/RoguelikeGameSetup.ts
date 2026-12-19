@@ -1,8 +1,12 @@
 import {IPlayer} from '../IPlayer';
 import {DEFAULT_GAME_OPTIONS, GameOptions} from '../game/GameOptions';
+import {DEFAULT_EXPANSIONS} from '../../common/cards/GameModule';
 import {BoardName} from '../../common/boards/BoardName';
 import {CardName} from '../../common/cards/CardName';
 import {Random} from '../../common/utils/Random';
+import {Deck} from '../cards/Deck';
+import {Logger} from '../logs/Logger';
+import {Named} from '../../common/Types';
 import {ProfileManager} from './ProfileManager';
 import {calculateUpgradeBonuses, ComputedUpgradeBonuses} from '../../common/roguelike/UpgradeTreeState';
 import {AscensionEffects, computeAscensionEffects, getAscensionCardProgressMultiplier, getCardStartingLevel} from '../../common/roguelike/AscensionTree';
@@ -82,9 +86,9 @@ export function buildRoguelikeGameOptions(profileId: string, boardName: BoardNam
   }
 
   const effects = settings.ascension.effects;
-  const moonExpansion = effects.moonExpansionUnlocked;
-  const venusNextExtension = effects.venusExpansionUnlocked;
-  const coloniesExtension = effects.coloniesExpansionUnlocked;
+  const moon = effects.moonExpansionUnlocked;
+  const venus = effects.venusExpansionUnlocked;
+  const colonies = effects.coloniesExpansionUnlocked;
 
   return {
     ...DEFAULT_GAME_OPTIONS,
@@ -93,15 +97,18 @@ export function buildRoguelikeGameOptions(profileId: string, boardName: BoardNam
     soloTR: true,
     draftVariant: false,
     initialDraftVariant: false,
-    corporateEra: true,
-    preludeExtension: false,
-    venusNextExtension,
-    coloniesExtension,
-    moonExpansion,
+    expansions: {
+      ...DEFAULT_EXPANSIONS,
+      corpera: true,
+      prelude: false,
+      venus,
+      colonies,
+      moon,
+      turmoil: false,
+    },
     // Expansion unlocks add modules and their rules only — never run length.
-    requiresMoonTrackCompletion: moonExpansion,
-    requiresVenusTrackCompletion: venusNextExtension,
-    turmoilExtension: false,
+    requiresMoonTrackCompletion: moon,
+    requiresVenusTrackCompletion: venus,
     undoOption: false,
     showTimers: false,
   };
@@ -173,23 +180,94 @@ export function applyRoguelikeStartingBonuses(
   // Apply TR bonus/penalty on top of the roguelike base
   player.setTerraformRating(Math.max(1, ROGUELIKE_BASE_TR + settings.netTRBonus));
 
-  // Store starting resource bonuses on the player for when corporation is played
-  // These are applied in Player.playCorporationCard()
-  (player as any).roguelikeStartingMCBonus = settings.netMCBonus;
-  (player as any).roguelikeStartingSteelBonus = settings.upgradeBonuses.startingSteelBonus;
-  (player as any).roguelikeStartingTitaniumBonus = settings.upgradeBonuses.startingTitaniumBonus;
-  (player as any).roguelikeStartingPlantsBonus = settings.upgradeBonuses.startingPlantsBonus;
-  (player as any).roguelikeStartingEnergyBonus = settings.upgradeBonuses.startingEnergyBonus;
-  (player as any).roguelikeStartingHeatBonus = settings.upgradeBonuses.startingHeatBonus;
-  (player as any).roguelikeProductionMegacreditsBonus = settings.upgradeBonuses.productionMegacreditsBonus;
-  (player as any).roguelikeProductionSteelBonus = settings.upgradeBonuses.productionSteelBonus;
-  (player as any).roguelikeProductionTitaniumBonus = settings.upgradeBonuses.productionTitaniumBonus;
-  (player as any).roguelikeProductionPlantsBonus = settings.upgradeBonuses.productionPlantsBonus;
-  (player as any).roguelikeProductionEnergyBonus = settings.upgradeBonuses.productionEnergyBonus;
-  (player as any).roguelikeProductionHeatBonus = settings.upgradeBonuses.productionHeatBonus;
-  (player as any).roguelikeCardCostIncrease = settings.cardCostIncrease;
+  // Store starting bonuses in typed, serialized roguelikeData on the player
+  // so they survive database saves/reloads and are applied in Player.playCorporationCard().
+  player.roguelikeData = {
+    startingMCBonus: settings.netMCBonus,
+    startingSteelBonus: settings.upgradeBonuses.startingSteelBonus,
+    startingTitaniumBonus: settings.upgradeBonuses.startingTitaniumBonus,
+    startingPlantsBonus: settings.upgradeBonuses.startingPlantsBonus,
+    startingEnergyBonus: settings.upgradeBonuses.startingEnergyBonus,
+    startingHeatBonus: settings.upgradeBonuses.startingHeatBonus,
+    productionMegacreditsBonus: settings.upgradeBonuses.productionMegacreditsBonus,
+    productionSteelBonus: settings.upgradeBonuses.productionSteelBonus,
+    productionTitaniumBonus: settings.upgradeBonuses.productionTitaniumBonus,
+    productionPlantsBonus: settings.upgradeBonuses.productionPlantsBonus,
+    productionEnergyBonus: settings.upgradeBonuses.productionEnergyBonus,
+    productionHeatBonus: settings.upgradeBonuses.productionHeatBonus,
+    cardCostIncrease: settings.cardCostIncrease,
+  };
+}
 
-  console.log(`Applied roguelike bonuses: TR ${settings.netTRBonus >= 0 ? '+' : ''}${settings.netTRBonus}, MC ${settings.netMCBonus >= 0 ? '+' : ''}${settings.netMCBonus}`);
+/**
+ * Shift cards with Deck Priority upgrades closer to the top (end) of `deck.drawPile`.
+ * Each rank moves a card 15% of its remaining distance toward the top of the pile (max 85%).
+ */
+export function applyDeckPriorityBias<T extends Named<CardName>>(
+  deck: Deck<T>,
+  profileId: string,
+): void {
+  const bonuses = getCardsWithDeckBonus(profileId);
+  if (bonuses.size === 0 || deck.drawPile.length <= 1) {
+    return;
+  }
+
+  // Process from top to bottom so higher-positioned cards keep their relative lead.
+  const pile = deck.drawPile;
+  for (let i = pile.length - 1; i >= 0; i--) {
+    const bonus = bonuses.get(pile[i].name);
+    if (!bonus || bonus <= 0) {
+      continue;
+    }
+    const shiftFraction = Math.min(0.85, bonus * 0.15);
+    const targetIdx = Math.min(
+      pile.length - 1,
+      Math.round(i + (pile.length - 1 - i) * shiftFraction),
+    );
+    if (targetIdx > i) {
+      const [card] = pile.splice(i, 1);
+      pile.splice(targetIdx, 0, card);
+    }
+  }
+}
+
+/**
+ * Draw initial cards for a roguelike run from any deck (project, corporation, or prelude):
+ * 1. Apply Deck Priority weighting to `deck.drawPile`.
+ * 2. Pull mastered cards actually present in `deck.drawPile` (up to `count`) without
+ *    discarding unrelated cards or throwing when mastered cards belong to another deck/module.
+ * 3. Fill remaining slots via standard `deck.drawN`.
+ */
+export function drawRoguelikeInitialCards<T extends Named<CardName>>(
+  deck: Deck<T>,
+  logger: Logger,
+  count: number,
+  profileId: string,
+): Array<T> {
+  if (count <= 0) {
+    return [];
+  }
+
+  applyDeckPriorityBias(deck, profileId);
+
+  const masteredCards = getMasteredCards(profileId);
+  const drawn: Array<T> = [];
+
+  if (masteredCards.size > 0) {
+    for (let i = deck.drawPile.length - 1; i >= 0 && drawn.length < count; i--) {
+      if (masteredCards.has(deck.drawPile[i].name)) {
+        const [card] = deck.drawPile.splice(i, 1);
+        drawn.push(card);
+      }
+    }
+  }
+
+  const remaining = count - drawn.length;
+  if (remaining > 0) {
+    drawn.push(...deck.drawN(logger, remaining));
+  }
+
+  return drawn;
 }
 
 /**
@@ -252,7 +330,7 @@ export function getRoguelikePreludeConfig(gameOptions: GameOptions): {
 } {
   if (!gameOptions.roguelikeProfileId) {
     return {
-      shouldDealPreludes: gameOptions.preludeExtension,
+      shouldDealPreludes: gameOptions.expansions.prelude,
       preludesDealt: gameOptions.startingPreludes ?? 4,
       preludesKept: 2,
     };
@@ -261,7 +339,7 @@ export function getRoguelikePreludeConfig(gameOptions: GameOptions): {
   const settings = getRoguelikeSettings(gameOptions.roguelikeProfileId);
   if (!settings) {
     return {
-      shouldDealPreludes: gameOptions.preludeExtension,
+      shouldDealPreludes: gameOptions.expansions.prelude,
       preludesDealt: gameOptions.startingPreludes ?? 4,
       preludesKept: 2,
     };

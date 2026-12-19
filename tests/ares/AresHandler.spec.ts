@@ -8,6 +8,8 @@ import {TileType} from '../../src/common/TileType';
 import {SpaceType} from '../../src/common/boards/SpaceType';
 import {Resource} from '../../src/common/Resource';
 import {SelectProductionToLose} from '../../src/server/inputs/SelectProductionToLose';
+import {PlaceOceanTile} from '../../src/server/deferredActions/PlaceOceanTile';
+import {Athena} from '../../src/server/cards/community/Athena';
 import {TharsisBoard} from '../../src/server/boards/TharsisBoard';
 import {DesperateMeasures} from '../../src/server/cards/ares/DesperateMeasures';
 import {Phase} from '../../src/common/Phase';
@@ -29,7 +31,7 @@ describe('AresHandler', () => {
   let game: IGame;
 
   beforeEach(() => {
-    [game, player, otherPlayer] = testGame(2, {aresExtension: true});
+    [game, player, otherPlayer] = testGame(2, {expansions: {ares: true}});
     game.board = EmptyBoard.newInstance();
   });
 
@@ -125,6 +127,7 @@ describe('AresHandler', () => {
     runAllActions(game);
     const input = cast(player.getWaitingFor(), SelectProductionToLose);
     expect(input.unitsToLose).eq(1);
+    expect(input.warning).is.undefined;
     input.cb(Units.of({plants: 1}));
     expect(player.production.plants).eq(6);
   });
@@ -140,7 +143,7 @@ describe('AresHandler', () => {
     try {
       game.addTile(player, adjacentSpace, {tileType: TileType.GREENERY});
     } catch (err) {
-      expect((err as any).toString()).includes('Placing here costs 2 units of production');
+      expect(String(err)).includes('Placing here costs 2 units of production');
     }
 
     player.production.add(Resource.PLANTS, 7);
@@ -149,11 +152,112 @@ describe('AresHandler', () => {
     runAllActions(game);
     const input = cast(player.getWaitingFor(), SelectProductionToLose);
     expect(input.unitsToLose).eq(2);
-    input.cb(Units.of({plants: 2}));
+    expect(input.pairs).eq(1);
+    expect(input.warning).eq('Placing next to severe hazards requires losing 2 units of the same production.');
+    input.process({type: 'productionToLose', units: Units.of({plants: 2})}, player);
     expect(player.production.plants).eq(5);
   });
 
-  it('Adjacenct hazard costs do not apply to oceans', () => {
+  it('pay adjacent hazard costs - severe must come from a single production', () => {
+    const firstSpace = game.board.getAvailableSpacesOnLand(player)[0];
+    AresHazards.putHazardAt(game, firstSpace, TileType.DUST_STORM_SEVERE);
+
+    player.production.add(Resource.MEGACREDITS, -5);
+    player.production.add(Resource.STEEL, 1);
+    player.production.add(Resource.TITANIUM, 1);
+
+    const adjacentSpace = game.board.getAdjacentSpaces(firstSpace)[0];
+    expect(() => {
+      game.addTile(player, adjacentSpace, {tileType: TileType.GREENERY});
+    }).to.throw(/Placing here costs 2 units of production/);
+
+    player.production.add(Resource.STEEL, 1);
+    game.addTile(player, adjacentSpace, {tileType: TileType.GREENERY});
+    runAllActions(game);
+    const input = cast(player.getWaitingFor(), SelectProductionToLose);
+    expect(() => input.process({type: 'productionToLose', units: Units.of({steel: 1, titanium: 1})}, player))
+      .to.throw(/must be 2 steps from a single production/);
+    input.process({type: 'productionToLose', units: Units.of({steel: 2})}, player);
+    expect(player.production.steel).eq(0);
+    expect(player.production.titanium).eq(1);
+  });
+
+  it('available spaces - severe hazard must be payable from a single production', () => {
+    const firstSpace = game.board.getAvailableSpacesOnLand(player)[0];
+    AresHazards.putHazardAt(game, firstSpace, TileType.DUST_STORM_SEVERE);
+    const adjacentSpace = game.board.getAdjacentSpaces(firstSpace).find((s) => s.spaceType === SpaceType.LAND)!;
+
+    player.production.add(Resource.MEGACREDITS, -5);
+    player.production.add(Resource.PLANTS, 1);
+    player.production.add(Resource.HEAT, 1);
+    player.production.add(Resource.ENERGY, 1);
+    expect(game.board.getAvailableSpacesOnLand(player)).does.not.include(adjacentSpace);
+
+    player.production.add(Resource.HEAT, 1);
+    expect(game.board.getAvailableSpacesOnLand(player)).includes(adjacentSpace);
+  });
+
+  it('available spaces - oceans on land ignore hazard production costs', () => {
+    const firstSpace = game.board.getAvailableSpacesOnLand(player)[0];
+    AresHazards.putHazardAt(game, firstSpace, TileType.DUST_STORM_SEVERE);
+    const adjacentSpace = game.board.getAdjacentSpaces(firstSpace).find((s) => s.spaceType === SpaceType.LAND)!;
+
+    player.production.add(Resource.MEGACREDITS, -5);
+    expect(game.board.getAvailableSpacesOnLand(player)).does.not.include(adjacentSpace);
+
+    const selectSpace = cast(new PlaceOceanTile(player, {on: 'land'}).execute(), SelectSpace);
+    expect(selectSpace.spaces).includes(adjacentSpace);
+  });
+
+  it('available spaces - Athena ignores hazard production costs', () => {
+    const firstSpace = game.board.getAvailableSpacesOnLand(player)[0];
+    AresHazards.putHazardAt(game, firstSpace, TileType.DUST_STORM_SEVERE);
+    const adjacentSpace = game.board.getAdjacentSpaces(firstSpace).find((s) => s.spaceType === SpaceType.LAND)!;
+
+    player.production.add(Resource.MEGACREDITS, -5);
+    expect(game.board.getAvailableSpacesOnLand(player)).does.not.include(adjacentSpace);
+
+    player.playedCards.push(new Athena());
+    expect(game.board.getAvailableSpacesOnLand(player)).includes(adjacentSpace);
+  });
+
+  it('available spaces - exactly enough production', () => {
+    const firstSpace = game.board.getAvailableSpacesOnLand(player)[0];
+    AresHazards.putHazardAt(game, firstSpace, TileType.DUST_STORM_MILD);
+    const adjacentSpace = game.board.getAdjacentSpaces(firstSpace).find((s) => s.spaceType === SpaceType.LAND)!;
+
+    player.production.add(Resource.MEGACREDITS, -5);
+    expect(game.board.getAvailableSpacesOnLand(player)).does.not.include(adjacentSpace);
+
+    player.production.add(Resource.PLANTS, 1);
+    expect(game.board.getAvailableSpacesOnLand(player)).includes(adjacentSpace);
+  });
+
+  it('pay adjacent hazard costs - severe and mild', () => {
+    const spaces = game.board.getAvailableSpacesOnLand(player);
+    const target = spaces.find((space) => game.board.getAdjacentSpaces(space).filter((s) => s.spaceType === SpaceType.LAND).length >= 2)!;
+    const [severeSpace, mildSpace] = game.board.getAdjacentSpaces(target).filter((s) => s.spaceType === SpaceType.LAND);
+    AresHazards.putHazardAt(game, severeSpace, TileType.DUST_STORM_SEVERE);
+    AresHazards.putHazardAt(game, mildSpace, TileType.EROSION_MILD);
+
+    player.production.add(Resource.MEGACREDITS, -5);
+    player.production.add(Resource.PLANTS, 2);
+    player.production.add(Resource.HEAT, 1);
+
+    game.addTile(player, target, {tileType: TileType.GREENERY});
+    runAllActions(game);
+
+    const input = cast(player.popWaitingFor(), SelectProductionToLose);
+    expect(input.unitsToLose).eq(3);
+    expect(input.pairs).eq(1);
+    input.process({type: 'productionToLose', units: Units.of({plants: 2, heat: 1})}, player);
+    expect(player.production.plants).eq(0);
+    expect(player.production.heat).eq(0);
+    runAllActions(game);
+    expect(player.popWaitingFor()).is.undefined;
+  });
+
+  it('Adjacent hazard costs do not apply to oceans', () => {
     const firstSpace = game.board.getAvailableSpacesOnLand(player)[0];
     AresHazards.putHazardAt(game, firstSpace, TileType.DUST_STORM_MILD);
 
@@ -198,7 +302,7 @@ describe('AresHandler', () => {
   // Issue #7855: covering a hazard with Reds in power requires paying both the hazard
   // cost and the Reds TR cost, but assertCanPay only checks the hazard cost.
   it('cover mild hazard with Reds in power requires enough for hazard and TR cost', () => {
-    [game, player] = testGame(2, {aresExtension: true, turmoilExtension: true});
+    [game, player] = testGame(2, {expansions: {ares: true, turmoil: true}});
     game.board = EmptyBoard.newInstance();
     setRulingParty(game, PartyName.REDS, 'rp01');
 
@@ -212,7 +316,7 @@ describe('AresHandler', () => {
   });
 
   it('hazard space is not available when Reds in power and player cannot afford hazard and TR cost', () => {
-    [game, player] = testGame(2, {aresExtension: true, turmoilExtension: true});
+    [game, player] = testGame(2, {expansions: {ares: true, turmoil: true}});
     game.board = EmptyBoard.newInstance();
     setRulingParty(game, PartyName.REDS, 'rp01');
 
@@ -242,7 +346,7 @@ describe('AresHandler', () => {
     expect(player.plants).eq(0);
   });
 
-  it('No adjacency bonuses during WGT', () => {
+  it('Only the tile owner gets an adjacency bonus during WGT', () => {
     const firstSpace = game.board.getAvailableSpacesOnLand(player)[0];
     firstSpace.adjacency = {bonus: [SpaceBonus.DRAW_CARD]};
     game.addTile(otherPlayer, firstSpace, {tileType: TileType.RESTRICTED_AREA});
@@ -256,10 +360,9 @@ describe('AresHandler', () => {
     const adjacentSpace = game.board.getAdjacentSpaces(firstSpace)[0];
     game.addTile(player, adjacentSpace, {tileType: TileType.GREENERY});
 
-    // Neither player gets money or a card.
     expect(player.megaCredits).is.eq(0);
     expect(player.cardsInHand).is.length(0);
-    expect(otherPlayer.megaCredits).is.eq(0);
+    expect(otherPlayer.megaCredits).is.eq(1);
     expect(otherPlayer.cardsInHand).is.length(0);
   });
 
@@ -306,6 +409,45 @@ describe('AresHandler', () => {
     expect(player.megaCredits).is.eq(8);
     expect(player.terraformRating).eq(20);
   });
+
+  it('Placing an ocean does not pay adjacency costs', () => {
+    const firstSpace = game.board.getAvailableSpacesOnLand(player)[0];
+    firstSpace.adjacency = {bonus: [], cost: 2};
+    game.addTile(otherPlayer, firstSpace, {tileType: TileType.NUCLEAR_ZONE});
+    player.megaCredits = 0;
+
+    const adjacentSpace = game.board.getAdjacentSpaces(firstSpace)[0];
+    game.addTile(player, adjacentSpace, {tileType: TileType.OCEAN});
+
+    expect(game.deferredActions.peek()).is.undefined;
+    expect(adjacentSpace.tile?.tileType).eq(TileType.OCEAN);
+  });
+
+  it('Upgrading an ocean pays adjacency costs', () => {
+    const firstSpace = game.board.getAvailableSpacesOnLand(player)[0];
+    firstSpace.adjacency = {bonus: [], cost: 2};
+    game.addTile(otherPlayer, firstSpace, {tileType: TileType.NUCLEAR_ZONE});
+    const adjacentSpace = game.board.getAdjacentSpaces(firstSpace)[0];
+    game.simpleAddTile(player, adjacentSpace, {tileType: TileType.OCEAN});
+    player.megaCredits = 0;
+
+    expect(() => {
+      game.addTile(player, adjacentSpace, {tileType: TileType.OCEAN_CITY});
+    }).to.throw(/Placing here costs 2 M€/);
+  });
+
+  it('Ocean space next to Nuclear Zone is available for a plain ocean', () => {
+    const [game, player] = testGame(2, {expansions: {ares: true}});
+    const oceanSpace = game.board.getAvailableSpacesForOcean(player)[0];
+    const nuclearZoneSpace = game.board.getAdjacentSpaces(oceanSpace).find((s) => s.spaceType === SpaceType.LAND && s.tile === undefined)!;
+    nuclearZoneSpace.adjacency = {bonus: [], cost: 2};
+    game.simpleAddTile(player, nuclearZoneSpace, {tileType: TileType.NUCLEAR_ZONE});
+    player.megaCredits = 0;
+
+    const selectSpace = cast(new PlaceOceanTile(player).execute(), SelectSpace);
+
+    expect(selectSpace.spaces).includes(oceanSpace);
+  });
 });
 
 describe('Hazard tests', () => {
@@ -313,7 +455,7 @@ describe('Hazard tests', () => {
   let game: IGame;
 
   beforeEach(() => {
-    [game, player/* , player2 */] = testGame(2, {aresExtension: true, aresHazards: true});
+    [game, player/* , player2 */] = testGame(2, {expansions: {ares: true}, aresHazards: true});
   });
 
   it('erosion appears after the third ocean', () => {
@@ -452,7 +594,7 @@ describe('Hazard tests', () => {
   });
 
   it('Placing a hazard tile removes underground components', () => {
-    const [game, player] = testGame(2, {aresExtension: true, underworldExpansion: true});
+    const [game, player] = testGame(2, {expansions: {ares: true, underworld: true}});
     const [space1, space2] = game.board.getAvailableSpacesOnLand(player);
 
     space1.undergroundResources = 'card1';

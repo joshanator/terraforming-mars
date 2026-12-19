@@ -36,7 +36,7 @@ export class Athena extends CorporationCard implements ICorporationCard {
     const game = player.game;
     const title = 'Select space next to no other tile for hazard';
 
-    if (game.gameOptions.aresExtension) {
+    if (game.gameOptions.expansions.ares) {
       game.defer(new PlaceHazardTile(
         player, TileType.EROSION_MILD, {title, spaces: this.getAvailableSpaces(player)}))
         .andThen(() => {
@@ -49,12 +49,8 @@ export class Athena extends CorporationCard implements ICorporationCard {
   }
 
   private getAvailableSpaces(player: IPlayer) {
-    const board = player.game.board;
-    return board.getAvailableSpacesOnLand(player)
-      .filter(((space) => space.tile === undefined))
-      .filter((space) => {
-        const adjacentSpaces = board.getAdjacentSpaces(space);
-        return adjacentSpaces.filter((space) => space.tile !== undefined).length === 0;
-      });
+    // Isolated spaces include unprotected hazard spaces, which cannot hold a second hazard.
+    return player.game.board.getAvailableIsolatedSpaces(player)
+      .filter((space) => space.tile === undefined);
   }
 }

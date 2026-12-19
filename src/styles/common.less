@@ -16,6 +16,11 @@ body,
   background: @bg_action !important;
   border-color: @border_action !important;
 }
+// Give visual feedback while a button is pressed.
+.btn:active {
+  transform: scale(0.96);
+  filter: brightness(0.85);
+}
 .btn-tiny {
   background: #5755d9;
   border-color: #4b48d6;
@@ -125,7 +130,7 @@ h2 {
   text-shadow: -1px -1px 6px #aaa4;
 }
 
-.filterDiv {
+.filter-div {
   font-size: 17px !important;
 }
 
@@ -141,32 +146,38 @@ h2 {
   white-space: pre;
 }
 
-.mt-5 {
-  margin-top: 5px;
-}
-
-.mt-10 {
-  margin-top: 10px;
-}
-
 // normal backgrounds
 each(@players, {
-@c: ~"player_@{value}";
-.player_bg_color_@{value} {
-  background-color: @@c;
-}
+  @c: ~"player_@{value}";
+  .player-bg-color-@{value} {
+    background-color: @@c;
+  }
 })
+
+// light text is unreadable on the clear background
+.player_bg_color_clear {
+  color: @grey_900;
+}
 
 // backgrounds with opacity
 each(@players, {
-@c: ~"player_@{value}";
-.player_translucent_bg_color_@{value} {
-  background: rgba(@@c, 0.7);
-}
+  @c: ~"player_@{value}";
+  .player-translucent-bg-color-@{value} {
+    background: rgba(@@c, 0.7);
+  }
 })
+
+.player_translucent_bg_color_clear {
+  background: rgba(@player_clear, 0.6);
+}
 
 .alert-dialog {
   position: fixed;
+
+  a:link,
+  a:visited {
+    color: #0645ad;
+  }
 }
 
 .general-warning {
@@ -185,7 +196,6 @@ each(@players, {
 @import "./start_screen.less";
 @import "./create_game_form.less";
 @import "./corporations_filter.less";
-@import "./colonies_filter.less";
 @import "./cards_filter.less";
 @import "./player_home.less";
 @import "./players_overview.less";
@@ -202,8 +212,10 @@ each(@players, {
 @import "./ares.less";
 @import "./games-overview.less";
 @import "./help.less";
+@import "./markdown.less";
 @import "./card_list.less";
 @import "./moon.less";
 @import "./pathfinders.less";
 @import "./language_icon.less";
 @import "./underworld.less";
+@import "./debug.less";

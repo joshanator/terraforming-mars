@@ -15,7 +15,7 @@ describe('HighCircles', () => {
   let turmoil: Turmoil;
   beforeEach(() => {
     card = new HighCircles();
-    [game, player] = testGame(2, {turmoilExtension: true});
+    [game, player] = testGame(2, {expansions: {turmoil: true}});
     turmoil = player.game.turmoil!;
   });
 
@@ -33,7 +33,7 @@ describe('HighCircles', () => {
   });
 
   it('Delegates check', () => {
-    expect(turmoil.getAvailableDelegateCount(player)).eq(7);
+    expect(turmoil.delegateReserve.get(player)).eq(7);
     const marsFirst = turmoil.getPartyByName(PartyName.MARS);
     expect(marsFirst.delegates.get(player)).eq(0);
     card.play(player);
@@ -41,7 +41,7 @@ describe('HighCircles', () => {
     const action = cast(player.getWaitingFor(), SelectParty);
     action.cb(marsFirst.name);
 
-    expect(turmoil.getAvailableDelegateCount(player)).eq(5);
+    expect(turmoil.delegateReserve.get(player)).eq(5);
     expect(marsFirst.delegates.get(player)).eq(2);
   });
 

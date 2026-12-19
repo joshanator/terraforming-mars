@@ -21,12 +21,13 @@
 export type AscensionNodeId = string;
 
 /** Whether a node is a beneficial buff or a difficulty increaser. */
-export enum AscensionNodeType {
+export const AscensionNodeType = {
   /** Beneficial, permanent bonus. */
-  BUFF = 'buff',
+  BUFF: 'buff',
   /** Difficulty increaser that grants an XP multiplier bonus. */
-  DIFFICULTY = 'difficulty',
-}
+  DIFFICULTY: 'difficulty',
+} as const;
+export type AscensionNodeType = typeof AscensionNodeType[keyof typeof AscensionNodeType];
 
 /**
  * Run effects contributed by an ascension node. Positive numbers are good for
@@ -673,7 +674,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: 'Every card starts at level 1',
     type: AscensionNodeType.BUFF,
     cost: 28,
-    prerequisites: ['asc_archivist', 'asc_cycle_3'],
+    prerequisites: ['asc_progress_4', 'asc_cycle_3'],
     effects: {cardStartingLevel: 1},
     position: {x: 7, y: 4},
     chainId: 'asc_blueprint',
@@ -782,8 +783,12 @@ export function getSpentAscensionPointsFromUnlocks(
 /** Check if a node can be unlocked given the currently unlocked set. */
 export function canUnlockAscensionNode(nodeId: AscensionNodeId, unlockedNodes: Set<AscensionNodeId>): boolean {
   const node = getAscensionNode(nodeId);
-  if (!node) return false;
-  if (unlockedNodes.has(nodeId)) return false;
+  if (!node) {
+    return false;
+  }
+  if (unlockedNodes.has(nodeId)) {
+    return false;
+  }
   return node.prerequisites.every((prereq) => unlockedNodes.has(prereq));
 }
 

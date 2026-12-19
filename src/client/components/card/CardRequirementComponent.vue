@@ -1,28 +1,28 @@
 <template>
   <div class="card-requirement">
-      <div class="card-item-container" :class="nextTo">
-        <template v-if="requirement.max">max&nbsp;</template>
-        <span v-if="!isRepeated">{{amount}}</span>{{suffix}}
-        <template v-if="type === RequirementType.REMOVED_PLANTS">
-          <div class="card-special card-minus"></div>
-          <div class="card-resource card-resource-plant red-outline"></div>
-        </template>
-        <template v-if="type === RequirementType.PRODUCTION">
-          <div class="card-production-box card-production-box--req">
-            <div class="card-production-box-row">
-              <div class="card-production-box-row-item">
-                <div class="card-item-container">
-                  <div v-for="num in repeats" :class="productionClass" :key="num"></div>
-                </div>
+    <div class="card-item-container" :class="nextTo">
+      <template v-if="requirement.max">max&nbsp;</template>
+      <span v-if="!isRepeated">{{ amount }}</span>{{ suffix }}
+      <template v-if="type === RequirementType.REMOVED_PLANTS">
+        <div class="card-special card-minus"></div>
+        <div class="card-resource card-resource-plant red-outline"></div>
+      </template>
+      <template v-if="type === RequirementType.PRODUCTION">
+        <div class="card-production-box card-production-box--req">
+          <div class="card-production-box-row">
+            <div class="card-production-box-row-item">
+              <div class="card-item-container">
+                <div v-for="num in repeats" :class="productionClass" :key="num"></div>
               </div>
             </div>
           </div>
-        </template>
-        <CardParty v-else-if="type === RequirementType.PARTY" :party="party" size="req" />
-        <template v-else>
-            <div v-for="num in repeats" :key="num" :class="componentClasses"></div>
-        </template>
-      </div>
+        </div>
+      </template>
+      <CardParty v-else-if="type === RequirementType.PARTY" :party="party" size="req" />
+      <template v-else>
+        <div v-for="num in repeats" :key="num" :class="componentClasses"></div>
+      </template>
+    </div>
   </div>
 </template>
 
@@ -114,31 +114,31 @@ export default defineComponent({
       case RequirementType.RESOURCE_TYPES:
         return ['card-resource', 'card-resource-wild'];
       case RequirementType.GREENERIES:
-        return ['card-tile', 'greenery-tile--M', 'tile--req'];
+        return ['card-tile', 'greenery-tile', 'tile-size--req'];
       case RequirementType.CITIES:
-        return ['card-tile', 'city-tile--M', 'tile--req'];
+        return ['card-tile', 'city-tile', 'tile-size--req'];
       case RequirementType.COLONIES:
         return ['card-resource-colony', 'card-resource-colony--req'];
       case RequirementType.FLOATERS:
-        return ['card-resource-tag--S', 'card-tag-floater'];
+        return ['card-resource-tag--S', 'card-icon-resource--floater'];
       case RequirementType.CHAIRMAN:
         return ['card-chairman--req'];
       case RequirementType.PARTY_LEADERS:
         return ['card-party-leader--req'];
       case RequirementType.TAG:
-        return ['card-resource-tag--S', 'card-tag-' + this.requirement.tag];
+        return ['card-resource-tag--S', 'tag-' + this.requirement.tag];
       case RequirementType.HABITAT_RATE:
-        return ['card-habitat-rate', 'card-habitat-rate--req'];
+        return ['card-habitat-rate', 'tile-size--req-square'];
       case RequirementType.MINING_RATE:
-        return ['card-mining-rate', 'card-mining-rate--req'];
+        return ['card-mining-rate', 'tile-size--req-square'];
       case RequirementType.LOGISTIC_RATE:
-        return ['card-logistic-rate', 'card-logistic-rate--req'];
+        return ['card-logistic-rate', 'tile-size--req-square'];
       case RequirementType.HABITAT_TILES:
-        return ['card-tile-lunar-habitat--S', 'tile--req'];
+        return ['card-tile-lunar-habitat', 'tile-size--req'];
       case RequirementType.MINING_TILES:
-        return ['card-tile-lunar-mine--S', 'tile--req'];
+        return ['card-tile-lunar-mine', 'tile-size--req'];
       case RequirementType.ROAD_TILES:
-        return ['card-tile-lunar-road--S', 'tile--req'];
+        return ['card-tile-lunar-road', 'tile-size--req'];
       case RequirementType.UNDERGROUND_TOKENS:
         return ['card-underground-resources'];
       case RequirementType.CORRUPTION:

@@ -157,7 +157,7 @@ describe('UpgradeTreeDisplay', () => {
 
   it('includes XP reward upgrade chains', () => {
     const tiles = getUpgradeDisplayTiles();
-    expect(tiles.find((tile) => tile.id === 'xp_mult')?.levels).to.have.length(3);
+    expect(tiles.find((tile) => tile.id === 'xp_mult')?.levels).to.have.length(5);
     expect(tiles.find((tile) => tile.id === 'xp_param')?.levels).to.have.length(3);
     expect(tiles.find((tile) => tile.id === 'xp_win')?.levels).to.have.length(2);
     expect(tiles.find((tile) => tile.id === 'xp_streak')?.levels).to.have.length(2);
@@ -168,7 +168,7 @@ describe('UpgradeTreeDisplay', () => {
     });
     expect(bonuses.xpMultiplierBonus).eq(0.2);
     expect(bonuses.xpMultiplier).closeTo(1.1 * 1.1, 0.0001);
-    expect(bonuses.xpParameterBonus).eq(10);
+    expect(bonuses.xpParameterBonus).eq(25);
     expect(bonuses.xpWinBonus).eq(0.25);
     expect(bonuses.xpStreakBonus).eq(0.05);
   });

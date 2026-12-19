@@ -18,20 +18,23 @@ import {ClaimedMilestoneModel, MilestoneScore} from '../../common/models/Claimed
 import {FundedAwardModel, AwardScore} from '../../common/models/FundedAwardModel';
 import {getTurmoilModel} from '../models/TurmoilModel';
 import {SpectatorModel} from '../../common/models/SpectatorModel';
-import {GameModel} from '../../common/models/GameModel';
-import {Turmoil} from '../turmoil/Turmoil';
+import {GameModel, OtherDeckSizesModel} from '../../common/models/GameModel';
 import {createPathfindersModel} from './PathfindersModel';
 import {MoonModel} from '../../common/models/MoonModel';
 import {CardName} from '../../common/cards/CardName';
 import {AwardScorer} from '../awards/AwardScorer';
 import {SpaceId} from '../../common/Types';
 import {cardsToModel, coloniesToModel} from './ModelUtils';
-import {runId} from '../utils/server-ids';
 import {toName} from '../../common/utils/utils';
 import {MAX_AWARDS, MAX_MILESTONES} from '../../common/constants';
 import {RoguelikeBonusesModel, RoguelikeCardInfoModel} from '../../common/models/GameModel';
 import {getRoguelikeSettings, getMasteredCards} from '../roguelike/RoguelikeGameSetup';
 import {ProfileManager} from '../roguelike/ProfileManager';
+import {escapeVelocityPenalty} from '../game/calculateVictoryPoints';
+import {providerId} from '@/server/server/auth/AuthUser';
+
+/* Who a player model is for: the player themselves, another player in the game, or a spectator. */
+type Viewer = 'self' | 'opponent' | 'spectator';
 
 export class Server {
   public static getSimpleGameModel(game: IGame): SimpleGameModel {
@@ -52,15 +55,29 @@ export class Server {
     };
   }
 
-  public static getGameModel(game: IGame): GameModel {
-    const turmoil = getTurmoilModel(game);
+  private static getOtherDeckSizes(game: IGame): OtherDeckSizesModel {
+    const options = game.gameOptions;
+    const sizes = (deck: {drawPile: ReadonlyArray<unknown>, discardPile: ReadonlyArray<unknown>}) => ({
+      drawPile: deck.drawPile.length,
+      discardPile: deck.discardPile.length,
+    });
+    const dealer = game.turmoil?.globalEventDealer;
+    return {
+      corporations: sizes(game.corporationDeck),
+      preludes: options.expansions.prelude ? sizes(game.preludeDeck) : undefined,
+      ceos: options.expansions.ceo ? sizes(game.ceoDeck) : undefined,
+      globalEvents: dealer === undefined ? undefined : sizes(dealer.deck),
+    };
+  }
 
+  public static getGameModel(game: IGame): GameModel {
     return {
       aresData: game.aresData,
       awards: this.getAwards(game),
       colonies: coloniesToModel(game, game.colonies, false, true),
       deckSize: game.projectDeck.drawPile.length,
       discardPileSize: game.projectDeck.discardPile.length,
+      otherDeckSizes: this.getOtherDeckSizes(game),
       discardedColonies: game.discardedColonies.map(toName),
       expectedPurgeTimeMs: game.expectedPurgeTimeMs(),
       gameAge: game.gameAge,
@@ -83,7 +100,7 @@ export class Server {
       step: game.lastSaveId,
       temperature: game.getTemperature(),
       tags: game.tags,
-      turmoil: turmoil,
+      turmoil: getTurmoilModel(game),
       undoCount: game.undoCount,
       venusScaleLevel: game.getVenusScaleLevel(),
       roguelikeProfileId: game.gameOptions.roguelikeProfileId,
@@ -104,14 +121,26 @@ export class Server {
     }
     const result: Record<string, RoguelikeCardInfoModel> = {};
     for (const entry of profile.cardProgress) {
+      const p = entry.progress;
+      if (
+        p.level === 0 &&
+        p.timesPlayed === 0 &&
+        !p.mastered &&
+        !p.freeDeckPurchase &&
+        (p.costReduction ?? 0) === 0 &&
+        (p.startingMegaCreditsBonus ?? 0) === 0 &&
+        (p.deckPositionBonus ?? 0) === 0
+      ) {
+        continue;
+      }
       result[entry.cardName] = {
-        level: entry.progress.level,
-        timesPlayed: entry.progress.timesPlayed,
-        mastered: entry.progress.mastered,
-        freeDeckPurchase: entry.progress.freeDeckPurchase ?? false,
-        costReduction: entry.progress.costReduction ?? 0,
-        startingMegaCreditsBonus: entry.progress.startingMegaCreditsBonus ?? 0,
-        deckPositionBonus: entry.progress.deckPositionBonus ?? 0,
+        level: p.level,
+        timesPlayed: p.timesPlayed,
+        mastered: p.mastered,
+        freeDeckPurchase: p.freeDeckPurchase ?? false,
+        costReduction: p.costReduction ?? 0,
+        startingMegaCreditsBonus: p.startingMegaCreditsBonus ?? 0,
+        deckPositionBonus: p.deckPositionBonus ?? 0,
       };
     }
     return result;
@@ -160,7 +189,7 @@ export class Server {
   public static getPlayerModel(player: IPlayer): PlayerViewModel {
     const game = player.game;
 
-    const players: Array<PublicPlayerModel> = game.playersInGenerationOrder.map((p) => this.getPlayer(p, p.color === player.color));
+    const players: Array<PublicPlayerModel> = game.playersInGenerationOrder.map((p) => this.getPlayer(p, p.color === player.color ? 'self' : 'opponent'));
 
     const thisPlayerIndex = players.findIndex((p) => p.color === player.color);
     const thisPlayer: PublicPlayerModel = players[thisPlayerIndex];
@@ -175,9 +204,10 @@ export class Server {
       draftedCards: cardsToModel(player, player.draftedCards, {showCalculatedCost: true}),
       game: this.getGameModel(player.game),
       id: player.id,
-      runId: runId,
+      color: player.color,
       pickedCorporationCard: player.pickedCorporationCard ? cardsToModel(player, [player.pickedCorporationCard]) : [],
       preludeCardsInHand: cardsToModel(player, player.preludeCardsInHand),
+      requestId: player.requestId,
       thisPlayer: thisPlayer,
       waitingFor: this.getWaitingFor(player, player.getWaitingFor()),
       players: players,
@@ -191,9 +221,8 @@ export class Server {
       color: 'neutral',
       id: game.spectatorId,
       game: this.getGameModel(game),
-      players: game.playersInGenerationOrder.map((p) => this.getPlayer(p, false)),
+      players: game.playersInGenerationOrder.map((p) => this.getPlayer(p, 'spectator')),
       thisPlayer: undefined,
-      runId: runId,
     };
   }
 
@@ -271,15 +300,20 @@ export class Server {
     if (waitingFor === undefined) {
       return undefined;
     }
-    // TODO(kberg): in theory this should be in all the other toModel calls.
+    // Only the top-level input's warning reaches the client. Warnings on inputs
+    // nested in OrOptions, AndOptions, or SelectInitialCards are not sent.
     const model = waitingFor.toModel(player);
     model.warning = waitingFor.warning;
     return model;
     // showReset: player.game.inputsThisRound > 0 && player.game.resettable === true && player.game.phase === Phase.ACTION,
   }
 
-  /** When the model is for this player, show the VP. Players like seeing their own VP even if the feature is off. */
-  public static getPlayer(player: IPlayer, modelIsForThisPlayer: boolean): PublicPlayerModel {
+  /**
+   * Builds the public model of `player` as `viewer` sees it.
+   *
+   * Players see their own VP even if the feature is off. Spectators don't see Discord ids.
+   */
+  private static getPlayer(player: IPlayer, viewer: Viewer): PublicPlayerModel {
     const game = player.game;
     const useHandicap = game.players.some((p) => p.handicap !== 0);
     const model: PublicPlayerModel = {
@@ -294,6 +328,7 @@ export class Server {
       citiesCount: game.board.getCities(player).length,
       coloniesCount: player.getColoniesCount(),
       color: player.color,
+      discordId: viewer === 'spectator' || player.user === undefined ? undefined : providerId(player.user, 'discord'),
       energy: player.energy,
       energyProduction: player.production.energy,
       fleetSize: player.colonies.getFleetSize(),
@@ -301,7 +336,7 @@ export class Server {
       heat: player.heat,
       heatProduction: player.production.heat,
       id: game.phase === Phase.END ? player.id : undefined,
-      influence: Turmoil.ifTurmoilElse(game, (turmoil) => turmoil.getInfluence(player), () => 0),
+      influence: game.turmoil?.getInfluence(player) ?? 0,
       isActive: player.id === game.activePlayer.id,
       lastCardPlayed: player.lastCardPlayed,
       megacredits: player.megaCredits,
@@ -321,7 +356,7 @@ export class Server {
       steelValue: player.getSteelValue(),
       tags: player.tags.countAllTags(),
       terraformRating: player.terraformRating,
-      timer: player.timer.serialize(),
+      timer: player.timer.toModel(),
       titanium: player.titanium,
       titaniumProduction: player.production.titanium,
       titaniumValue: player.getTitaniumValue(),
@@ -350,16 +385,36 @@ export class Server {
       globalParameterSteps: {},
     };
 
-    if (game.phase === Phase.END || game.isSoloMode() ||
-        game.gameOptions.showOtherPlayersVP === true || modelIsForThisPlayer) {
+    if (Server.isVictoryPointsVisible(game, viewer)) {
       model.victoryPointsBreakdown = player.getVictoryPoints();
       model.victoryPointsByGeneration = player.victoryPointsByGeneration;
       model.globalParameterSteps = player.globalParameterSteps;
+    } else {
+      // The clock and the action count are public, so the time penalty shows even while the rest of the VP is hidden.
+      const penalty = escapeVelocityPenalty(player);
+      if (penalty > 0) {
+        model.victoryPointsBreakdown.escapeVelocity = -penalty;
+      }
     }
 
     model.deltaProject = player.deltaProjectData;
 
     return model;
+  }
+
+  /** Returns true when the player's victory points may be sent in this model. */
+  private static isVictoryPointsVisible(game: IGame, viewer: Viewer): boolean {
+    if (game.phase === Phase.END) {
+      return true;
+    }
+    switch (game.gameOptions.showVP) {
+    case 'all':
+      return true;
+    case 'yours':
+      return viewer === 'self' || game.isSoloMode();
+    case 'none':
+      return false;
+    }
   }
 
   private static getResourceProtections(player: IPlayer) {
@@ -436,15 +491,20 @@ export class Server {
       }
 
       const model: SpaceModel = {
-        x: space.x,
-        y: space.y,
         id: space.id,
         spaceType: space.spaceType,
         bonus: space.bonus,
       };
+      const a9 = board.A9[space.id];
+      if (a9 !== undefined) {
+        model.a9 = a9;
+      }
       const tileType = space.tile?.tileType;
       if (tileType !== undefined) {
         model.tileType = tileType;
+      }
+      if (space.cube !== undefined) {
+        model.cube = space.cube;
       }
       const color = this.getColor(space);
       if (color !== undefined) {
@@ -488,23 +548,8 @@ export class Server {
       bannedCards: options.bannedCards,
       draftVariant: options.draftVariant,
       escapeVelocity: options.escapeVelocity,
-      expansions: {
-        corpera: options.corporateEra,
-        promo: options.promoCardsOption,
-        venus: options.venusNextExtension,
-        colonies: options.coloniesExtension,
-        prelude: options.preludeExtension,
-        prelude2: options.prelude2Expansion,
-        turmoil: options.turmoilExtension,
-        community: options.communityCardsOption,
-        ares: options.aresExtension,
-        moon: options.moonExpansion,
-        pathfinders: options.pathfindersExpansion,
-        ceo: options.ceoExtension,
-        starwars: options.starWarsExpansion,
-        underworld: options.underworldExpansion,
-        deltaProject: options.deltaProjectExpansion,
-      },
+      expansions: options.expansions,
+      experiment: options.experiment,
       fastModeOption: options.fastModeOption,
       includedCards: options.includedCards,
       includeFanMA: options.includeFanMA,
@@ -513,7 +558,7 @@ export class Server {
       ceosDraftVariant: options.ceosDraftVariant,
       politicalAgendasExtension: options.politicalAgendasExtension,
       removeNegativeGlobalEvents: options.removeNegativeGlobalEventsOption,
-      showOtherPlayersVP: options.showOtherPlayersVP,
+      showVP: options.showVP,
       showTimers: options.showTimers,
       shuffleMapOption: options.shuffleMapOption,
       solarPhaseOption: options.solarPhaseOption,
@@ -523,6 +568,21 @@ export class Server {
       requiresVenusTrackCompletion: options.requiresVenusTrackCompletion,
       twoCorpsVariant: options.twoCorpsVariant,
       undoOption: options.undoOption,
+
+      // These are only supplied for the JSON, and
+      // some of them can be a bit large.
+      aresHazards: options.aresHazards,
+      clonedGamedId: options.clonedGamedId,
+      customCeos: options.customCeos,
+      customColoniesList: options.customColoniesList,
+      customCorporationsList: options.customCorporationsList,
+      customPreludes: options.customPreludes,
+      modularMA: options.modularMA,
+      moonStandardProjectVariant: options.moonStandardProjectVariant,
+      moonStandardProjectVariant1: options.moonStandardProjectVariant1,
+      startingCeos: options.startingCeos,
+      startingCorporations: options.startingCorporations,
+      startingPreludes: options.startingPreludes,
     };
   }
 

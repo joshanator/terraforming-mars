@@ -7,10 +7,10 @@ import {SelectOption} from '../../inputs/SelectOption';
 import {Resource} from '../../../common/Resource';
 import {CardName} from '../../../common/cards/CardName';
 import {CardRenderer} from '../render/CardRenderer';
-import {Size} from '../../../common/cards/render/Size';
-import {all} from '../Options';
+import {all, uppercase} from '../Options';
 import {message} from '../../logs/MessageBuilder';
 import {Tag} from '../../../common/cards/Tag';
+import {LogHelper} from '../../LogHelper';
 
 export class HiredRaiders extends Card implements IProjectCard {
   constructor() {
@@ -23,7 +23,7 @@ export class HiredRaiders extends Card implements IProjectCard {
       metadata: {
         cardNumber: 'UX02',
         renderData: CardRenderer.builder((b) => {
-          b.text('steal', Size.MEDIUM, true).megacredits(4, {all})
+          b.text('steal', {uppercase}).megacredits(4, {all})
             .plus().megacredits(1, {all}).slash().corruption();
         }),
         description: 'Steal up to 4 M€, plus 1 extra M€ for each corruption resource you have, from any player.',
@@ -35,9 +35,7 @@ export class HiredRaiders extends Card implements IProjectCard {
     const amount = 4 + (1 * player.underworldData.corruption);
     if (player.game.isSoloMode()) {
       player.megaCredits += amount;
-      player.game.log('${0} stole ${1} M€ from the neutral player', (b) =>
-        b.player(player).number(amount),
-      );
+      LogHelper.logStealFromNeutralPlayer(player, Resource.MEGACREDITS, amount);
     }
 
     const availableActions = new OrOptions();

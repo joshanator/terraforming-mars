@@ -10,7 +10,7 @@ describe('Diversity', () => {
   it('resolve play', () => {
     const card = new Diversity();
 
-    const [game, player, player2] = testGame(2, {turmoilExtension: true});
+    const [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
 
     // player2 has 8 tags.
@@ -23,7 +23,7 @@ describe('Diversity', () => {
     turmoil.dominantParty.partyLeader = player2;
     turmoil.dominantParty.delegates.add(player2);
 
-    card.resolve(game, turmoil);
+    card.resolve(game);
 
     expect(player.megaCredits).to.eq(0);
     expect(player2.megaCredits).to.eq(10);

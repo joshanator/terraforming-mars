@@ -24,11 +24,11 @@ export class ColoniesHandler {
   }
 
   public static tradeableColonies(game: IGame) {
-    return game.colonies.filter((colony) => colony.isActive && colony.visitor === undefined);
+    return game.colonies.filter((colony) => colony.isActive && colony.visitors.length === 0);
   }
 
   public static maybeActivateColonies(game: IGame, card: ICard) {
-    if (!game.gameOptions.coloniesExtension) {
+    if (!game.gameOptions.expansions.colonies) {
       return;
     }
     game.colonies.forEach((colony) => {
@@ -60,6 +60,14 @@ export class ColoniesHandler {
       return true;
     }
     return false;
+  }
+
+  /**
+   * Moves a discarded colony tile into the game, after the tiles already there.
+   */
+  public static addTileToGame(game: IGame, colonyTile: IColony): void {
+    game.colonies.push(colonyTile);
+    inplaceRemove(game.discardedColonies, colonyTile);
   }
 
   /**
@@ -99,17 +107,27 @@ export class ColoniesHandler {
 
     const selectColonyTile = new SelectColony(title, 'Add colony tile', [...colonyTiles])
       .andThen((colonyTile) => {
-        game.colonies.push(colonyTile);
-        game.colonies.sort((a, b) => (a.name > b.name) ? 1 : -1);
+        ColoniesHandler.addTileToGame(game, colonyTile);
         game.log('${0} added a new Colony tile: ${1}', (b) => b.player(player).colony(colonyTile));
         if (!colonyTile.isActive && colonyTileWillEnterActive(colonyTile, game)) {
           colonyTile.isActive = true;
         }
-        inplaceRemove(game.discardedColonies, colonyTile);
         options?.cb?.(colonyTile);
         return undefined;
       });
     selectColonyTile.showTileOnly = true;
     player.defer(selectColonyTile);
+  }
+
+  public static endGeneration(game: IGame) {
+    if (game.gameOptions.expansions.colonies) {
+      game.colonies.forEach((colony) => {
+        colony.endGeneration(game);
+      });
+      // Syndicate Pirate Raids hook. Also see Colony.ts and Player.ts
+      game.syndicatePirateRaider = undefined;
+      // Trade embargo hook.
+      game.tradeEmbargo = false;
+    }
   }
 }

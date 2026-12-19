@@ -19,6 +19,7 @@ export const RULEBOOK_URLS: Record<GameModule, string> = {
   starwars: `${WIKI}/StarWars`,
   underworld: `${WIKI}/Underworld`,
   deltaProject: `${WIKI}/Delta-Project`,
+  extras: `${WIKI}/Extras`,
 };
 
 export const WIKI_URLS = {
@@ -30,15 +31,17 @@ export const WIKI_URLS = {
   worldGovernmentTerraforming: `${WIKI}/Variants#world-government-terraforming`,
   trSoloMode: `${WIKI}/Variants#tr-solo-mode`,
   allowUndo: `${WIKI}/Variants#allow-undo`,
-  merger: `${WIKI}/Variants#Merger`,
+  merger: `${WIKI}/Variants#merger`,
   randomizeBoardTiles: `${WIKI}/Variants#randomize-board-tiles`,
   setPredefinedGame: `${WIKI}/Variants#set-predefined-game`,
   removeNegativeGlobalEvents: `${WIKI}/Variants#remove-negative-global-events`,
   initialDraft: `${WIKI}/Variants#initial-draft`,
-  randomMilestonesAndAwards: `${WIKI}/Variants#random-milestones-and-awards`,
+  randomMilestonesAndAwards: `${WIKI}/Milestones-and-Awards`,
   venusTerraforming: `${WIKI}/Variants#venus-terraforming`,
   showRealtimeVP: `${WIKI}/Variants#show-real-time-vp`,
   fastMode: `${WIKI}/Variants#fast-mode`,
   beginnerCorporation: `${WIKI}/Variants#beginner-corporation`,
   trBoost: `${WIKI}/Variants#tr-boost`,
+  customPreludes: `${WIKI}/FAQ#custom-prelude-lists`,
+  requireLogin: `${WIKI}/Variants#require-login`,
 } as const;

@@ -11,7 +11,7 @@ import {getUpgradeXPEffects} from '../../common/roguelike/UpgradeTreeState';
 import {ProfileManager} from './ProfileManager';
 import {getRoguelikeSettings} from './RoguelikeGameSetup';
 import {RoguelikeProfile, createProfileStats} from '../../common/roguelike/Profile';
-import * as constants from '../../common/constants';
+import {getGlobalParameterMaximums} from '../../common/boards/GlobalParameterMaximums';
 
 /**
  * Calculates XP rewards at the end of a solo game.
@@ -22,6 +22,7 @@ export class XPCalculator {
    * Calculate and apply XP rewards for a completed solo game.
    * @param game The completed game
    * @param profileId The roguelike profile ID (if any)
+   * @param aborted Whether the player aborted the run early
    * @returns The XP summary, or undefined if not a roguelike game
    */
   public static processGameEnd(
@@ -44,7 +45,7 @@ export class XPCalculator {
     }
 
     const player = game.players[0];
-    const stats = XPCalculator.collectRunStats(game, player, profile);
+    const stats = XPCalculator.collectRunStats(game, player, profile, aborted);
     const ascensionMultiplier = getAscensionXPMultiplier(profile.ascensionTree?.unlockedNodes ?? []);
     const upgradeXP = getUpgradeXPEffects(profile.upgradeTree);
     const multiplierContext = {
@@ -65,7 +66,12 @@ export class XPCalculator {
   /**
    * Collect statistics from a completed game for XP calculation.
    */
-  public static collectRunStats(game: IGame, player: IPlayer, profile: RoguelikeProfile): RunStats {
+  public static collectRunStats(
+    game: IGame,
+    player: IPlayer,
+    profile: RoguelikeProfile,
+    aborted: boolean = false,
+  ): RunStats {
     const vpb = player.getVictoryPoints();
 
     // Collect cards played (from playedCards tableau)
@@ -76,19 +82,20 @@ export class XPCalculator {
       space.tile !== undefined && space.player?.id === player.id,
     ).length;
 
-    // Check global parameter completion
-    const temperatureMaxed = game.getTemperature() >= constants.MAX_TEMPERATURE;
-    const oxygenMaxed = game.getOxygenLevel() >= constants.MAX_OXYGEN_LEVEL;
-    const oceansMaxed = game.board.getOceanSpaces().length >= constants.MAX_OCEAN_TILES;
+    // Check global parameter completion using per-board maximums (supports Amazonis Planitia)
+    const max = getGlobalParameterMaximums(game.gameOptions.boardName);
+    const temperatureMaxed = game.getTemperature() >= max.temperature;
+    const oxygenMaxed = game.getOxygenLevel() >= max.oxygen;
+    const oceansMaxed = game.board.getOceanSpaces().length >= max.oceans;
 
     // Venus (if applicable)
     let venusMaxed = false;
-    if (game.gameOptions.venusNextExtension) {
-      venusMaxed = game.getVenusScaleLevel() >= constants.MAX_VENUS_SCALE;
+    if (game.gameOptions.expansions.venus) {
+      venusMaxed = game.getVenusScaleLevel() >= max.venus;
     }
 
-    // Check win condition
-    const won = game.isSoloModeWin();
+    // Aborted runs never count as wins or extend win streaks.
+    const won = aborted ? false : game.isSoloModeWin();
     const ascensionStats = profile.ascensionStats ?? createProfileStats();
     const winStreak = won ? ascensionStats.currentWinStreak + 1 : 0;
 
@@ -104,6 +111,7 @@ export class XPCalculator {
       won,
       winStreak,
       cardsPlayedList,
+      generations: game.generation,
     };
   }
 
@@ -111,7 +119,7 @@ export class XPCalculator {
    * VP from starting TR, excluded from XP gain. Captured at game init for roguelike runs.
    */
   private static getStartingVP(player: IPlayer, game: IGame): number {
-    const stored = (player as {roguelikeStartingVP?: number}).roguelikeStartingVP;
+    const stored = player.roguelikeData?.startingVP;
     if (typeof stored === 'number') {
       return stored;
     }

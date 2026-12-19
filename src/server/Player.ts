@@ -1,6 +1,6 @@
 import * as constants from '../common/constants';
 import {PlayerId} from '../common/Types';
-import {MILESTONE_COST, REDS_RULING_POLICY_COST} from '../common/constants';
+import {MILESTONE_COST, PRODUCTION_MINIMUMS, REDS_RULING_POLICY_COST} from '../common/constants';
 import {cardsFromJSON, ceosFromJSON, corporationCardsFromJSON, newCorporationCard, preludesFromJSON} from './createCard';
 import {CardName} from '../common/cards/CardName';
 import {CardType} from '../common/cards/CardType';
@@ -9,10 +9,11 @@ import {ICorporationCard} from './cards/corporation/ICorporationCard';
 import {IGame} from './IGame';
 import {Game} from './Game';
 import {Payment, PaymentOptions, DEFAULT_PAYMENT_VALUES} from '../common/inputs/Payment';
-import {SpendableResource, SPENDABLE_RESOURCES, SpendableCardResource, CARD_FOR_SPENDABLE_RESOURCE} from '../common/inputs/Spendable';
+import {SpendableResource, SPENDABLE_RESOURCES, SPENDABLE_CARD_RESOURCES, SpendableCardResource, CARD_FOR_SPENDABLE_RESOURCE} from '../common/inputs/Spendable';
 import {IAward} from './awards/IAward';
 import {ICard, isIActionCard, IActionCard} from './cards/ICard';
 import {IMilestone} from './milestones/IMilestone';
+import {BaseMerchant} from '@/server/milestones/BaseMerchant';
 import {IProjectCard} from './cards/IProjectCard';
 import {OrOptions} from './inputs/OrOptions';
 import {PartyHooks} from './turmoil/parties/PartyHooks';
@@ -33,22 +34,21 @@ import {SelfReplicatingRobots} from './cards/promo/SelfReplicatingRobots';
 import {SerializedPlayer} from './SerializedPlayer';
 import {StormCraftIncorporated} from './cards/colonies/StormCraftIncorporated';
 import {Tag} from '../common/cards/Tag';
-import {Timer} from '../common/Timer';
+import {Clock, Timer} from '../common/Timer';
 import {TurmoilHandler} from './turmoil/TurmoilHandler';
 import {AllOptions, DrawCards, DrawOptions} from './deferredActions/DrawCards';
 import {Units} from '../common/Units';
 import {MoonExpansion} from './moon/MoonExpansion';
-import {IStandardProjectCard} from './cards/IStandardProjectCard';
 import {ConvertPlants} from './cards/base/standardActions/ConvertPlants';
 import {ConvertHeat} from './cards/base/standardActions/ConvertHeat';
 import {KELVINISTS_POLICY_3} from './turmoil/parties/Kelvinists';
 import {GlobalParameter} from '../common/GlobalParameter';
 import {LogHelper} from './LogHelper';
 import {UndoActionOption} from './inputs/UndoActionOption';
-import {Turmoil} from './turmoil/Turmoil';
 import {PathfindersExpansion} from './pathfinders/PathfindersExpansion';
 import {ColoniesHandler} from './colonies/ColoniesHandler';
 import {MonsInsurance} from './cards/promo/MonsInsurance';
+import {HeadStart} from './cards/promo/HeadStart';
 import {InputResponse} from '../common/inputs/InputResponse';
 import {Tags} from './player/Tags';
 import {Colonies} from './player/Colonies';
@@ -63,7 +63,8 @@ import {VictoryPointsBreakdown} from '../common/game/VictoryPointsBreakdown';
 import {Supercapacitors} from './cards/promo/Supercapacitors';
 import {CanAffordOptions, CardAction, IPlayer} from './IPlayer';
 import {IPreludeCard} from './cards/prelude/IPreludeCard';
-import {copyAndClear, inplaceRemove, sum, toName} from '../common/utils/utils';
+import {copyAndClear, inplaceRemove, oneWayDifference, sum, toName} from '../common/utils/utils';
+import {generateRandomId} from './utils/server-ids';
 import {PreludesExpansion} from './preludes/PreludesExpansion';
 import {ChooseCards} from './deferredActions/ChooseCards';
 import {UnderworldPlayerData} from '../common/underworld/UnderworldPlayerData';
@@ -74,14 +75,17 @@ import {TRSource} from '../common/cards/TRSource';
 import {IParty} from './turmoil/parties/IParty';
 import {newStandardDraft} from './Draft';
 import {Message} from '../common/logs/Message';
-import {DiscordId} from './server/auth/discord';
+import {AuthUserId, toAuthUserId} from '@/server/server/auth/AuthUser';
 import {AlliedParty} from '../common/turmoil/Types';
 import {PlayedCards} from './cards/PlayedCards';
 import {From} from './logs/From';
 import {SelectStandardProjectToPlay} from './inputs/SelectStandardProjectToPlay';
 import {ProfileManager} from './roguelike/ProfileManager';
+import {RoguelikePlayerData} from '../common/roguelike/Profile';
+import {Turmoil} from './turmoil/Turmoil';
+import {stringToBoolean} from './database/utils';
 
-const THROW_STATE_ERRORS = Boolean(process.env.THROW_STATE_ERRORS);
+const THROW_STATE_ERRORS = stringToBoolean(process.env.THROW_STATE_ERRORS, false);
 const DEFAULT_GLOBAL_PARAMETER_STEPS = {
   [GlobalParameter.OCEANS]: 0,
   [GlobalParameter.OXYGEN]: 0,
@@ -160,20 +164,21 @@ export class Player implements IPlayer {
   public removingPlayers: Array<PlayerId> = [];
   // Warmonger
   public warmongerCards: number = 0;
-  // For Playwrights corp.
-  // removedFromPlayCards is a bit of a misname: it's a temporary storage for
-  // cards that provide 'next card' discounts. This will clear between turns.
+  // For Playwrights and Odyssey.
+  // removedFromPlayCards is a bit of a misname: it holds replayed events, so their
+  // 'next card' discounts still apply. It is never cleared; stale entries are
+  // harmless because those discounts only apply while lastCardPlayed matches.
   public removedFromPlayCards: Array<IProjectCard> = [];
   public preservationProgram = false;
+  public trThisGeneration = 0;
   public underworldData: UnderworldPlayerData = UnderworldExpansion.initializePlayer();
   public deltaProjectData?: DeltaProjectPlayerModel;
+  public roguelikeData?: RoguelikePlayerData;
   public standardProjectsThisGeneration: Set<CardName> = new Set();
   public temporaryGlobalParameterRequirementBonus = 0;
 
   // The number of actions a player can take this round.
   // It's almost always 2, but certain cards can change this value (Mars Maths, Tool with the First Order)
-  //
-  // This value isn't serialized. Probably ought to be.
   public availableActionsThisRound = 2;
 
   public withinDeflectionZone = false;
@@ -184,7 +189,14 @@ export class Player implements IPlayer {
   public totalDelegatesPlaced: number = 0;
   public globalParameterSteps: Record<GlobalParameter, number> = {...DEFAULT_GLOBAL_PARAMETER_STEPS};
 
-  public user?: DiscordId;
+  public user?: AuthUserId;
+  public inputRequestedAt?: number;
+  public requestId?: string;
+  public clock: Clock = new Clock();
+
+  public get isMarsBot(): boolean {
+    return this === this.game.marsBotPlayer;
+  }
 
   public get megaCredits(): number {
     return this.stock.megacredits;
@@ -245,8 +257,7 @@ export class Player implements IPlayer {
         policyId: p.policies[0].id,
       },
     };
-    const alliedPolicy = this.game.turmoil?.getPartyByName(p.name).policies.find((t) => t.id === p.policies[0].id);
-
+    const alliedPolicy = Turmoil.getTurmoil(this.game).getPartyByName(p.name).policies.find((t) => t.id === p.policies[0].id);
     alliedPolicy?.onPolicyStartForPlayer?.(this);
   }
 
@@ -259,7 +270,7 @@ export class Player implements IPlayer {
     this.id = id;
     // This seems pretty bad. The game will be set before the Player is actually
     // used, and if that doesn't happen, well, it's a worthy error.
-    // The alterantive, to make game type Game | undefined, will cause compilation
+    // The alternative, to make game type Game | undefined, will cause compilation
     // issues throughout the app.
     // Ideally the right thing is to invert how players and games get created.
     // But one thing at a time.
@@ -273,10 +284,6 @@ export class Player implements IPlayer {
   public setup(game: IGame) {
     this.game = game;
     (this.opponents as Array<IPlayer>).push(...game.players.filter((p) => p !== this));
-  }
-
-  public tearDown() {
-    this.game = undefined as unknown as Game;
   }
 
   /**
@@ -323,9 +330,14 @@ export class Player implements IPlayer {
   }
 
   public increaseTerraformRating(steps: number = 1, opts: {log?: boolean, from?: From} = {}) {
-    if (this.preservationProgram === true && this.game.phase === Phase.ACTION) {
+    const inActionPhase = this.game.phase === Phase.ACTION;
+    const isFirstTrThisGeneration = this.trThisGeneration === 0;
+    if (inActionPhase) {
+      this.trThisGeneration += steps;
+    }
+    if (this.preservationProgram === true && inActionPhase && isFirstTrThisGeneration) {
       steps--;
-      this.game.log('${0} for ${1} is blocking 1 TR', (b) => b.cardName(CardName.PRESERVATION_PROGRAM).player(this));
+      this.game.log('${0} for ${1} is blocking 1:i:tr:', (b) => b.cardName(CardName.PRESERVATION_PROGRAM).player(this));
       this.preservationProgram = false;
       if (steps === 0) {
         return;
@@ -338,9 +350,9 @@ export class Player implements IPlayer {
       if (opts.log === true) {
         if (opts.from !== undefined) {
           const from = opts.from;
-          this.game.log('${0} gained ${1} TR from ${2}', (b) => b.player(this).number(steps).from(from));
+          this.game.log('${0} gained ${1}:i:tr: from ${2}', (b) => b.player(this).number(steps).from(from));
         } else {
-          this.game.log('${0} gained ${1} TR', (b) => b.player(this).number(steps));
+          this.game.log('${0} gained ${1}:i:tr:', (b) => b.player(this).number(steps));
         }
       }
       for (const cardOwner of this.game.playersInGenerationOrder) {
@@ -367,7 +379,7 @@ export class Player implements IPlayer {
   public decreaseTerraformRating(steps: number = 1, opts: {log?: boolean} = {}) {
     this.terraformRating -= steps;
     if (opts.log === true) {
-      this.game.log('${0} lost ${1} TR', (b) => b.player(this).number(steps));
+      this.game.log('${0} lost ${1}:i:tr:', (b) => b.player(this).number(steps));
     }
   }
 
@@ -401,7 +413,7 @@ export class Player implements IPlayer {
   }
 
   public canHaveProductionReduced(resource: Resource, minQuantity: number, attacker: IPlayer) {
-    const reducable = this.production[resource] + (resource === Resource.MEGACREDITS ? 5 : 0);
+    const reducable = this.production[resource] - PRODUCTION_MINIMUMS[resource];
     if (reducable < minQuantity) {
       return false;
     }
@@ -412,7 +424,6 @@ export class Player implements IPlayer {
       }
     }
 
-    // The pathfindersExpansion test is just an optimization for non-Pathfinders games.
     if (attacker !== this && this.playedCards.has(CardName.PRIVATE_SECURITY)) {
       return false;
     }
@@ -420,7 +431,9 @@ export class Player implements IPlayer {
   }
 
   public maybeBlockAttack(perpetrator: IPlayer, msg: Message | string, cb: (proceed: boolean) => PlayerInput | undefined): void {
-    this.defer(UnderworldExpansion.maybeBlockAttack(this, perpetrator, msg, cb));
+    this.defer(
+      UnderworldExpansion.maybeBlockAttack(this, perpetrator, msg, cb),
+      Priority.MAYBE_BLOCK_ATTACK);
   }
 
   public attack(perpetrator: IPlayer, resource: Resource, count: number, options?: {log?: boolean, stealing?: boolean}): void {
@@ -456,8 +469,22 @@ export class Player implements IPlayer {
     monsInsurance?.payDebt(this, undefined);
   }
 
+  public resolveNeutralPlayerAttack(
+    title: string | Message,
+    options?: {buttonLabel?: string, onAttack?: () => void}): SelectOption | undefined {
+    const attack = () => {
+      options?.onAttack?.();
+      this.resolveInsuranceInSoloGame();
+      return undefined;
+    };
+    if (this.game.monsInsuranceOwner !== this) {
+      return attack();
+    }
+    return new SelectOption(title, options?.buttonLabel).andThen(attack);
+  }
+
   public getColoniesCount() {
-    if (!this.game.gameOptions.coloniesExtension) {
+    if (!this.game.gameOptions.expansions.colonies) {
       return 0;
     }
 
@@ -502,7 +529,7 @@ export class Player implements IPlayer {
   }
 
   public onGlobalParameterIncrease(parameter: GlobalParameter, steps: number): void {
-    // Tracks this player's contributition to global parmeters for end-of-game reporting.
+    // Tracks this player's contribution to global parameters for end-of-game reporting.
     this.globalParameterSteps[parameter] += steps;
   }
 
@@ -520,9 +547,10 @@ export class Player implements IPlayer {
       }
 
       if (options?.log ?? true) {
-        this.game.log('${0} removed ${1} resource(s) from ${2}\'s ${3}', (b) =>
+        this.game.log('${0} removed ${1}${2} from ${3}\'s ${4}', (b) =>
           b.player(options?.removingPlayer ?? this)
             .number(amountRemoved)
+            .cardResource(card.resourceType)
             .player(this)
             .card(card));
       }
@@ -636,7 +664,7 @@ export class Player implements IPlayer {
   }
 
   /**
-   * ../..return {number} the number of avaialble megacredits. Which is just a shorthand for megacredits,
+   * ../..return {number} the number of available megacredits. Which is just a shorthand for megacredits,
    * plus any units of heat available thanks to Helion (and Stormcraft, by proxy).
    */
   public spendableMegacredits(): number {
@@ -723,10 +751,7 @@ export class Player implements IPlayer {
       }
     });
 
-    // TODO(kberg): put this in a callback.
-    if (card.tags.includes(Tag.SPACE) && PartyHooks.shouldApplyPolicy(this, PartyName.UNITY, 'up04')) {
-      cost -= 2;
-    }
+    cost -= TurmoilHandler.getCardDiscount(this, card);
 
     // Roguelike card-level cost reduction
     const roguelikeProfileId = this.game.gameOptions.roguelikeProfileId;
@@ -735,7 +760,7 @@ export class Player implements IPlayer {
       cost -= costReduction;
 
       // Ascension card cost increase (stored on player during setup)
-      const cardCostIncrease = (this as any).roguelikeCardCostIncrease ?? 0;
+      const cardCostIncrease = this.roguelikeData?.cardCostIncrease ?? 0;
       cost += cardCostIncrease;
     }
 
@@ -797,12 +822,23 @@ export class Player implements IPlayer {
       }
     }
 
-    // TODO(kberg): Move this.paymentOptionsForCard to a parameter.
     const totalToPay = this.payingAmount(payment, this.paymentOptionsForCard(selectedCard));
 
     if (totalToPay < cardCost) {
       throw new Error('Did not spend enough to pay for card');
     }
+
+    const deductCardResources = (amt: number | undefined, cardName: CardName) => {
+      if (amt !== undefined && amt > 0) {
+        const card = this.playedCards.get(cardName);
+        if (card) {
+          this.removeResourceFrom(card, amt, {log: true});
+        }
+      }
+    };
+    deductCardResources(selectedCard.additionalProjectCosts?.aeronGenomicsResources, CardName.AERON_GENOMICS);
+    deductCardResources(selectedCard.additionalProjectCosts?.thinkTankResources, CardName.THINK_TANK);
+
     return this.playCard(selectedCard, payment, cardAction);
   }
 
@@ -828,26 +864,19 @@ export class Player implements IPlayer {
       this.defer(this.spendHeat(payment.heat));
     }
 
-    const removeResourcesOnCard = (name: CardName, count: number) => {
+    for (const resource of SPENDABLE_CARD_RESOURCES) {
+      const count = payment[resource];
       if (count === 0) {
-        return;
+        continue;
       }
+      const name = CARD_FOR_SPENDABLE_RESOURCE[resource];
       const card = this.playedCards.get(name);
       if (card === undefined) {
         throw new Error('Card ' + name + ' not found');
       }
       // TODO(kberg): I suggest not logging this. Or do something fuller.
       this.removeResourceFrom(card, count, {log: true});
-    };
-
-    removeResourcesOnCard(CardName.PSYCHROPHILES, payment.microbes);
-    removeResourcesOnCard(CardName.DIRIGIBLES, payment.floaters);
-    removeResourcesOnCard(CardName.LUNA_ARCHIVES, payment.lunaArchivesScience);
-    removeResourcesOnCard(CardName.SPIRE, payment.spireScience);
-    removeResourcesOnCard(CardName.CARBON_NANOSYSTEMS, payment.graphene);
-    removeResourcesOnCard(CardName.SOYLENT_SEEDLING_SYSTEMS, payment.seeds);
-    removeResourcesOnCard(CardName.AURORAI, payment.auroraiData);
-    removeResourcesOnCard(CardName.KUIPER_COOPERATIVE, payment.kuiperAsteroids);
+    }
 
     if (payment.megacredits > 0 || payment.steel > 0 || payment.titanium > 0) {
       PathfindersExpansion.addToSolBank(this);
@@ -870,7 +899,15 @@ export class Player implements IPlayer {
 
     if (selectedCard.type !== CardType.PROXY) {
       this.lastCardPlayed = selectedCard.name;
-      this.game.log('${0} played ${1}', (b) => b.player(this).card(selectedCard));
+      if (!selectedCard.cost) {
+        this.game.log('${0} played ${1}', (b) => b.player(this).card(selectedCard));
+      } else {
+        this.game.log('${0} played ${1} [ ${2} ]',
+          (b) => b
+            .player(this)
+            .card(selectedCard)
+            .markdown(Payment.toLogString(payment)));
+      }
     }
 
     // Play the card
@@ -886,7 +923,7 @@ export class Player implements IPlayer {
     // This issue is evident when playing New Partner, and drawing Double Down.
     // The issue is fixed in Double Down for the time being. But the right fix is to move this block
     // down. As I say, that's going to break a lot of things, many of which are not evident
-    // in tests (because they use card.play instad of player.playCard).
+    // in tests (because they use card.play instead of player.playCard).
     const action = selectedCard.play(this);
     this.defer(action, Priority.DEFAULT);
 
@@ -968,28 +1005,17 @@ export class Player implements IPlayer {
     PathfindersExpansion.onCardPlayed(this, card);
   }
 
-  public playActionCard(): PlayerInput {
-    return new SelectCard<ICard & IActionCard>(
-      'Perform an action from a played card',
-      'Take action',
-      this.getPlayableActionCards(),
-      {selectBlueCardAction: true})
-      .andThen(([card]) => {
-        this.game.log('${0} used ${1} action', (b) => b.player(this).card(card));
-        const action = card.action(this);
-        this.defer(action);
-        this.actionsThisGeneration.add(card.name);
-        return undefined;
-      });
-  }
-
   private getPlayCeoOPGAction(): PlayerInput | undefined {
     const cards = CeoExtension.getUsableOPGCeoCards(this);
     if (cards.length === 0) {
       return undefined;
     }
-    return new SelectCard<ICeoCard & IActionCard>(
-      'Use CEO once per game action',
+    return this.selectCardAction('Use CEO once per game action', cards);
+  }
+
+  private selectCardAction(title: string, cards: Array<ICard & IActionCard>): PlayerInput {
+    return new SelectCard<ICard & IActionCard>(
+      title,
       'Take action',
       cards,
       {selectBlueCardAction: true})
@@ -1020,56 +1046,45 @@ export class Player implements IPlayer {
     }
 
     // Apply roguelike starting resource bonuses (only for first corporation)
-    if (!additionalCorp && roguelikeProfileId) {
-      const mcBonus = (this as any).roguelikeStartingMCBonus ?? 0;
-      const steelBonus = (this as any).roguelikeStartingSteelBonus ?? 0;
-      const titaniumBonus = (this as any).roguelikeStartingTitaniumBonus ?? 0;
-      const plantsBonus = (this as any).roguelikeStartingPlantsBonus ?? 0;
-      const energyBonus = (this as any).roguelikeStartingEnergyBonus ?? 0;
-      const heatBonus = (this as any).roguelikeStartingHeatBonus ?? 0;
+    if (!additionalCorp && roguelikeProfileId && this.roguelikeData) {
+      const rd = this.roguelikeData;
 
-      if (mcBonus !== 0) {
-        this.megaCredits = Math.max(0, this.megaCredits + mcBonus);
+      if (rd.startingMCBonus !== 0) {
+        this.megaCredits = Math.max(0, this.megaCredits + rd.startingMCBonus);
       }
-      if (steelBonus > 0) {
-        this.steel += steelBonus;
+      if (rd.startingSteelBonus > 0) {
+        this.steel += rd.startingSteelBonus;
       }
-      if (titaniumBonus > 0) {
-        this.titanium += titaniumBonus;
+      if (rd.startingTitaniumBonus > 0) {
+        this.titanium += rd.startingTitaniumBonus;
       }
-      if (plantsBonus > 0) {
-        this.plants += plantsBonus;
+      if (rd.startingPlantsBonus > 0) {
+        this.plants += rd.startingPlantsBonus;
       }
-      if (energyBonus > 0) {
-        this.energy += energyBonus;
+      if (rd.startingEnergyBonus > 0) {
+        this.energy += rd.startingEnergyBonus;
       }
-      if (heatBonus > 0) {
-        this.heat += heatBonus;
+      if (rd.startingHeatBonus > 0) {
+        this.heat += rd.startingHeatBonus;
       }
 
-      const prodMc = (this as any).roguelikeProductionMegacreditsBonus ?? 0;
-      const prodSteel = (this as any).roguelikeProductionSteelBonus ?? 0;
-      const prodTitanium = (this as any).roguelikeProductionTitaniumBonus ?? 0;
-      const prodPlants = (this as any).roguelikeProductionPlantsBonus ?? 0;
-      const prodEnergy = (this as any).roguelikeProductionEnergyBonus ?? 0;
-      const prodHeat = (this as any).roguelikeProductionHeatBonus ?? 0;
-      if (prodMc > 0) {
-        this.production.add(Resource.MEGACREDITS, prodMc, {log: true});
+      if (rd.productionMegacreditsBonus > 0) {
+        this.production.add(Resource.MEGACREDITS, rd.productionMegacreditsBonus, {log: true});
       }
-      if (prodSteel > 0) {
-        this.production.add(Resource.STEEL, prodSteel, {log: true});
+      if (rd.productionSteelBonus > 0) {
+        this.production.add(Resource.STEEL, rd.productionSteelBonus, {log: true});
       }
-      if (prodTitanium > 0) {
-        this.production.add(Resource.TITANIUM, prodTitanium, {log: true});
+      if (rd.productionTitaniumBonus > 0) {
+        this.production.add(Resource.TITANIUM, rd.productionTitaniumBonus, {log: true});
       }
-      if (prodPlants > 0) {
-        this.production.add(Resource.PLANTS, prodPlants, {log: true});
+      if (rd.productionPlantsBonus > 0) {
+        this.production.add(Resource.PLANTS, rd.productionPlantsBonus, {log: true});
       }
-      if (prodEnergy > 0) {
-        this.production.add(Resource.ENERGY, prodEnergy, {log: true});
+      if (rd.productionEnergyBonus > 0) {
+        this.production.add(Resource.ENERGY, rd.productionEnergyBonus, {log: true});
       }
-      if (prodHeat > 0) {
-        this.production.add(Resource.HEAT, prodHeat, {log: true});
+      if (rd.productionHeatBonus > 0) {
+        this.production.add(Resource.HEAT, rd.productionHeatBonus, {log: true});
       }
     }
 
@@ -1078,10 +1093,18 @@ export class Player implements IPlayer {
       this.cardCost += corporationCard.cardCost - constants.CARD_COST;
     }
 
+    // Luna Trade Federation may pay with its starting titanium, which only arrives when the corp is played.
+    // TODO(kberg): Always pay with SelectPaymentDeferred, which pays with M€ when there's no choice,
+    // and log "kept N project cards" in its andThen.
+    let deferredCardCost = 0;
     if (additionalCorp === false && corporationCard.name !== CardName.BEGINNER_CORPORATION) {
       const paidCardCount = this.countPaidStartingCards();
       const diff = paidCardCount * this.cardCost;
-      this.stock.deduct(Resource.MEGACREDITS, diff);
+      if (corporationCard.name === CardName.LUNA_TRADE_FEDERATION) {
+        deferredCardCost = diff;
+      } else {
+        this.stock.deduct(Resource.MEGACREDITS, diff);
+      }
       if (diff > 0) {
         PathfindersExpansion.addToSolBank(this);
       }
@@ -1091,6 +1114,9 @@ export class Player implements IPlayer {
     const numberOfCardInHand = this.cardsInHand.length;
     ColoniesHandler.maybeActivateColonies(this.game, corporationCard);
     this.defer(corporationCard.play(this));
+    if (deferredCardCost > 0) {
+      this.game.defer(new SelectPaymentDeferred(this, deferredCardCost, {title: 'Select how to pay for your project cards'}));
+    }
     if (corporationCard.initialAction !== undefined && corporationCard.initialActionText !== undefined) {
       this.pendingInitialActions.push(corporationCard);
     }
@@ -1168,27 +1194,14 @@ export class Player implements IPlayer {
       throw new Error(milestone.name + ' is already claimed');
     }
 
-    const recordClaim = () => {
-      this.game.log('${0} claimed ${1} milestone', (b) => b.player(this).milestone(milestone));
-      this.game.claimedMilestones.push({
-        player: this,
-        milestone: milestone,
-      });
-      // VanAllen CEO Hook for Milestones
-      const vanAllen = this.game.getCardPlayerOrUndefined(CardName.VANALLEN);
-      if (vanAllen !== undefined) {
-        vanAllen.stock.add(Resource.MEGACREDITS, 3, {log: true, from: {player: this}});
-      }
-    };
-
     if (this.playedCards.has(CardName.VANALLEN)) {
-      recordClaim();
+      this.game.claimMilestone(this, milestone);
     } else {
       const baseCost = this.milestoneCost();
       const cost = baseCost + ((milestone.name === 'Briber') ? 12 : 0);
-      const reserveUnits = milestone.name === 'Merchant' ? Units.every(2) : Units.EMPTY;
+      const reserveUnits = (milestone instanceof BaseMerchant) ? milestone.reserveUnits : Units.EMPTY;
       this.game.defer(new SelectPaymentDeferred(this, cost, {title: 'Select how to pay for milestone', reserveUnits: reserveUnits})).andThen(() => {
-        recordClaim();
+        this.game.claimMilestone(this, milestone);
       });
     }
   }
@@ -1251,63 +1264,64 @@ export class Player implements IPlayer {
   }
 
   public takeActionForFinalGreenery(): void {
-    const resolveFinalGreeneryDeferredActions = () => {
-      this.game.deferredActions.runAll(() => this.takeActionForFinalGreenery());
-    };
-
     // Resolve any deferredAction before placing the next greenery
     // Otherwise if two tiles are placed next to Philares, only the last benefit is triggered
     // if Philares does not accept the first bonus before the second tile is down
-    if (this.game.deferredActions.length > 0) {
-      resolveFinalGreeneryDeferredActions();
-      return;
-    }
+    this.game.drainQueue(() => {
+      const resolveFinalGreeneryDeferredActions = () => {
+        this.game.deferredActions.runAll(() => this.takeActionForFinalGreenery());
+      };
 
-    if (this.game.canPlaceGreenery(this)) {
-      const action = new OrOptions()
-        .setTitle('Place any final greenery from plants')
-        .setButtonLabel('Confirm');
-      action.options.push(
-        new SelectSpace(
-          'Select space for greenery tile',
-          this.game.board.getAvailableSpacesForGreenery(this))
-          .andThen((space) => {
-            // Do not raise oxygen or award TR for final greenery placements
-            this.game.addGreenery(this, space, false);
-            this.stock.deduct(Resource.PLANTS, this.plantsNeededForGreenery);
+      if (this.game.canPlaceGreenery(this)) {
+        const action = new OrOptions()
+          .setTitle('Place any final greenery from plants')
+          .setButtonLabel('Confirm');
+        action.options.push(
+          new SelectSpace(
+            'Select space for greenery tile',
+            this.game.board.getAvailableSpacesForGreenery(this))
+            .andThen((space) => {
+              // Do not raise oxygen or award TR for final greenery placements
+              this.game.addGreenery(this, space, false);
+              this.stock.deduct(Resource.PLANTS, this.plantsNeededForGreenery);
 
-            // Resolve Philares deferred actions and maybe place another greenery
-            resolveFinalGreeneryDeferredActions();
+              // Resolve Philares deferred actions and maybe place another greenery
+              resolveFinalGreeneryDeferredActions();
+              return undefined;
+            }));
+        action.options.push(
+          new SelectOption('Don\'t place a greenery').andThen(() => {
+            this.game.playerIsDoneWithGame(this);
             return undefined;
-          }));
-      action.options.push(
-        new SelectOption('Don\'t place a greenery').andThen(() => {
-          this.game.playerIsDoneWithGame(this);
-          return undefined;
-        }),
-      );
-      this.setWaitingForSafely(action);
-      return;
-    }
+          }),
+        );
+        this.setWaitingForSafely(action);
+        return;
+      }
 
-    if (this.game.deferredActions.length > 0) {
-      resolveFinalGreeneryDeferredActions();
-    } else {
-      this.game.playerIsDoneWithGame(this);
-    }
+      if (this.game.deferredActions.length > 0) {
+        resolveFinalGreeneryDeferredActions();
+      } else {
+        this.game.playerIsDoneWithGame(this);
+      }
+    });
   }
 
-  public getPlayableCards(): Array<IProjectCard> {
+  private getCandidateCardsToPlay() {
     const candidateCards: Array<IProjectCard> = [...this.cardsInHand];
     // Self Replicating robots check
     const card = this.tableau.get(CardName.SELF_REPLICATING_ROBOTS);
     if (card instanceof SelfReplicatingRobots) {
       candidateCards.push(...card.targetCards);
     }
+    return candidateCards;
+  }
 
+  public getPlayableCards(): Array<IProjectCard> {
+    const candidateCards = this.getCandidateCardsToPlay();
     const playableCards: Array<IProjectCard> = [];
     for (const card of candidateCards) {
-      card.warnings.clear();
+      card.clearWarnings();
       card.additionalProjectCosts = undefined;
       if (this.canPlay(card)) {
         playableCards.push(card);
@@ -1330,7 +1344,7 @@ export class Player implements IPlayer {
     }
 
     const pharmacyUnion = this.tableau.get(CardName.PHARMACY_UNION);
-    if ((pharmacyUnion?.resourceCount ?? 0 > 0) && this.tags.cardHasTag(card, Tag.SCIENCE)) {
+    if ((pharmacyUnion?.resourceCount ?? 0) > 0 && this.tags.cardHasTag(card, Tag.SCIENCE)) {
       trSource.tr = (trSource.tr ?? 0) + 1;
     }
 
@@ -1362,7 +1376,7 @@ export class Player implements IPlayer {
     if (this.playedCards.has(CardName.PHARMACY_UNION) && card.tags.includes(Tag.MICROBE)) {
       const pharmacyUnion = this.tableau.get(CardName.PHARMACY_UNION);
       if (pharmacyUnion?.isDisabled === false) {
-        card.warnings.add('pharmacyUnion');
+        card.addWarning('pharmacyUnion');
       }
     }
     return true;
@@ -1372,21 +1386,18 @@ export class Player implements IPlayer {
    * Returns the most you can spend if the given reserved units are excluded.
    */
   private maxSpendable(reserveUnits: Units = Units.EMPTY): Payment {
-    return {
+    const payment: Payment = {
+      ...Payment.EMPTY,
       megacredits: this.megaCredits - reserveUnits.megacredits,
       steel: this.steel - reserveUnits.steel,
       titanium: this.titanium - reserveUnits.titanium,
       plants: this.plants - reserveUnits.plants,
       heat: this.availableHeat() - reserveUnits.heat,
-      floaters: this.getSpendable('floaters'),
-      microbes: this.getSpendable('microbes'),
-      lunaArchivesScience: this.getSpendable('lunaArchivesScience'),
-      spireScience: this.getSpendable('spireScience'),
-      seeds: this.getSpendable('seeds'),
-      auroraiData: this.getSpendable('auroraiData'),
-      graphene: this.getSpendable('graphene'),
-      kuiperAsteroids: this.getSpendable('kuiperAsteroids'),
     };
+    for (const resource of SPENDABLE_CARD_RESOURCES) {
+      payment[resource] = this.getSpendable(resource);
+    }
+    return payment;
   }
 
   public canSpend(payment: Payment, reserveUnits?: Units): boolean {
@@ -1397,7 +1408,7 @@ export class Player implements IPlayer {
   }
 
   /**
-   * Returns the value of the suppled payment given the payment options.
+   * Returns the value of the supplied payment given the payment options.
    *
    * For example, if the payment is 3M€ and 2 steel, given that steel by default is
    * worth 2M€, this will return 7.
@@ -1451,10 +1462,6 @@ export class Player implements IPlayer {
    * Returns information about whether a player can afford to spend money with other costs and ways to pay taken into account.
    */
   private canAffordInternal(options: CanAffordOptions): {redsCost: number, canAfford: boolean} {
-    // TODO(kberg): These are set both here and in SelectPayment. Consolidate, perhaps.
-    options.heat = this.canUseHeatAsMegaCredits;
-    options.lunaTradeFederationTitanium = this.canUseTitaniumAsMegacredits;
-
     const reserveUnits = options.reserveUnits ?? Units.EMPTY;
     if (reserveUnits.heat > 0) {
       // Special-case heat
@@ -1500,148 +1507,156 @@ export class Player implements IPlayer {
   }
 
   public getStandardProjectOption(): SelectStandardProjectToPlay {
-    const standardProjects: Array<IStandardProjectCard> = this.game.getStandardProjects();
-
     return new SelectStandardProjectToPlay(
       this,
-      standardProjects,
+      this.game.standardProjects,
       {
-        enabled: standardProjects.map((card) => card.canAct(this)),
+        enabled: this.game.standardProjects.map((card) => card.canAct(this)),
         title: 'Standard projects',
         buttonLabel: 'Confirm',
       });
   }
 
   private headStartIsInEffect() {
-    if (this.game.phase === Phase.PRELUDES && this.playedCards.has(CardName.HEAD_START)) {
-      if (this.actionsTakenThisRound < 2) {
-        return true;
-      }
-    }
-    return false;
+    return HeadStart.actionsRemaining(this) > 0;
   }
 
   /**
    * Set up a player taking their next action.
    *
-   * This method indicates the avalilable actions by setting the `waitingFor` attribute of this player.
-   *
-   * saveBeforeTakingAction when true, the game state is saved. Default is `true`. This
-   * should only be false in testing and when this method is called during game deserialization. In other
-   * words, don't set this value unless you know what you're doing.
+   * This method indicates the available actions by setting the `waitingFor` attribute of this player.
    */
-  // @ts-ignore saveBeforeTakingAction is unused at the moment.
-  public takeAction(saveBeforeTakingAction: boolean = true): void {
-    const game = this.game;
+  public takeAction(): void {
+    this.game.drainQueue(() => {
+      const game = this.game;
 
-    if (game.deferredActions.length > 0) {
-      game.deferredActions.runAll(() => this.takeAction());
-      return;
-    }
-
-    if (this.actionsTakenThisRound === 0 || game.gameOptions.undoOption) {
-      game.save();
-    }
-    // if (saveBeforeTakingAction) game.save();
-
-
-    // Autopass is disabled.
-    // if (this.autopass) {
-    //   this.passOption().cb();
-    // }
-    const headStartIsInEffect = this.headStartIsInEffect();
-    this.game.inDoubleDown = false;
-
-    if (!headStartIsInEffect) {
-      // Prelude cards have to be played first
-      if (this.preludeCardsInHand.length > 0) {
-        game.phase = Phase.PRELUDES;
-
-        const selectPrelude = PreludesExpansion.selectPreludeToPlay(this, this.preludeCardsInHand);
-
-        this.setWaitingFor(selectPrelude, this.runWhenEmpty(() => {
-          this.incrementActionsTaken();
-          if (this.preludeCardsInHand.length === 0 && !this.headStartIsInEffect()) {
-            game.playerIsFinishedTakingActions();
-            return;
-          }
-          this.takeAction();
-        }));
-
-        return;
+      if (this.actionsTakenThisRound === 0 || game.gameOptions.undoOption) {
+        game.save();
       }
 
-      if (this.ceoCardsInHand.size > 0) {
-        // The CEO phase occurs between the Prelude phase and before the Action phase.
-        // All CEO cards are played before players take their first normal actions.
-        game.phase = Phase.CEOS;
-
-        // start from the end of the list and work backwards, not sure why.
-        const playableCeoCards = Array.from(this.ceoCardsInHand).filter((card) => card.canPlay?.(this) === true).reverse();
-        for (const ceo of playableCeoCards) {
-          this.playCard(ceo);
-        }
-        // Null out ceoCardsInHand, anything left was unplayable.
-        this.ceoCardsInHand.clear();
-        this.takeAction(); // back to top
-        return;
-      } else {
-        game.phase = Phase.ACTION;
-      }
-
-      if (game.hasPassedThisActionPhase(this) || (this.allOtherPlayersHavePassed() === false && this.actionsTakenThisRound >= this.availableActionsThisRound)) {
-        this.actionsTakenThisRound = 0;
-        this.availableActionsThisRound = 2;
-        game.resettable = true;
-        game.playerIsFinishedTakingActions();
-        return;
-      }
-    }
-
-    // Terraforming Mars FAQ says:
-    //   If for any reason you are not able to perform your mandatory first action (e.g. if
-    //   all 3 Awards are claimed before starting your turn as Vitor), you can skip this and
-    //   proceed with other actions instead.
-    // This code just uses "must skip" instead of "can skip".
-    const vitor = this.tableau.get(CardName.VITOR);
-    if (vitor !== undefined && this.game.allAwardsFunded()) {
-      this.pendingInitialActions = this.pendingInitialActions.filter((card) => card !== vitor);
-    }
-
-    if (this.pendingInitialActions.length > 0) {
-      const orOptions = new OrOptions();
-
-      this.pendingInitialActions.forEach((corp) => {
-        const option = new SelectOption(
-          message('Take first action of ${0} corporation', (b) => b.card(corp)),
-          corp.initialActionText)
-          .andThen(() => {
-            game.log('${0} took the first action of ${1} corporation', (b) => b.player(this).card(corp)),
-            this.defer(corp.initialAction?.(this));
-            inplaceRemove(this.pendingInitialActions, corp);
-            return undefined;
-          });
-        orOptions.options.push(option);
-      });
+      const headStartIsInEffect = this.headStartIsInEffect();
+      this.game.inDoubleDown = false;
 
       if (!headStartIsInEffect) {
-        orOptions.options.push(this.passOption());
+        // Prelude cards have to be played first
+        if (this.preludeCardsInHand.length > 0) {
+          game.phase = Phase.PRELUDES;
+
+          const selectPrelude = PreludesExpansion.selectPreludeToPlay(this, this.preludeCardsInHand);
+
+          this.setWaitingFor(selectPrelude, () => game.drainQueue(() => {
+            this.incrementActionsTaken();
+            if (this.preludeCardsInHand.length === 0 && !this.headStartIsInEffect()) {
+              game.playerIsFinishedTakingActions();
+              return;
+            }
+            this.takeAction();
+          }));
+
+          return;
+        }
+
+        if (this.ceoCardsInHand.size > 0) {
+          // The CEO phase occurs between the Prelude phase and before the Action phase.
+          // All CEO cards are played before players take their first normal actions.
+          game.phase = Phase.CEOS;
+
+          // start from the end of the list and work backwards, not sure why.
+          const playableCeoCards = Array.from(this.ceoCardsInHand).filter((card) => card.canPlay?.(this) === true).reverse();
+          for (const ceo of playableCeoCards) {
+            this.playCard(ceo);
+          }
+          // Null out ceoCardsInHand, anything left was unplayable.
+          this.ceoCardsInHand.clear();
+          this.takeAction(); // back to top
+          return;
+        } else {
+          game.phase = Phase.ACTION;
+        }
+
+        if (game.hasPassedThisActionPhase(this) || (this.allOtherPlayersHavePassed() === false && this.actionsTakenThisRound >= this.availableActionsThisRound)) {
+          this.actionsTakenThisRound = 0;
+          this.availableActionsThisRound = 2;
+          game.resettable = true;
+          game.playerIsFinishedTakingActions();
+          return;
+        }
       }
 
-      this.setWaitingFor(orOptions, this.runWhenEmpty(() => {
-        if (this.pendingInitialActions.length === 0) {
-          this.incrementActionsTaken();
-        }
-        this.timer.rebate(constants.BONUS_SECONDS_PER_ACTION * 1000);
-        this.takeAction();
-      }));
-      return;
-    }
+      // Terraforming Mars FAQ says:
+      //   If for any reason you are not able to perform your mandatory first action (e.g. if
+      //   all 3 Awards are claimed before starting your turn as Vitor), you can skip this and
+      //   proceed with other actions instead.
+      // This code just uses "must skip" instead of "can skip".
+      const vitor = this.tableau.get(CardName.VITOR);
+      if (vitor !== undefined && this.game.allAwardsFunded()) {
+        this.pendingInitialActions = this.pendingInitialActions.filter((card) => card !== vitor);
+      }
 
-    this.setWaitingFor(this.getActions(), this.runWhenEmpty(() => {
+      if (this.pendingInitialActions.length > 0) {
+        const orOptions = new OrOptions();
+
+        this.pendingInitialActions.forEach((corp) => {
+          const option = new SelectOption(
+            message('Take first action of ${0} corporation', (b) => b.card(corp)),
+            corp.initialActionText)
+            .andThen(() => {
+              game.log('${0} took the first action of ${1} corporation', (b) => b.player(this).card(corp));
+              this.defer(corp.initialAction?.(this));
+              inplaceRemove(this.pendingInitialActions, corp);
+              return undefined;
+            });
+          orOptions.options.push(option);
+        });
+
+        if (!headStartIsInEffect) {
+          orOptions.options.push(this.passOption());
+        }
+
+        this.setWaitingFor(orOptions, () => game.drainQueue(() => {
+          this.timer.rebate(constants.BONUS_SECONDS_PER_ACTION * 1000);
+          // All of the corporations' first actions together make one action.
+          if (this.pendingInitialActions.length > 0) {
+            this.takeAction();
+          } else {
+            this.finishAction(headStartIsInEffect);
+          }
+        }));
+        return;
+      }
+
+      const actions = this.getActions();
+      // Head Start's actions are not optional, so one is only lost when there is nothing to do.
+      if (headStartIsInEffect && actions.options.length === 0) {
+        game.log('${0} had no action to take for Head Start', (b) => b.player(this));
+        this.finishHeadStartAction();
+        return;
+      }
+
+      this.setWaitingFor(actions, () => game.drainQueue(() => this.finishAction(headStartIsInEffect)));
+    });
+  }
+
+  /** Counts the action the player just took and moves on to their next one. */
+  private finishAction(headStartAction: boolean): void {
+    if (headStartAction) {
+      this.actionsTakenThisGame++;
+      this.finishHeadStartAction();
+    } else {
       this.incrementActionsTaken();
       this.takeAction();
-    }));
+    }
+  }
+
+  /** Uses up one Head Start action and moves on to the player's next action. */
+  private finishHeadStartAction(): void {
+    HeadStart.useAction(this);
+    // Head Start was the last prelude: hand the turn on rather than falling into the action phase.
+    if (this.game.phase === Phase.PRELUDES && !this.headStartIsInEffect() && this.preludeCardsInHand.length === 0) {
+      this.game.playerIsFinishedTakingActions();
+      return;
+    }
+    this.takeAction();
   }
 
   private incrementActionsTaken(): void {
@@ -1650,8 +1665,10 @@ export class Player implements IPlayer {
   }
 
   public /* for testing */ getActions() {
+    const headStartInEffect = this.headStartIsInEffect();
+    const firstAction = headStartInEffect ? HeadStart.actionsRemaining(this) >= 2 : this.actionsTakenThisRound === 0;
     const action = new OrOptions()
-      .setTitle(this.actionsTakenThisRound === 0 ? 'Take your first action' : 'Take your next action')
+      .setTitle(firstAction ? 'Take your first action' : 'Take your next action')
       .setButtonLabel('Take action');
 
     const claimableMilestones = this.claimableMilestones();
@@ -1699,8 +1716,9 @@ export class Player implements IPlayer {
     }
 
     // Action cards
-    if (this.getPlayableActionCards().length > 0) {
-      action.options.push(this.playActionCard());
+    const playableActionCards = this.getPlayableActionCards();
+    if (playableActionCards.length > 0) {
+      action.options.push(this.selectCardAction('Perform an action from a played card', playableActionCards));
     }
 
     // CEO cards
@@ -1712,7 +1730,12 @@ export class Player implements IPlayer {
     // Playable cards
     const playableCards = this.getPlayableCards();
     if (playableCards.length !== 0) {
-      action.options.push(new SelectProjectCardToPlay(this, playableCards));
+      const unplayableCards = oneWayDifference(this.getCandidateCardsToPlay(), playableCards);
+      const cards = [...playableCards, ...unplayableCards];
+      const enabled = [...Array(playableCards.length).fill(true), ...Array(unplayableCards.length).fill(false)];
+      action.options.push(new SelectProjectCardToPlay(this, cards, {
+        enabled: enabled,
+      }));
     }
 
     // Trade with colonies
@@ -1722,18 +1745,17 @@ export class Player implements IPlayer {
     }
 
     // Add delegates
-    Turmoil.ifTurmoil(this.game, (turmoil) => {
-      const input = turmoil.getSendDelegateInput(this);
-      if (input !== undefined) {
-        action.options.push(input);
-      }
-    });
+    const input = this.game.turmoil?.getSendDelegateInput(this);
+    if (input !== undefined) {
+      action.options.push(input);
+    }
 
     // End turn
     if (this.game.players.length > 1 &&
       this.actionsTakenThisRound > 0 &&
       !this.game.gameOptions.fastModeOption &&
-      this.allOtherPlayersHavePassed() === false) {
+      this.allOtherPlayersHavePassed() === false &&
+      !headStartInEffect) {
       action.options.push(this.endTurnOption());
     }
 
@@ -1749,11 +1771,16 @@ export class Player implements IPlayer {
       action.options.push(remainingAwards);
     }
 
-    // Standard Projects
-    action.options.push(this.getStandardProjectOption());
+    // Standard Projects. During Head Start, only options the player can take are offered.
+    const standardProjects = this.getStandardProjectOption();
+    if (standardProjects.config?.enabled?.includes(true) || !headStartInEffect) {
+      action.options.push(standardProjects);
+    }
 
-    // Pass
-    action.options.push(this.passOption());
+    // Pass. Head Start's actions can't be passed.
+    if (!headStartInEffect) {
+      action.options.push(this.passOption());
+    }
 
     // Sell patents
     const sellPatents = new SellPatentsStandardProject();
@@ -1762,7 +1789,7 @@ export class Player implements IPlayer {
     }
 
     // Propose undo action only if you have done one action this turn
-    if (this.actionsTakenThisRound > 0 && this.game.gameOptions.undoOption) {
+    if (this.actionsTakenThisRound > 0 && this.game.gameOptions.undoOption && !headStartInEffect) {
       action.options.push(new UndoActionOption());
     }
 
@@ -1785,8 +1812,10 @@ export class Player implements IPlayer {
     }
     const waitingFor = this.waitingFor;
     const waitingForCb = this.waitingForCb;
+    const requestId = this.requestId;
     this.waitingFor = undefined;
     this.waitingForCb = undefined;
+    this.requestId = undefined;
     try {
       if (!waitingFor.optional) {
         this.timer.stop();
@@ -1795,6 +1824,8 @@ export class Player implements IPlayer {
       waitingForCb();
     } catch (err) {
       this.setWaitingFor(waitingFor, waitingForCb);
+      // The player is still answering the same request.
+      this.requestId = requestId;
       throw err;
     }
   }
@@ -1817,6 +1848,8 @@ export class Player implements IPlayer {
     }
     this.waitingFor = input;
     this.waitingForCb = cb;
+    this.requestId = generateRandomId('');
+    this.inputRequestedAt = this.clock.now();
     this.game.inputsThisRound++;
   }
 
@@ -1848,6 +1881,7 @@ export class Player implements IPlayer {
     const waitingFor = this.waitingFor;
     this.waitingFor = undefined;
     this.waitingForCb = undefined;
+    this.requestId = undefined;
     if (waitingFor !== undefined && !waitingFor.optional) {
       this.timer.stop();
     }
@@ -1885,8 +1919,10 @@ export class Player implements IPlayer {
       // Luna Trade Federation
       canUseTitaniumAsMegacredits: this.canUseTitaniumAsMegacredits,
       preservationProgram: this.preservationProgram,
+      trThisGeneration: this.trThisGeneration,
       // This generation / this round
       actionsTakenThisRound: this.actionsTakenThisRound,
+      availableActionsThisRound: this.availableActionsThisRound,
       actionsThisGeneration: Array.from(this.actionsThisGeneration),
       pendingInitialActions: this.pendingInitialActions.map(toName),
       // Cards
@@ -1949,6 +1985,9 @@ export class Player implements IPlayer {
       result.lastCardPlayed = this.lastCardPlayed;
     }
     result.deltaProject = this.deltaProjectData;
+    if (this.roguelikeData !== undefined) {
+      result.roguelikeData = this.roguelikeData;
+    }
     return result;
   }
 
@@ -1958,6 +1997,7 @@ export class Player implements IPlayer {
     player.actionsTakenThisGame = d.actionsTakenThisGame;
     player.actionsThisGeneration = new Set(d.actionsThisGeneration);
     player.actionsTakenThisRound = d.actionsTakenThisRound;
+    player.availableActionsThisRound = d.availableActionsThisRound ?? 2;
     player.canUseHeatAsMegaCredits = d.canUseHeatAsMegaCredits;
     player.canUsePlantsAsMegacredits = d.canUsePlantsAsMegaCredits;
     player.canUseTitaniumAsMegacredits = d.canUseTitaniumAsMegacredits;
@@ -2001,7 +2041,7 @@ export class Player implements IPlayer {
     player.colonies.usedTradeFleets = d.tradesThisGeneration;
     player.turmoilPolicyActionUsed = d.turmoilPolicyActionUsed;
     player.politicalAgendasActionUsedCount = d.politicalAgendasActionUsedCount;
-    player.user = d.user;
+    player.user = d.user === undefined ? undefined : toAuthUserId(d.user);
 
     // Rebuild removed from play cards (Playwrights, Odyssey)
     player.removedFromPlayCards = cardsFromJSON(d.removedFromPlayCards);
@@ -2016,16 +2056,21 @@ export class Player implements IPlayer {
     player.dealtCeoCards = ceosFromJSON(d.dealtCeoCards);
     player.dealtProjectCards = cardsFromJSON(d.dealtProjectCards);
     player.deltaProjectData = d.deltaProject;
+    player.roguelikeData = d.roguelikeData;
     player.cardsInHand = cardsFromJSON(d.cardsInHand);
-    // I don't like "as IPreludeCard" but this is pretty safe.
-    player.preludeCardsInHand = cardsFromJSON(d.preludeCardsInHand) as Array<IPreludeCard>;
+    player.preludeCardsInHand = preludesFromJSON(d.preludeCardsInHand);
     player.ceoCardsInHand = new Set(ceosFromJSON(d.ceoCardsInHand));
     player.playedCards.deserialize(d.playedCards);
     player.draftedCards = cardsFromJSON(d.draftedCards);
     player.autopass = d.autoPass ?? false;
     player.preservationProgram = d.preservationProgram ?? false;
+    player.trThisGeneration = d.trThisGeneration;
 
     player.timer = Timer.deserialize(d.timer);
+    // Older saved games only have afterFirstAction, which is false for a player who has a corporation but hasn't acted yet.
+    if (d.timer.afterFirstAction !== undefined && (player.pickedCorporationCard !== undefined || player.playedCards.corporations().length > 0)) {
+      player.timer.enable();
+    }
     player.underworldData = d.underworldData;
 
     if (d.alliedParty !== undefined) {
@@ -2048,16 +2093,5 @@ export class Player implements IPlayer {
     const cb = typeof(input) === 'function' ? input : () => input;
     const action = new SimpleDeferredAction(this, cb, priority);
     this.game.defer(action);
-  }
-
-  public runWhenEmpty(cb: () => void): () => void {
-    const f = () => {
-      if (this.game.deferredActions.length === 0) {
-        cb();
-        return;
-      }
-      this.game.deferredActions.runAll(() => f());
-    };
-    return f;
   }
 }

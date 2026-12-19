@@ -7,7 +7,7 @@ import {testGame} from '../TestingUtils';
 describe('Sabotage', () => {
   it('resolve play', () => {
     const card = new Sabotage();
-    const [game, player, player2] = testGame(2, {turmoilExtension: true});
+    const [game, player, player2] = testGame(2, {expansions: {turmoil: true}});
     const turmoil = game.turmoil!;
     player.production.add(Resource.ENERGY, 1);
     player2.production.add(Resource.STEEL, 3);
@@ -18,7 +18,7 @@ describe('Sabotage', () => {
     turmoil.dominantParty.delegates.add(player2);
     turmoil.dominantParty.delegates.add(player2);
 
-    card.resolve(game, turmoil);
+    card.resolve(game);
     expect(player.steel).to.eq(0);
     expect(player2.steel).to.eq(3);
     expect(player2.production.steel).to.eq(2);

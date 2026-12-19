@@ -223,7 +223,9 @@ export function recomputeCardBonuses(progress: CardProgress, cardType?: CardType
 
   for (const def of CARD_UPGRADES) {
     const ranks = upgrades[def.id] ?? 0;
-    if (ranks <= 0) continue;
+    if (ranks <= 0) {
+      continue;
+    }
     switch (def.effect) {
     case 'costReduction': {
       const effectiveRanks = cardCost !== undefined ?

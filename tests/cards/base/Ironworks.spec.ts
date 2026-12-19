@@ -31,8 +31,8 @@ describe('Ironworks', () => {
     expect(game.getOxygenLevel()).to.eq(1);
   });
 
-  it('acts approprite when reds are in power and player has no money', () => {
-    [game, player] = testGame(1, {turmoilExtension: true});
+  it('acts appropriately when reds are in power and player has no money', () => {
+    [game, player] = testGame(1, {expansions: {turmoil: true}});
     setRulingParty(game, PartyName.REDS);
     player.energy = 4;
     player.megaCredits = 3;

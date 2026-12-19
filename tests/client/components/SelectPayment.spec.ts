@@ -7,6 +7,7 @@ import {PlayerViewModel, PublicPlayerModel} from '@/common/models/PlayerModel';
 import {PaymentTester} from './PaymentTester';
 import {CardName} from '@/common/cards/CardName';
 import {CardModel} from '@/common/models/CardModel';
+import {asComplete} from './utils/models';
 
 describe('SelectPayment', () => {
   it('Uses heat', async () => {
@@ -215,7 +216,7 @@ describe('SelectPayment', () => {
     tester.expectPayment({heat: 5, megacredits: 5});
   });
 
-  it('Luna Trade Federation: Can use titanium by default', async () => {
+  it('Luna Trade Federation: Does not use titanium by default when megacredits cover the cost', async () => {
     const wrapper = setupBill(
       10,
       // Note here that titanium is valued at 4, so LTF titanium will be valued at 3.
@@ -224,10 +225,25 @@ describe('SelectPayment', () => {
 
     const tester = new PaymentTester(wrapper);
     await tester.nextTick();
-    tester.expectPayment({titanium: 2, megacredits: 4});
+    tester.expectPayment({titanium: 0, megacredits: 10});
 
-    await tester.clickMinus('titanium');
+    await tester.clickPlus('titanium');
     tester.expectPayment({titanium: 1, megacredits: 7});
+
+    await tester.clickMax('titanium');
+    tester.expectPayment({titanium: 2, megacredits: 4});
+  });
+
+  it('Luna Trade Federation: Uses titanium by default only to cover a megacredit shortfall', async () => {
+    const wrapper = setupBill(
+      10,
+      // LTF titanium is valued at 3. 5 MC short, so ceil(5/3)=2 titanium, MC fills 4.
+      {megacredits: 5, titanium: 3, titaniumValue: 4},
+      {paymentOptions: {titanium: false, lunaTradeFederationTitanium: true}});
+
+    const tester = new PaymentTester(wrapper);
+    await tester.nextTick();
+    tester.expectPayment({titanium: 2, megacredits: 4});
   });
 
   it('Pay with titanium', async () => {
@@ -302,7 +318,7 @@ describe('SelectPayment', () => {
     await tester.clickPlus('steel');
     tester.expectPayment({steel: 6});
 
-    (wrapper.vm as any).saveData();
+    wrapper.vm.saveData();
 
     expect(onsaveCalled).is.false;
   });
@@ -311,21 +327,21 @@ describe('SelectPayment', () => {
     amount: number,
     playerFields: Partial<PublicPlayerModel>,
     playerInputFields: Partial<SelectPaymentModel>) {
-    const thisPlayer: Partial<PublicPlayerModel> = {
+    const thisPlayer: PublicPlayerModel = asComplete<PublicPlayerModel>({
       steel: 0,
       titanium: 0,
       heat: 0,
       steelValue: 2,
       titaniumValue: 3,
       tableau: [],
-      ...playerFields};
+      ...playerFields});
 
-    const playerView: Partial<PlayerViewModel> = {
+    const playerView: PlayerViewModel = asComplete<PlayerViewModel>({
       thisPlayer: thisPlayer as PublicPlayerModel,
       id: 'playerid-foo',
-    };
+    });
 
-    const playerInput: SelectPaymentModel = {
+    const playerInput: SelectPaymentModel = asComplete<SelectPaymentModel>({
       type: 'payment',
       buttonLabel: '',
       title: 'foo',
@@ -340,7 +356,7 @@ describe('SelectPayment', () => {
       graphene: 0,
       reserveUnits: undefined,
       ...playerInputFields,
-    };
+    });
 
     return mount(SelectPayment, {
       ...globalConfig,

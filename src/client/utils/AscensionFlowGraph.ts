@@ -4,6 +4,7 @@ import {
   AscensionDisplayTile,
   AscensionFlowEdge,
   AscensionFlowNode,
+  AscensionTileEdge,
   getAscensionDisplayTiles,
   getAscensionTileEdges,
   getAscensionTileNodeState,
@@ -22,6 +23,64 @@ const NODE_HEIGHT = ASCENSION_NODE_HEIGHT;
 export interface AscensionGraphBounds {
   width: number;
   height: number;
+}
+
+interface CachedAscensionLayout {
+  positions: Map<string, {x: number; y: number}>;
+  tileEdges: ReadonlyArray<{edge: AscensionTileEdge; backward: boolean}>;
+}
+
+const layoutCache = new WeakMap<ReadonlyArray<AscensionDisplayTile>, CachedAscensionLayout>();
+
+function getOrComputeLayout(tiles: ReadonlyArray<AscensionDisplayTile>): CachedAscensionLayout {
+  const cached = layoutCache.get(tiles);
+  if (cached) {
+    return cached;
+  }
+
+  const rawEdges = getAscensionTileEdges(tiles);
+  const tileEdges = rawEdges.map((edge) => ({
+    edge,
+    backward: isAscensionBackwardEdge(edge, tiles),
+  }));
+
+  const graph = new dagre.graphlib.Graph();
+  graph.setDefaultEdgeLabel(() => ({}));
+  graph.setGraph({
+    rankdir: 'TB',
+    nodesep: 56,
+    ranksep: 88,
+    marginx: 32,
+    marginy: 32,
+  });
+
+  for (const tile of tiles) {
+    graph.setNode(tile.id, {
+      width: NODE_WIDTH,
+      height: NODE_HEIGHT,
+    });
+  }
+
+  for (const {edge, backward} of tileEdges) {
+    if (!backward) {
+      graph.setEdge(edge.fromTileId, edge.toTileId);
+    }
+  }
+
+  dagre.layout(graph);
+
+  const positions = new Map<string, {x: number; y: number}>();
+  for (const tile of tiles) {
+    const position = graph.node(tile.id);
+    positions.set(tile.id, {
+      x: position.x - NODE_WIDTH / 2,
+      y: position.y - NODE_HEIGHT / 2,
+    });
+  }
+
+  const result: CachedAscensionLayout = {positions, tileEdges};
+  layoutCache.set(tiles, result);
+  return result;
 }
 
 /** Canvas size for the laid-out ascension tree. */
@@ -53,63 +112,33 @@ export function getAscensionEdgePath(
   return `M ${x1} ${y1} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${y2}`;
 }
 
-/** Build a laid-out ascension tree graph for the UI. */
+/** Build a laid-out ascension tree graph for the UI (caching static Dagre positions). */
 export function buildAscensionFlowGraph(
   tiles: ReadonlyArray<AscensionDisplayTile> = getAscensionDisplayTiles(),
   unlockedNodeIds: ReadonlyArray<AscensionNodeId> = [],
   availablePoints = 0,
 ): {nodes: AscensionFlowNode[]; edges: AscensionFlowEdge[]} {
   const unlockedNodes = new Set(unlockedNodeIds);
-  const tileEdges = getAscensionTileEdges(tiles);
-  const graph = new dagre.graphlib.Graph();
-  graph.setDefaultEdgeLabel(() => ({}));
-  graph.setGraph({
-    rankdir: 'TB',
-    nodesep: 56,
-    ranksep: 88,
-    marginx: 32,
-    marginy: 32,
-  });
+  const {positions, tileEdges} = getOrComputeLayout(tiles);
 
-  for (const tile of tiles) {
-    graph.setNode(tile.id, {
-      width: NODE_WIDTH,
-      height: NODE_HEIGHT,
-    });
-  }
+  const nodes: AscensionFlowNode[] = tiles.map((tile) => ({
+    id: tile.id,
+    type: 'ascension',
+    position: positions.get(tile.id) ?? {x: 0, y: 0},
+    data: {
+      tile,
+      state: getAscensionTileNodeState(tile, unlockedNodes, unlockedNodeIds, availablePoints),
+    },
+  }));
 
-  for (const edge of tileEdges) {
-    if (!isAscensionBackwardEdge(edge, tiles)) {
-      graph.setEdge(edge.fromTileId, edge.toTileId);
-    }
-  }
-
-  dagre.layout(graph);
-
-  const nodes: AscensionFlowNode[] = tiles.map((tile) => {
-    const position = graph.node(tile.id);
-    return {
-      id: tile.id,
-      type: 'ascension',
-      position: {
-        x: position.x - NODE_WIDTH / 2,
-        y: position.y - NODE_HEIGHT / 2,
-      },
-      data: {
-        tile,
-        state: getAscensionTileNodeState(tile, unlockedNodes, unlockedNodeIds, availablePoints),
-      },
-    };
-  });
-
-  const edges: AscensionFlowEdge[] = tileEdges.map((edge) => ({
+  const edges: AscensionFlowEdge[] = tileEdges.map(({edge, backward}) => ({
     id: `${edge.fromTileId}->${edge.toTileId}`,
     source: edge.fromTileId,
     target: edge.toTileId,
     type: 'smoothstep',
     data: {
       edge,
-      backward: isAscensionBackwardEdge(edge, tiles),
+      backward,
       active: isAscensionTileEdgeActive(edge, unlockedNodes),
     },
   }));

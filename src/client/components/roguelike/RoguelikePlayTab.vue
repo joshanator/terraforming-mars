@@ -211,7 +211,14 @@ export default defineComponent({
         preludeChoices: 0,
         extraCardDraw: 0,
         maxBanSlots: 0,
+        cardProgressMultiplierBonus: 0,
+        cardProgressMultiplier: 1,
         generationBonus: 0,
+        xpMultiplierBonus: 0,
+        xpMultiplier: 1,
+        xpParameterBonus: 0,
+        xpWinBonus: 0,
+        xpStreakBonus: 0,
         ascensionUnlocked: false,
       };
     },
@@ -276,8 +283,12 @@ export default defineComponent({
   },
   methods: {
     formatDelta(value: number): string {
-      if (value > 0) return '+' + value;
-      if (value < 0) return String(value);
+      if (value > 0) {
+        return '+' + value;
+      }
+      if (value < 0) {
+        return String(value);
+      }
       return '+0';
     },
     bonusStyle(value: number): string {

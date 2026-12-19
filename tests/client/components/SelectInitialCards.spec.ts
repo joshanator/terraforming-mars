@@ -9,6 +9,8 @@ import {Preferences} from '@/client/utils/PreferencesManager';
 import * as titles from '@/common/inputs/SelectInitialCards';
 import {SelectCardModel} from '@/common/models/PlayerInputModel';
 import {CardModel} from '@/common/models/CardModel';
+import {PlayerViewModel} from '@/common/models/PlayerModel';
+import {asComplete} from './utils/models';
 
 let savedData: InputResponse | undefined;
 
@@ -130,6 +132,21 @@ describe('SelectInitialCards', () => {
     expect(confirmationDialog.$data.shown).is.true;
   });
 
+  it('Counts Head Start in the M€ after preludes', async () => {
+    const component = createComponent(
+      [CardName.ECOLINE],
+      [CardName.ANTS, CardName.TARDIGRADES, CardName.BIRDS],
+      [CardName.HEAD_START, CardName.LOAN]);
+
+    const selectCards = component.findAllComponents({name: 'select-card'});
+    selectCards[0].vm.$emit('cardschanged', [CardName.ECOLINE]);
+    selectCards[1].vm.$emit('cardschanged', [CardName.HEAD_START, CardName.LOAN]);
+    selectCards[2].vm.$emit('cardschanged', [CardName.ANTS, CardName.TARDIGRADES, CardName.BIRDS]);
+    await component.vm.$nextTick();
+
+    expect(component.vm.getAfterPreludes()).eq(6 + 30);
+  });
+
   it('Cannot select two ceos', async () => {
     const component = createComponent([CardName.ECOLINE], [CardName.ANTS], undefined, [CardName.FLOYD, CardName.HAL9000, CardName.ENDER]);
     expect(component).not.is.undefined;
@@ -214,14 +231,16 @@ function createComponent(corpCards: Array<CardName>, projectCards: Array<CardNam
   return mount(SelectInitialCards, {
     ...globalConfig,
     props: {
-      playerView: {
-        id: 'foo',
+      playerView: asComplete<PlayerViewModel>({
+        id: 'p1',
         dealtCorporationCards: [],
         thisPlayer: {actionsThisGeneration: []},
         game: {},
-      },
+      }),
       playerinput: {
+        type: 'initialCards',
         title: 'selectInitialCards',
+        buttonLabel: 'save',
         options,
       },
       onsave: function(data: SelectInitialCardsResponse) {

@@ -1,44 +1,44 @@
 <template>
-    <!-- <div :class="recedeIfInactive"> -->
-    <!-- Show the background, tooltip, and other setup -->
-    <div class="filterDiv colony-card colonies tooltip tooltip-bottom" :class="backgroundClass" :data-tooltip="tooltip" v-i18n>
+  <!-- <div :class="recedeIfInactive"> -->
+  <!-- Show the background, tooltip, and other setup -->
+  <div class="filter-div colony-card colonies tooltip tooltip-bottom" :class="backgroundClass" :data-tooltip="tooltip" v-i18n>
 
-    <!-- Show colony ship if somebody is visiting -->
-    <div v-if="colony.visitor !== undefined" class="colony-spaceship">
-      <div :class="'colonies-fleet colonies-fleet-'+ colony.visitor"></div>
+    <!-- Show a colony ship for each visiting trade fleet -->
+    <div v-if="colony.visitors.length > 0" class="colony-spaceship">
+      <div v-for="(visitor, idx) in colony.visitors" :key="idx" :class="'colonies-fleet colonies-fleet-'+ visitor"></div>
     </div>
 
     <!-- show the large title on top -->
     <div class="colony-card-title-div">
-      <span class="colony-card-title-span" :class="colony.name + '-title'">{{colony.name}}</span>
+      <span class="colony-card-title-span" :class="colony.name + '-title'">{{ colony.name }}</span>
     </div>
 
-    <div class="colony-content" :style="'margin-top: {{colonyContentOffset}}px;'">
-    <!-- Bonus for colony owners when somebody trades -->
+    <div class="colony-content">
+      <!-- Bonus for colony owners when somebody trades -->
       <template v-if="metadata.colony.type === ColonyBenefit.GAIN_RESOURCES">
         <template v-if="metadata.colony.resource !== Resource.MEGACREDITS">
           <div v-for="n in metadata.colony.quantity" :key="n" class="resource" :class="metadata.colony.resource"></div>
         </template>
         <template v-else>
-          <div class="resource" :class="metadata.colony.resource">{{metadata.colony.quantity}}</div>
+          <div class="resource" :class="metadata.colony.resource">{{ metadata.colony.quantity }}</div>
         </template>
       </template>
-       <template v-if="metadata.colony.type === ColonyBenefit.ADD_RESOURCES_TO_CARD">
+      <template v-if="metadata.colony.type === ColonyBenefit.ADD_RESOURCES_TO_CARD">
         <div v-for="n in metadata.colony.quantity" :key="n" class="resource" :class="colonyResourceClass"></div>
       </template>
-      <div v-if="colony.name === ColonyName.MIRANDA" class="resource card card-with-border" style="transform:scale(0.8)" ></div>
+      <div v-if="colony.name === ColonyName.MIRANDA" class="resource card card-with-border" style="transform:scale(0.8)"></div>
 
-      <template v-if="colony.name === ColonyName.IAPETUS" >
+      <template v-if="colony.name === ColonyName.IAPETUS">
         <div class="resource card card-with-border" style="transform: scale(0.8);"></div>
         <span class="white-char">:</span>
-        <div class="resource money">-1</div>
+        <div class="resource megacredits">-1</div>
       </template>
 
-      <div v-if="colony.name === ColonyName.TITANIA" class="resource money">-3</div>
+      <div v-if="colony.name === ColonyName.TITANIA" class="resource megacredits">-3</div>
       <div v-if="colony.name === ColonyName.VENUS" class="resource wild" style="margin:15px 10px 10px 20px;">?<div class="card-icon tag-venus" style="color: white;margin-top: -36px;margin-left: 16px;"></div></div>
 
       <div v-if="colony.name === ColonyName.PALLAS" style="display:inline-block">
-        <div class="resource money">1</div> <span v-i18n>/ party</span> <div class="delegate"></div>
+        <div class="resource megacredits">1</div> <span v-i18n>/ party</span> <div class="delegate"></div>
       </div>
 
       <template v-if="colony.name === ColonyName.LEAVITT">
@@ -55,11 +55,11 @@
       </template>
 
       <div v-if="colony.name === ColonyName.DEIMOS" class="deimos-colony-bonus">
-        <div class="resource money">1</div> / <div class="tile hazard-tile"></div>
+        <div class="resource megacredits">1</div> / <div class="tile hazard-tile"></div>
       </div>
 
       <div v-if="colony.name === ColonyName.TERRA" class="terra-colony-bonus">
-        <div class="resource money">1</div> / 3&nbsp;<span class="tag tag-earth red-outline" style="transform:scale(0.8);margin-top:-4px;"></span>
+        <div class="resource megacredits">1</div> / 3&nbsp;<span class="tag tag-earth red-outline" style="transform:scale(0.8);margin-top:-4px;"></span>
       </div>
       <span class="colony-background-color">
         <template v-if="colony.name !== ColonyName.TITANIA"><span v-i18n>Bonus</span></template>
@@ -73,14 +73,14 @@
         <div style="margin-left:20px;" class="resource" :class="metadata.trade.resource"></div>
         <div class="white-x"></div>
       </template>
-       <template v-if="metadata.trade.type === ColonyBenefit.ADD_RESOURCES_TO_CARD">
+      <template v-if="metadata.trade.type === ColonyBenefit.ADD_RESOURCES_TO_CARD">
         <div style="margin-left:20px;" class="resource" :class="colonyResourceClass"></div>
         <div class="white-x"></div>
       </template>
 
       <div v-if="colony.name === ColonyName.IAPETUS" class="tile rating" style="margin-left:20px; transform: scale(0.8); margin-top:-10px;"></div>
       <div v-if="colony.name === ColonyName.PLUTO" class="resource card card-with-border" style="margin-left:20px;transform: scale(0.8);margin-top: -8px;"></div>
-      <div v-if="colony.name === ColonyName.EUROPA" style="height: 20px; visibility: hidden;display: block;" ></div>
+      <div v-if="colony.name === ColonyName.EUROPA" style="height: 20px; visibility: hidden;display: block;"></div>
 
       <div v-if="colony.name === ColonyName.IAPETUS" class="white-x" style="margin-left:-42px;"></div>
       <div v-if="colony.name === ColonyName.TITANIA" class="white-x" style="margin-left:42px;"></div>
@@ -111,13 +111,13 @@
         v-i18n>Trade Income: WGT raises global parameter</span>
       <span v-else class="colony-background-color" v-i18n>Trade Income</span>
 
-    <!-- Show the spaces for the player cubes and the white cube -->
-    <ColonyRow :metadata="metadata" :colony="colony"/>
-    <!-- show the numbers underneath the colony row -->
-    <ColonyTradeRow :metadata="metadata"/>
+      <!-- Show the spaces for the player cubes and the white cube -->
+      <ColonyRow :metadata="metadata" :colony="colony" :fadeMarker="fadeMarker" />
+      <!-- show the numbers underneath the colony row -->
+      <ColonyTradeRow :metadata="metadata" />
+    </div>
+    <!-- </div> -->
   </div>
-<!-- </div> -->
-</div>
 
 </template>
 
@@ -130,7 +130,7 @@ import {ColonyName} from '@/common/colonies/ColonyName';
 import {ColonyMetadata} from '@/common/colonies/ColonyMetadata';
 import ColonyRow from '@/client/components/colonies/ColonyRow.vue';
 import ColonyTradeRow from '@/client/components/colonies/ColonyTradeRow.vue';
-import {getColony} from '@/client/colonies/ClientColonyManifest';
+import {getColonyOrThrow} from '@/client/colonies/ClientColonyManifest';
 import {ColonyBenefit} from '@/common/colonies/ColonyBenefit';
 import {Resource} from '@/common/Resource';
 import {translateText} from '@/client/directives/i18n';
@@ -146,6 +146,10 @@ export default defineComponent({
       type: Boolean,
       default: true,
     },
+    // When true, the trade track marker fades in and out so the build bonus underneath is visible.
+    fadeMarker: {
+      type: Boolean,
+    },
   },
   components: {
     ColonyRow,
@@ -153,14 +157,14 @@ export default defineComponent({
   },
   computed: {
     metadata(): ColonyMetadata {
-      return getColony(this.colony.name);
+      return getColonyOrThrow(this.colony.name);
     },
     colonyResourceClass(): string {
       const resource = this.metadata.cardResource;
       return resource?.toString()?.toLowerCase() ?? '';
     },
     recedeIfInactive(): string {
-      return this.active === false ? 'inactiveColony' : '';
+      return this.active === false ? 'inactive-colony' : '';
     },
     backgroundClass(): string {
       return this.colony.name.replace(' ', '-') + '-background';
