@@ -244,7 +244,19 @@
           <Card :card="card" :actionUsed="isCardActivated(card, thisPlayer)" :cubeColor="thisPlayer.color" />
         </div>
         <div v-show="isVisible('ACTIVE')" v-for="card in activeTableauCards" :key="card.name" class="cardbox">
-          <Card :card="card" :actionUsed="isCardActivated(card, thisPlayer)" :cubeColor="thisPlayer.color" />
+          <Card :card="card" :actionUsed="isCardActivated(card, thisPlayer)" :cubeColor="thisPlayer.color">
+            <button
+              v-if="isAutoActionEligible(card.name)"
+              type="button"
+              :title="isAutoActionEnabled(card.name) ? 'Auto-Action ON: runs automatically at start of each generation (click to turn off)' : 'Enable Auto-Action: automatically run this free action at the start of each generation'"
+              :style="isAutoActionEnabled(card.name)
+                ? 'position: absolute; top: -11px; left: 6px; z-index: 15; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: 0.4px; cursor: pointer; background: linear-gradient(90deg, #16a34a, #22c55e); color: #fff; border: 1px solid #86efac; box-shadow: 0 2px 8px rgba(34,197,94,0.55);'
+                : 'position: absolute; top: -11px; left: 6px; z-index: 15; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: 0.4px; cursor: pointer; background: rgba(15,23,42,0.92); color: #94a3b8; border: 1px solid rgba(148,163,184,0.55); box-shadow: 0 2px 6px rgba(0,0,0,0.5);'"
+              @click.stop="toggleAutoActionCard(card.name)"
+            >
+              {{ isAutoActionEnabled(card.name) ? '⚡ AUTO ON' : '⚡ Auto' }}
+            </button>
+          </Card>
         </div>
 
         <StackedCards v-show="isVisible('AUTOMATED')" :cards="automatedTableauCards" />
@@ -581,6 +593,33 @@ export default defineComponent({
     },
     onRandomEventResolved() {
       vueRoot(this).updatePlayer();
+    },
+    isAutoActionEligible(cardName: string): boolean {
+      const list = this.game.roguelikeBonuses?.autoActionEligibleCards as ReadonlyArray<string> | undefined;
+      return Boolean(list && list.includes(cardName));
+    },
+    isAutoActionEnabled(cardName: string): boolean {
+      const list = this.game.roguelikeBonuses?.autoActionCards as ReadonlyArray<string> | undefined;
+      return Boolean(list && list.includes(cardName));
+    },
+    async toggleAutoActionCard(cardName: string): Promise<void> {
+      const nextEnabled = !this.isAutoActionEnabled(cardName);
+      try {
+        const res = await fetch(`/${paths.API_ROGUELIKE_AUTO_ACTION}`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            playerId: this.playerView.id,
+            cardName,
+            enabled: nextEnabled,
+          }),
+        });
+        if (res.ok) {
+          vueRoot(this).updatePlayer();
+        }
+      } catch (e) {
+        console.error('Error toggling auto-action card:', e);
+      }
     },
     async abortRoguelikeRun() {
       if (!confirm('Are you sure you want to abort this run? You will receive 50% of the XP earned so far.')) {

@@ -40,6 +40,7 @@ import {
   getPlayerSupplyDropCount,
   getPlayerTotalLuck,
 } from '../roguelike/RunModifiers';
+import {getAutoActEligibleCards} from '../roguelike/AutoActionCards';
 import {escapeVelocityPenalty} from '../game/calculateVictoryPoints';
 import {providerId} from '@/server/server/auth/AuthUser';
 
@@ -223,6 +224,8 @@ export class Server {
       supplyDropsPerRun: getPlayerSupplyDropCount(game),
       contractSlotsPerRun: getPlayerContractSlots(game),
       contractChoicesPerPick: getPlayerContractChoices(game),
+      autoActionEligibleCards: player ? getAutoActEligibleCards(player) : undefined,
+      autoActionCards: player?.roguelikeData?.autoActionCards,
     };
   }
 

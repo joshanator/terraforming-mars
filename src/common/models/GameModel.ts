@@ -13,6 +13,7 @@ import {SpectatorId} from '../Types';
 import {ColonyName} from '../colonies/ColonyName';
 import {GlobalParameter} from '../GlobalParameter';
 import {Tag} from '../cards/Tag';
+import {CardName} from '../cards/CardName';
 import {RunXPSummary} from '../roguelike/XPReward';
 import {PendingContractDraft, RunContractProgress} from '../roguelike/RunContracts';
 import {PendingRunEvent} from '../roguelike/RunEvents';
@@ -61,6 +62,8 @@ export type RoguelikeBonusesModel = {
   supplyDropsPerRun?: number;
   contractSlotsPerRun?: number;
   contractChoicesPerPick?: number;
+  autoActionEligibleCards?: CardName[];
+  autoActionCards?: CardName[];
 };
 
 // Per-card roguelike progression info, keyed by card name. Used to render

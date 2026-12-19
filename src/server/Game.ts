@@ -95,6 +95,7 @@ import {generateGameName} from './GameName';
 import {XPCalculator} from './roguelike/XPCalculator';
 import {applyRoguelikeStartingBonuses, drawRoguelikeInitialCards, getRoguelikeCardDealCount, getRoguelikeCorporationCount, getRoguelikePreludeConfig, getRoguelikeLastGeneration, getBannedCards, getUnlockedCustomCards} from './roguelike/RoguelikeGameSetup';
 import {maybeQueueSupplyDrop, maybeTriggerRandomEvent, queueInitialContractDraft} from './roguelike/RunModifiers';
+import {runAutoActionCardsAtTurnStart} from './roguelike/AutoActionCards';
 import {ROGUELIKE_WIN_TR} from '../common/roguelike/constants';
 import {RunXPSummary} from '../common/roguelike/XPReward';
 import {byKey} from '@/common/utils/Ordering';
@@ -1292,6 +1293,11 @@ export class Game implements IGame, Logger {
     this.activePlayer = player;
     player.actionsTakenThisGame++;
     player.actionsTakenThisRound = 0;
+
+    if (runAutoActionCardsAtTurnStart(this, player) > 0 && this.deferredActions.length > 0) {
+      this.deferredActions.runAllFor(player, () => player.takeAction());
+      return;
+    }
 
     player.takeAction();
   }

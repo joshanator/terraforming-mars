@@ -5,6 +5,7 @@ import {Request} from '../Request';
 import {Response} from '../Response';
 import {readBody} from './readBody';
 import {isPlayerId} from '../../common/Types';
+import {CardName} from '../../common/cards/CardName';
 import {RunRelicId} from '../../common/roguelike/RunRelics';
 import {RunContractId} from '../../common/roguelike/RunContracts';
 import {ALL_RUN_EVENT_TYPES, RunEventType} from '../../common/roguelike/RunEvents';
@@ -15,6 +16,7 @@ import {
   resolvePendingRunEvent,
   triggerRandomEvent,
 } from '../roguelike/RunModifiers';
+import {isCardAutoActEligible} from '../roguelike/AutoActionCards';
 import {Server} from '../models/ServerModel';
 
 /**
@@ -197,6 +199,74 @@ export class ApiRoguelikeContractChoice extends Handler {
       responses.writeJson(res, {
         ok: true,
         contract: accepted,
+        playerModel: Server.getPlayerModel(player),
+      });
+    } catch (error) {
+      responses.internalServerError(req, res, error);
+    }
+  }
+}
+
+/**
+ * POST /api/roguelike/auto-action
+ * Body: { playerId: string, cardName: CardName, enabled: boolean }
+ * Toggles an eligible free/single-choice blue ActionCard to automatically run
+ * at the start of each generation's action phase.
+ */
+export class ApiRoguelikeAutoAction extends Handler {
+  public static readonly INSTANCE = new ApiRoguelikeAutoAction();
+
+  public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
+    try {
+      const rawBody = await readBody(req);
+      let parsed: {playerId?: unknown; cardName?: unknown; enabled?: unknown};
+      try {
+        parsed = JSON.parse(rawBody) as {playerId?: unknown; cardName?: unknown; enabled?: unknown};
+      } catch {
+        responses.badRequest(req, res, 'Invalid JSON body');
+        return;
+      }
+
+      if (typeof parsed.playerId !== 'string' || !isPlayerId(parsed.playerId)) {
+        responses.badRequest(req, res, 'Invalid playerId');
+        return;
+      }
+      if (typeof parsed.cardName !== 'string' || !parsed.cardName) {
+        responses.badRequest(req, res, 'Missing cardName');
+        return;
+      }
+
+      const game = await ctx.gameLoader.getGame(parsed.playerId);
+      if (!game) {
+        responses.notFound(req, res, 'Game not found');
+        return;
+      }
+
+      const player = game.getPlayerById(parsed.playerId);
+      if (!player.roguelikeData) {
+        responses.badRequest(req, res, 'Missing roguelike data');
+        return;
+      }
+
+      const cardName = parsed.cardName as CardName;
+      const card = player.tableau.get(cardName);
+      if (!card || !isCardAutoActEligible(card, player)) {
+        responses.badRequest(req, res, 'Card is not eligible for auto-action');
+        return;
+      }
+
+      const current = new Set<CardName>(player.roguelikeData.autoActionCards ?? []);
+      if (parsed.enabled === true) {
+        current.add(cardName);
+      } else {
+        current.delete(cardName);
+      }
+      player.roguelikeData.autoActionCards = Array.from(current);
+
+      game.save();
+      responses.writeJson(res, {
+        ok: true,
+        autoActionCards: player.roguelikeData.autoActionCards,
         playerModel: Server.getPlayerModel(player),
       });
     } catch (error) {

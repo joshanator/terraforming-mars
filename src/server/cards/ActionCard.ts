@@ -16,6 +16,9 @@ export abstract class ActionCard extends Card {
   constructor(properties: StaticActionCardProperties) {
     super(properties);
   }
+  public get actionBehavior(): Behavior | undefined {
+    return this.properties.action;
+  }
   public canAct(player: IPlayer) {
     if (this.properties.action === undefined) {
       throw new Error('action not defined');

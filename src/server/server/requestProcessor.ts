@@ -29,7 +29,13 @@ import {
 } from '../routes/ApiRoguelike';
 import {ApiRoguelikeStart} from '../routes/ApiRoguelikeStart';
 import {ApiRoguelikeAbort} from '../routes/ApiRoguelikeAbort';
-import {ApiRoguelikeEventResult, ApiRoguelikeDebugEvent, ApiRoguelikeRelicChoice, ApiRoguelikeContractChoice} from '../routes/ApiRoguelikeEvent';
+import {
+  ApiRoguelikeEventResult,
+  ApiRoguelikeDebugEvent,
+  ApiRoguelikeRelicChoice,
+  ApiRoguelikeContractChoice,
+  ApiRoguelikeAutoAction,
+} from '../routes/ApiRoguelikeEvent';
 import {ApiSpectator} from '../routes/ApiSpectator';
 import {ApiStats} from '../routes/ApiStats';
 import {ApiWaitingFor} from '../routes/ApiWaitingFor';
@@ -133,6 +139,7 @@ const handlers: Map<string, IHandler> = new Map(
     [paths.API_ROGUELIKE_DEBUG_EVENT, ApiRoguelikeDebugEvent.INSTANCE],
     [paths.API_ROGUELIKE_RELIC_CHOICE, ApiRoguelikeRelicChoice.INSTANCE],
     [paths.API_ROGUELIKE_CONTRACT_CHOICE, ApiRoguelikeContractChoice.INSTANCE],
+    [paths.API_ROGUELIKE_AUTO_ACTION, ApiRoguelikeAutoAction.INSTANCE],
     [paths.API_STATS, ApiStats.INSTANCE],
     [paths.API_SPECTATOR, ApiSpectator.INSTANCE],
     [paths.API_WAITING_FOR, ApiWaitingFor.INSTANCE],

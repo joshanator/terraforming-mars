@@ -63,6 +63,8 @@ export interface RoguelikePlayerData {
   pendingContractDraft?: PendingContractDraft;
   /** Cumulative in-run Luck gained from luck-promoting relics */
   runLuckBonus?: number;
+  /** Played free/single-choice ActionCards toggled to auto-trigger at turn start */
+  autoActionCards?: CardName[];
 }
 
 /** Summary record of a completed roguelike run stored in profile.runHistory */
