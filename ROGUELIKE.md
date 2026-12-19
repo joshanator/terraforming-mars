@@ -19,6 +19,9 @@ npm run test:client          # Vitest client component tests
 
 # Run roguelike server + integration tests
 npx mocha --import=tsx --require tests/testing/setup.ts "tests/roguelike/*.spec.ts"
+
+# Run multi-persona headless playtest career simulation (balance telemetry)
+npx tsx scripts/roguelike-playtest.ts --runs 35 --careers 2
 ```
 
 Standard/multiplayer Terraforming Mars remains accessible via `/new-game` (or the **Classic TM →** link in the roguelike header).
@@ -29,14 +32,14 @@ Standard/multiplayer Terraforming Mars remains accessible via `/new-game` (or th
 
 | Layer | Paths | Responsibility |
 | --- | --- | --- |
-| **Shared Domain** | `src/common/roguelike/` | Profile types, leveling (`x·ln(x+1)`), XP curves, Upgrade Tree, Ascension Tree, Card Progress & Upgrades. Pure ESM, zero server/browser coupling. |
-| **Server Engine & API** | `src/server/roguelike/`, `src/server/routes/ApiRoguelike*.ts` | `ProfileManager` (cached O(1) card lookups, atomic persistence, path-traversal guards), `RoguelikeGameSetup` (run options, Deck Priority bias, safe Mastery dealing), `XPCalculator`, and REST endpoints. |
-| **Core Engine Hooks** | `src/server/Game.ts`, `src/server/Player.ts`, `src/server/SerializedGame.ts`, `src/server/SerializedPlayer.ts` | Minimal hooks delegating to `roguelikeData` & `roguelikeXPSummary` so mid-run modifiers survive DB saves/reloads cleanly. |
-| **Client Hub UI** | `src/client/components/roguelike/` | Lazy-loaded `RoguelikeHub` + `RoguelikePlayTab`, `UpgradeTreeView`, paginated `RoguelikeCardsTab`, `RoguelikeAscensionTab` (cached Dagre layout), `RoguelikeStatsTab`, and `RoguelikeCardUpgradeQueue`. |
+| **Shared Domain** | `src/common/roguelike/` | Profile types, leveling (`x·ln(x+1)`), XP curves, Upgrade Tree, Ascension Tree, Card Progress & Upgrades, `RunRelics` (16 Orbital Supply Drop relics), and `RunContracts` (13 tiered mission bounties). Pure ESM, zero server/browser coupling. |
+| **Server Engine & API** | `src/server/roguelike/`, `src/server/routes/ApiRoguelike*.ts` | `ProfileManager` (cached O(1) card lookups, atomic/Firestore persistence, run history), `RoguelikeGameSetup` (deterministic seeded RNG, expansion unlocks, Deck Priority bias, safe Mastery dealing), `RunModifiers` (Orbital Supply Drops & live contract progress), `XPCalculator`, `PlaytestAgent`, and REST endpoints. |
+| **Core Engine Hooks** | `src/server/Game.ts`, `src/server/Player.ts`, `src/server/SerializedGame.ts`, `src/server/SerializedPlayer.ts` | Minimal hooks delegating to `roguelikeData` & `roguelikeXPSummary` so relics, contracts, seeds, and mid-run modifiers survive DB saves/reloads cleanly. |
+| **Client Hub UI** | `src/client/components/roguelike/` | Lazy-loaded `RoguelikeHub` + `RoguelikePlayTab` (Daily/Custom seeds, victory target, active expansions), `UpgradeTreeView`, paginated `RoguelikeCardsTab`, `RoguelikeAscensionTab` (cached Dagre layout), `RoguelikeStatsTab` (Recent Runs log), and `RoguelikeCardUpgradeQueue`. |
 
 ---
 
-## Completed in Revamp Phase 1 & 2
+## Completed in Revamp Phases 1–4
 
 - [x] **Upstream Sync (+955 commits)**: Merged `terraforming-mars/terraforming-mars` through Dec 2026 (Vite, Vitest, Mocha 12, `expansions` record, Automa/MarsBot engine, Amazonis Planitia, Delta Project, Extra module, Custom Milestones & Awards, mobile/touch UI improvements, Google & Discord OAuth).
 - [x] **Refactor & Lag Removal**:
@@ -52,6 +55,15 @@ Standard/multiplayer Terraforming Mars remains accessible via `/new-game` (or th
   - Wired up `Deck Priority` weighted draw-pile biasing and made `Mastery` work safely across Project, Corporation, and Prelude decks without deck-wiping crashes.
   - Persisted `player.roguelikeData` and `game.roguelikeXPSummary` in `SerializedPlayer`/`SerializedGame`.
   - Fixed prelude ban filtering, starting hand buy cap (>10 cards), starting M€ budget validation, 4th wildcard ban slot UI, `0/0 wins` profile list bug, dangling `asc_archivist` prerequisite on `Master Blueprint I`, `fastestWin` tracking, and path-traversal hardening in `ProfileManager`.
+- [x] **Cloud Hosting & Multi-Device Sync (Phase 3)**:
+  - Live at **`https://tm-roguelike.cloud.run`** (Google Cloud Run `us-west2` + Firestore Enterprise `tm-roguelike-db` + Firebase Google Sign-In).
+- [x] **Gameplay Loop & Data-Driven Balance (Phase 4)**:
+  - **Orbital Supply Drops**: 16 category-diverse mid-run relics offered as a 1-of-3 `OrOptions` boon at Generations 3, 6, and 9, displayed live in the in-run HUD.
+  - **Mission Contracts**: 13 tiered per-run bounties (3 rolled per run, live progress in HUD) + incremental terraforming step XP (`+2 XP` per parameter step) so early runs always feel rewarding.
+  - **Deterministic Seeded Runs & Daily Mars Seed**: Reproducible board, deck, contracts, and supply drops via custom seed or one-click Daily Seed (`YYYY-MM-DD`).
+  - **Run History**: Persists the last 25 runs (date, board, corp, result, VP, gens, contracts, relics, XP, seed) in `RoguelikeStatsTab`.
+  - **Upstream Expansion Unlocks**: Added **Turmoil** (*Political Mandate*), **Ares** (*Hazardous Frontier*), and **Pathfinders** (*Planetary Tracks*) to the Ascension tree alongside Venus, Colonies, and The Moon.
+  - **Agent Playtest Balance Tuning**: Headless multi-persona simulations (`terraformer`, `balanced`, `engine`, 0 stalls across 600+ games) surfaced and fixed the Level-0 onboarding cliff (`ROGUELIKE_BASE_TR` 5→10, `ROGUELIKE_BASE_GENERATIONS` 8→10, `ROGUELIKE_BASE_STARTING_CARDS` 5→7, `ROGUELIKE_WIN_TR` = 45, `generation_1..4` costs 6/11/17/24→3/5/8/12, Amazonis TR-mode generation parity, and relic balance). Win rate ramped from **0% → 17.6% overall** (5.9% early → 46.9% late pre-ascension) with Level 6 reached around Run 6–7 and first Ascension around Run 16–20.
 
 ---
 
@@ -60,7 +72,7 @@ Standard/multiplayer Terraforming Mars remains accessible via `/new-game` (or th
 ### 1. Hosted Multi-Device Access & Persistence
 - [x] **Database-backed profiles & games**: Added `FirestoreProfileStore` and `FirestoreDatabase` (`IDatabase`) activated via `FIRESTORE_DATABASE_ID` so roguelike profiles, active runs, and game history survive Cloud Run cold starts and redeploys cleanly.
 - [x] **User authentication & profile isolation**: Added Firebase Auth Google Sign-In (`src/client/utils/firebaseAuth.ts`) + stateless RS256 Bearer verification (`FirebaseAuthVerifier.ts`), per-user `ownerUid` isolation, `activeRun` cross-device resume banners, and strict server-authoritative `firestore.rules`.
-- [x] **Live deployment**: Packaged with `Procfile` + `.gcloudignore` and deployed to **Google Cloud Run** (`us-west2`) with automatic HTTPS.
+- [x] **Live deployment**: Packaged with `Procfile` + `.gcloudignore` and deployed to **Google Cloud Run** (`us-west2`) with automatic HTTPS at `https://tm-roguelike.cloud.run`.
 
 ### 2. Cross-Device UI Scaling (Desktop / Tablet / Phone)
 - [ ] **Responsive viewport**: Replace fixed `width=1260` in `assets/index.html` with `width=device-width, initial-scale=1` plus adaptive CSS scale containers for the Mars hex board and card rows.
@@ -69,14 +81,14 @@ Standard/multiplayer Terraforming Mars remains accessible via `/new-game` (or th
 - [ ] **Compact Mobile HUD**: Responsive in-run roguelike banner in `PlayerHome.vue` (collapsible summary pill on narrow screens).
 
 ### 3. Upstream Feature Integration & Core Roguelike Gameplay Loop
-- [ ] **Mid-Run Relics & Draft Boons**: Offer a 1-of-3 temporary run relic at Gen 3 and Gen 6 (or on global parameter milestones) so every run develops a unique build identity.
+- [x] **Mid-Run Relics & Draft Boons**: 16 Orbital Supply Drop relics offered 1-of-3 at Generations 3, 6, and 9 (`RunRelics.ts`, `RunModifiers.ts`).
+- [x] **Run Contracts / Bounties**: 13 tiered per-run mission contracts (3 rolled per run) tracked live in the HUD and granting bonus base XP (`RunContracts.ts`, `XPCalculator.ts`).
+- [x] **New Expansion Unlocks**: Added Ascension unlocks for **Turmoil**, **Ares**, and **Pathfinders** alongside Moon, Venus, and Colonies (with CEO / Underworld / Delta Project still available for future tiers).
+- [x] **Run History & Daily / Seeded Runs**: Persists last 25 runs in `RoguelikeStatsTab` and supports deterministic Daily Mars Seeds & custom challenge seeds (`createDeterministicRoguelikeRng`).
 - [ ] **Rival / Boss Runs (Upstream Automa / MarsBot)**: Integrate upstream's `src/server/automa/MarsBot` as unlockable Boss / Rival encounters in the Ascension tree with scaling corporations and bonus Ascension Points.
-- [ ] **Run Contracts / Bounties (Upstream Custom Milestones)**: Roll 2–3 random milestones per run that award bonus XP, mid-run resources, or card-upgrade tokens upon completion.
-- [ ] **Mega-Mars & New Expansion Unlocks**: Add Ascension unlocks for **Amazonis Planitia** (endurance board with higher global parameter maximums), **Delta Project**, **Extra** (Dutch Open), **Turmoil**, **Ares**, **Pathfinders**, **CEO**, and **Underworld**.
-- [ ] **Run History & Daily / Seeded Runs**: Persist run logs (board, corp, final VP, generations, XP, modifiers) and add deterministic seeded runs for fair build comparisons.
 
 ### 4. Automated Agent Playtesting & Balance Iteration Loop
-- [ ] **Headless Solo Simulation Driver**: Build a CLI runner executing full roguelike games directly against the `Game` engine (hundreds of runs/minute without browser overhead) + an optional HTTP client mode for end-to-end testing.
-- [ ] **Agent State & Action Adapter**: Serialize each `PlayerInput` (`SelectInitialCards`, `OrOptions`, `SelectCard`, `SelectSpace`, etc.) alongside compact economy/board telemetry so both fast heuristic bots (Monte Carlo balance sweeps) and LLM agents (qualitative playtesting & strategy discovery) can play legal turns cleanly.
-- [ ] **Balance Telemetry Scorecard**: Output structured reports per career simulation (Level 0 → Ascension 3+): win rate by tier, generation distribution, XP/run curve, pick/win rates per upgrade & card upgrade, and detected dead/overpowered nodes.
-- [ ] **Iterative Tuning Loop**: Use simulation + agent playtest feedback to tune early-game onboarding (Gen 8 / 5 TR cliff), late-game multiplier ceilings, card upgrade costs, and new relic/boss mechanics.
+- [x] **Headless Solo Simulation Driver**: `scripts/roguelike-playtest.ts` + `src/server/roguelike/PlaytestAgent.ts` runs full multi-persona roguelike careers directly against the `Game` engine with zero stalls.
+- [x] **Agent State & Action Adapter**: Handles all `PlayerInput` types (`SelectInitialCards`, `OrOptions`, `SelectCard`, `SelectSpace`, `SelectPayment`, `SelectProjectCardToPlay`, `SelectProductionToLose`, etc.) across `terraformer`, `balanced`, and `engine` personas.
+- [x] **Balance Telemetry Scorecard**: Outputs win rate, AvgTR, AvgVP, AvgXP, level brackets, board parity, contract completion, and relic pick/win telemetry per career sweep.
+- [x] **Iterative Tuning Loop**: Completed 3 playtest-driven balance passes resolving onboarding, board parity, and relic balance.

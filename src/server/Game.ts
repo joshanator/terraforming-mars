@@ -93,6 +93,9 @@ import {ICard} from './cards/ICard';
 import {generateGameName} from './GameName';
 import {XPCalculator} from './roguelike/XPCalculator';
 import {applyRoguelikeStartingBonuses, drawRoguelikeInitialCards, getRoguelikeCardDealCount, getRoguelikeCorporationCount, getRoguelikePreludeConfig, getRoguelikeLastGeneration, getBannedCards} from './roguelike/RoguelikeGameSetup';
+import {maybeQueueSupplyDrop} from './roguelike/RunModifiers';
+import {rollRunContracts} from '../common/roguelike/RunContracts';
+import {ROGUELIKE_WIN_TR} from '../common/roguelike/constants';
 import {RunXPSummary} from '../common/roguelike/XPReward';
 import {byKey} from '@/common/utils/Ordering';
 import {sanitizeEscapeVelocityOptions} from '@/common/game/escapeVelocity';
@@ -342,6 +345,9 @@ export class Game implements IGame, Logger {
       // Single player game player starts with 14TR (roguelike uses ROGUELIKE_BASE_TR)
       if (gameOptions.roguelikeProfileId) {
         applyRoguelikeStartingBonuses(players[0], gameOptions);
+        if (players[0].roguelikeData) {
+          players[0].roguelikeData.contracts = rollRunContracts((max) => rng.nextInt(max));
+        }
       } else {
         players[0].setTerraformRating(14);
       }
@@ -694,7 +700,8 @@ export class Game implements IGame, Logger {
   public isSoloModeWin(): boolean {
     // Solo TR victory condition
     if (this.gameOptions.soloTR) {
-      return this.players[0].terraformRating >= 63;
+      const targetTR = this.gameOptions.roguelikeProfileId ? ROGUELIKE_WIN_TR : 63;
+      return this.players[0].terraformRating >= targetTR;
     }
 
     // Complete terraforming victory condition.
@@ -1123,6 +1130,7 @@ export class Game implements IGame, Logger {
   }
 
   public playerIsFinishedWithResearchPhase(player: IPlayer): void {
+    maybeQueueSupplyDrop(this);
     this.deferredActions.runAllFor(player, () => {
       this.researchedPlayers.add(player.id);
       if (this.researchedPlayers.size === this.players.length) {

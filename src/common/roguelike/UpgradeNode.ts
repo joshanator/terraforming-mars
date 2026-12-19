@@ -1195,14 +1195,14 @@ export const UPGRADE_TREE: ReadonlyArray<UpgradeNode> = [
 
   // ── Terraforming (run length) ───────────────────────────────────────────
 
-  // Extended Mandate — +1 generation per level (4 levels, massive cost)
+  // Extended Mandate — +1 generation per level (4 levels)
   {
     id: 'generation_1',
     name: 'Extended Mandate I',
     displayName: 'Extended Mandate',
     description: '+1 generation',
     category: UpgradeCategory.TERRAFORMING,
-    cost: 6,
+    cost: 3,
     prerequisites: [],
     bonusType: UpgradeBonusType.GENERATION,
     bonusValue: 1,
@@ -1215,7 +1215,7 @@ export const UPGRADE_TREE: ReadonlyArray<UpgradeNode> = [
     name: 'Extended Mandate II',
     description: '+1 generation',
     category: UpgradeCategory.TERRAFORMING,
-    cost: 11,
+    cost: 5,
     prerequisites: ['generation_1'],
     bonusType: UpgradeBonusType.GENERATION,
     bonusValue: 1,
@@ -1228,7 +1228,7 @@ export const UPGRADE_TREE: ReadonlyArray<UpgradeNode> = [
     name: 'Extended Mandate III',
     description: '+1 generation',
     category: UpgradeCategory.TERRAFORMING,
-    cost: 17,
+    cost: 8,
     prerequisites: ['generation_2'],
     bonusType: UpgradeBonusType.GENERATION,
     bonusValue: 1,
@@ -1241,7 +1241,7 @@ export const UPGRADE_TREE: ReadonlyArray<UpgradeNode> = [
     name: 'Extended Mandate IV',
     description: '+1 generation',
     category: UpgradeCategory.TERRAFORMING,
-    cost: 24,
+    cost: 12,
     prerequisites: ['generation_3'],
     bonusType: UpgradeBonusType.GENERATION,
     bonusValue: 1,

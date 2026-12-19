@@ -4,14 +4,28 @@
       <div>
         <h3 class="roguelike-play__title">Start a Run</h3>
         <p class="roguelike-play__subtitle">
-          Solo roguelike on a random board. Your upgrades, card progress, and bans apply to this run.
+          Solo roguelike on a random board with Orbital Supply Drops (Gen 3/6/9) and 3 Mission Contracts.
         </p>
         <p class="roguelike-play__meta">
           {{ upgradesUnlocked }} upgrade{{ upgradesUnlocked === 1 ? '' : 's' }} unlocked
           · {{ ascensionNodesUnlocked }} ascension node{{ ascensionNodesUnlocked === 1 ? '' : 's' }}
         </p>
+        <div class="roguelike-play__seed-row">
+          <input
+            v-model="runSeed"
+            class="roguelike-play__seed-input"
+            placeholder="Optional seed (blank = random)"
+            maxlength="48"
+          >
+          <button type="button" class="roguelike-play__seed-btn" @click="applyDailySeed">
+            📅 Daily Seed
+          </button>
+          <button v-if="runSeed" type="button" class="roguelike-play__seed-clear" @click="runSeed = ''">
+            Clear
+          </button>
+        </div>
       </div>
-      <button type="button" class="roguelike-play__start" @click="$emit('start')">
+      <button type="button" class="roguelike-play__start" @click="$emit('start', runSeed.trim() || undefined)">
         Start Roguelike Run
       </button>
     </div>
@@ -27,6 +41,10 @@
           <div class="roguelike-play__highlight">
             <span class="roguelike-play__highlight-label">Game length</span>
             <strong>{{ settings.totalGenerations }} generations</strong>
+          </div>
+          <div class="roguelike-play__highlight">
+            <span class="roguelike-play__highlight-label">Victory goal</span>
+            <strong>{{ winTRTarget }} TR</strong>
           </div>
           <div v-if="xpMultiplier > 1" :style="bonusStyle(1)">
             XP multiplier: x{{ xpMultiplier.toFixed(1) }}
@@ -136,6 +154,7 @@
 <script lang="ts">
 import {defineComponent, PropType} from 'vue';
 import {ComputedUpgradeBonuses} from '@/common/roguelike/UpgradeTreeState';
+import {ROGUELIKE_WIN_TR} from '@/common/roguelike/constants';
 
 type PlaySettings = {
   totalGenerations: number;
@@ -157,6 +176,9 @@ type PlaySettings = {
       moonExpansionUnlocked: boolean;
       venusExpansionUnlocked: boolean;
       coloniesExpansionUnlocked: boolean;
+      turmoilExpansionUnlocked?: boolean;
+      aresExpansionUnlocked?: boolean;
+      pathfindersExpansionUnlocked?: boolean;
     };
   };
 };
@@ -190,6 +212,12 @@ export default defineComponent({
     },
   },
   emits: ['start'],
+  data() {
+    return {
+      runSeed: '',
+      winTRTarget: ROGUELIKE_WIN_TR,
+    };
+  },
   computed: {
     bonuses(): ComputedUpgradeBonuses {
       return this.settings?.upgradeBonuses ?? {
@@ -278,10 +306,23 @@ export default defineComponent({
       if (effects.coloniesExpansionUnlocked) {
         expansions.push('Colonies');
       }
+      if (effects.turmoilExpansionUnlocked) {
+        expansions.push('Turmoil');
+      }
+      if (effects.aresExpansionUnlocked) {
+        expansions.push('Ares');
+      }
+      if (effects.pathfindersExpansionUnlocked) {
+        expansions.push('Pathfinders');
+      }
       return expansions;
     },
   },
   methods: {
+    applyDailySeed(): void {
+      const today = new Date().toISOString().slice(0, 10);
+      this.runSeed = `MARS-${today}`;
+    },
     formatDelta(value: number): string {
       if (value > 0) {
         return '+' + value;
@@ -304,6 +345,40 @@ export default defineComponent({
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+.roguelike-play__seed-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  align-items: center;
+}
+
+.roguelike-play__seed-input {
+  padding: 6px 10px;
+  border-radius: 4px;
+  border: 1px solid #555;
+  background: #141428;
+  color: #fff;
+  font-size: 13px;
+  width: 220px;
+  max-width: 100%;
+}
+
+.roguelike-play__seed-btn,
+.roguelike-play__seed-clear {
+  padding: 6px 10px;
+  border-radius: 4px;
+  border: 1px solid #666;
+  background: #2b2b48;
+  color: #ffd580;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.roguelike-play__seed-clear {
+  color: #bbb;
 }
 
 .roguelike-play__hero {

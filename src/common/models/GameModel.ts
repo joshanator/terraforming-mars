@@ -14,6 +14,7 @@ import {ColonyName} from '../colonies/ColonyName';
 import {GlobalParameter} from '../GlobalParameter';
 import {Tag} from '../cards/Tag';
 import {RunXPSummary} from '../roguelike/XPReward';
+import {RunContractProgress} from '../roguelike/RunContracts';
 
 // Active roguelike run bonuses, shown in-game. Computed server-side so it
 // stays in sync with the values actually applied to the game.
@@ -43,6 +44,10 @@ export type RoguelikeBonusesModel = {
   xpMultiplier: number;
   startingUpgradePoints: number;
   masteredCount: number;
+  winTRTarget?: number;
+  chosenRelics?: Array<{id: string; name: string; description: string}>;
+  contracts?: RunContractProgress[];
+  seed?: string;
 };
 
 // Per-card roguelike progression info, keyed by card name. Used to render

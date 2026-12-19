@@ -8,6 +8,8 @@ import {
   getEarnedAscensionPoints,
   getHighestAscensionRecordXPMultiplier,
 } from './AscensionPoints';
+import {RunRelicId} from './RunRelics';
+import {RunContractId} from './RunContracts';
 
 /**
  * Player's persistent roguelike progression profile.
@@ -16,6 +18,9 @@ import {
 
 /** Current profile schema version for migrations */
 export const PROFILE_VERSION = 10;
+
+/** Maximum number of recent runs retained in profile.runHistory */
+export const MAX_RUN_HISTORY = 25;
 
 /** Per-run roguelike bonuses persisted on the Player so mid-run reloads keep modifiers intact. */
 export interface RoguelikePlayerData {
@@ -33,6 +38,34 @@ export interface RoguelikePlayerData {
   productionEnergyBonus: number;
   productionHeatBonus: number;
   cardCostIncrease: number;
+  /** Relics claimed during Orbital Supply Drops this run */
+  chosenRelics?: RunRelicId[];
+  /** Generation numbers where a Supply Drop has already been queued */
+  supplyDropGensTriggered?: number[];
+  /** Mission contracts rolled for this run */
+  contracts?: RunContractId[];
+  /** Mission contracts completed by end of run */
+  completedContracts?: RunContractId[];
+  /** Optional deterministic run seed label */
+  seed?: string;
+}
+
+/** Summary record of a completed roguelike run stored in profile.runHistory */
+export interface RunHistoryEntry {
+  timestamp: number;
+  boardName: string;
+  corporationName: string;
+  won: boolean;
+  aborted: boolean;
+  finalVP: number;
+  generations: number;
+  cardsPlayed: number;
+  tilesPlaced: number;
+  xpEarned: number;
+  relics: RunRelicId[];
+  contractsCompleted: number;
+  contractsTotal: number;
+  seed?: string;
 }
 
 /** Lifetime statistics for the profile */
@@ -124,6 +157,8 @@ export interface RoguelikeProfile {
   highestAscensionPointsRecord?: number;
   /** Optional active run metadata for cross-device resume */
   activeRun?: RoguelikeActiveRun;
+  /** Recent completed runs (newest first, capped at MAX_RUN_HISTORY) */
+  runHistory?: RunHistoryEntry[];
   /** Timestamp of profile creation */
   createdAt: number;
   /** Timestamp of last update */

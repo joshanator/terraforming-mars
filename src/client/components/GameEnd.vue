@@ -71,6 +71,16 @@
               </td>
               <td style="padding: 4px 0 4px 8px; text-align: right;"><strong>{{ roguelikeXP?.parameterBonusXP }}</strong></td>
             </tr>
+            <tr v-if="(roguelikeXP?.parameterStepsXP ?? 0) > 0">
+              <td style="padding: 4px 8px 4px 0;">Terraforming Progress</td>
+              <td style="padding: 4px 8px;">{{ runStats?.globalParameterSteps ?? 0 }} steps</td>
+              <td style="padding: 4px 0 4px 8px; text-align: right;"><strong>{{ roguelikeXP?.parameterStepsXP }}</strong></td>
+            </tr>
+            <tr v-if="(runStats?.contractsTotal ?? 0) > 0">
+              <td style="padding: 4px 8px 4px 0;">Mission Contracts</td>
+              <td style="padding: 4px 8px;">{{ runStats?.contractsCompleted ?? 0 }} / {{ runStats?.contractsTotal ?? 0 }} completed</td>
+              <td style="padding: 4px 0 4px 8px; text-align: right;"><strong>{{ roguelikeXP?.contractBonusXP ?? 0 }}</strong></td>
+            </tr>
           </tbody>
         </table>
 

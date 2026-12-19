@@ -5,6 +5,7 @@
     <div v-if="game.roguelikeBonuses" style="margin: 6px auto; max-width: 1200px; padding: 8px 14px; background: rgba(244,164,96,0.1); border: 1px solid #f4a460; border-radius: 6px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 13px; color: #eee;">
       <span style="color: #f4a460; font-weight: bold;">Roguelike Run</span>
       <span title="Total generations this run">{{ game.roguelikeBonuses.totalGenerations }} gens</span>
+      <span v-if="game.roguelikeBonuses.winTRTarget" style="color: #ffd580; font-weight: 600;" title="Reach this TR by the end of the final generation to win">Goal: {{ game.roguelikeBonuses.winTRTarget }} TR</span>
       <span :style="rogueColor(game.roguelikeBonuses.netTRBonus)" title="Starting TR">TR {{ game.roguelikeBonuses.startingTR }}</span>
       <span :style="rogueColor(game.roguelikeBonuses.netMCBonus)" title="Starting M€ adjustment">M€ {{ delta(game.roguelikeBonuses.netMCBonus) }}</span>
       <span v-if="game.roguelikeBonuses.startingSteelBonus > 0" :style="rogueColor(game.roguelikeBonuses.startingSteelBonus)">Steel +{{ game.roguelikeBonuses.startingSteelBonus }}</span>
@@ -25,6 +26,7 @@
       <span v-if="game.roguelikeBonuses.masteredCount > 0" :style="rogueColor(1)" title="Mastered cards guaranteed in starting hand">{{ game.roguelikeBonuses.masteredCount }} mastered</span>
       <span v-if="game.roguelikeBonuses.xpMultiplier > 1" style="color: #8cf;" title="XP multiplier from ascension">x{{ game.roguelikeBonuses.xpMultiplier.toFixed(1) }} XP</span>
       <span v-if="game.roguelikeBonuses.startingUpgradePoints > 0" style="color: #8cf;" title="Bonus upgrade points at the start of each ascension cycle">+{{ game.roguelikeBonuses.startingUpgradePoints }} cycle pt{{ game.roguelikeBonuses.startingUpgradePoints === 1 ? '' : 's' }}</span>
+      <span v-if="game.roguelikeBonuses.seed" style="color: #ffd580; font-size: 12px;" title="Deterministic run seed">Seed: {{ game.roguelikeBonuses.seed }}</span>
       <button
         v-if="game.phase !== 'end'"
         @click="abortRoguelikeRun"
@@ -32,6 +34,30 @@
         style="margin-left: auto; padding: 4px 10px; font-size: 12px; background: rgba(170,68,68,0.85); color: #fff; border: 1px solid #c66; border-radius: 4px; cursor: pointer;">
         Abort Run
       </button>
+      <div
+        v-if="game.roguelikeBonuses.chosenRelics && game.roguelikeBonuses.chosenRelics.length > 0"
+        style="flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 6px; border-top: 1px solid rgba(244,164,96,0.25);">
+        <span style="color: #f4a460; font-weight: bold; font-size: 12px;">Relics:</span>
+        <span
+          v-for="relic in game.roguelikeBonuses.chosenRelics"
+          :key="relic.id"
+          :title="relic.description"
+          style="padding: 2px 8px; background: rgba(244,164,96,0.18); border: 1px solid rgba(244,164,96,0.5); border-radius: 999px; font-size: 12px; color: #ffe2b8;">
+          ✦ {{ relic.name }}
+        </span>
+      </div>
+      <div
+        v-if="game.roguelikeBonuses.contracts && game.roguelikeBonuses.contracts.length > 0"
+        style="flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 6px; border-top: 1px solid rgba(244,164,96,0.25);">
+        <span style="color: #8cf; font-weight: bold; font-size: 12px;">Contracts:</span>
+        <span
+          v-for="contract in game.roguelikeBonuses.contracts"
+          :key="contract.id"
+          :title="contract.description + ' (+' + contract.xpBonus + ' XP)'"
+          :style="contract.completed ? 'padding: 2px 8px; background: rgba(80,200,120,0.22); border: 1px solid #6d6; border-radius: 999px; font-size: 12px; color: #b8ffbe;' : 'padding: 2px 8px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.2); border-radius: 999px; font-size: 12px; color: #ddd;'">
+          {{ contract.completed ? '✓' : '○' }} {{ contract.name }} ({{ contract.current }}/{{ contract.target }}) +{{ contract.xpBonus }} XP
+        </span>
+      </div>
     </div>
 
     <div v-if="game.phase === 'end'">

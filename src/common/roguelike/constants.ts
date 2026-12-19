@@ -1,8 +1,11 @@
 /** Base starting TR for a roguelike solo run before upgrade/ascension bonuses. */
-export const ROGUELIKE_BASE_TR = 5;
+export const ROGUELIKE_BASE_TR = 10;
+
+/** Target TR required to win a roguelike solo run (calibrated via multi-persona playtesting for 10-14 gen pacing). */
+export const ROGUELIKE_WIN_TR = 45;
 
 /** Base starting project cards to choose from before upgrade/ascension bonuses. */
-export const ROGUELIKE_BASE_STARTING_CARDS = 5;
+export const ROGUELIKE_BASE_STARTING_CARDS = 7;
 
 /** Max extra prelude options from the upgrade tree (beyond prelude slots). */
 export const ROGUELIKE_MAX_UPGRADE_PRELUDE_CHOICES = 6;

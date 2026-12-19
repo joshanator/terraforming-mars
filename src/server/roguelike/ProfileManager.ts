@@ -3,6 +3,8 @@ import * as path from 'path';
 import {
   RoguelikeProfile,
   RoguelikeActiveRun,
+  RunHistoryEntry,
+  MAX_RUN_HISTORY,
   ProfileStats,
   createProfile,
   createProfileStats,
@@ -17,6 +19,7 @@ import {
   isAscensionTreeAvailable,
   PROFILE_VERSION,
 } from '../../common/roguelike/Profile';
+import {RunRelicId} from '../../common/roguelike/RunRelics';
 import {getEarnedAscensionPoints} from '../../common/roguelike/AscensionPoints';
 import {createUpgradeTreeState} from '../../common/roguelike/UpgradeTreeState';
 import {RunStats} from '../../common/roguelike/XPReward';
@@ -546,6 +549,25 @@ export class ProfileManager {
     ProfileManager.recordRunInStats(profile.stats, rewards.runStats);
     ProfileManager.recordRunInStats(profile.ascensionStats, rewards.runStats);
     profile.activeRun = undefined;
+
+    const historyEntry: RunHistoryEntry = {
+      timestamp: Date.now(),
+      boardName: rewards.runStats.boardName ?? 'Unknown',
+      corporationName: rewards.runStats.corporationName ?? 'None',
+      won: rewards.runStats.won,
+      aborted: rewards.runStats.aborted ?? false,
+      finalVP: rewards.runStats.finalVP,
+      generations: rewards.runStats.generations ?? 0,
+      cardsPlayed: rewards.runStats.cardsPlayed,
+      tilesPlaced: rewards.runStats.tilesPlaced,
+      xpEarned: rewards.profileXP.total,
+      relics: (rewards.runStats.relicsChosen ?? []) as RunRelicId[],
+      contractsCompleted: rewards.runStats.contractsCompleted ?? 0,
+      contractsTotal: rewards.runStats.contractsTotal ?? 0,
+      seed: rewards.runStats.seed,
+    };
+    const history = [historyEntry, ...(profile.runHistory ?? [])];
+    profile.runHistory = history.slice(0, MAX_RUN_HISTORY);
 
     this.saveProfile(profile);
     return profile;

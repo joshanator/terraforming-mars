@@ -284,6 +284,9 @@ interface PlaySettingsModel {
       moonExpansionUnlocked: boolean;
       venusExpansionUnlocked: boolean;
       coloniesExpansionUnlocked: boolean;
+      turmoilExpansionUnlocked?: boolean;
+      aresExpansionUnlocked?: boolean;
+      pathfindersExpansionUnlocked?: boolean;
     };
   };
 }
@@ -709,7 +712,7 @@ export default defineComponent({
         this.showNotice(`Failed to ${action} card.`);
       }
     },
-    async startRun(): Promise<void> {
+    async startRun(seed?: string): Promise<void> {
       if (!this.selectedProfile) {
         return;
       }
@@ -717,7 +720,7 @@ export default defineComponent({
         const res = await roguelikeFetch('/api/roguelike/start', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({profileId: this.selectedProfile.id}),
+          body: JSON.stringify({profileId: this.selectedProfile.id, seed}),
         });
         if (res.ok) {
           const {url} = await res.json();
