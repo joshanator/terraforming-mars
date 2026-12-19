@@ -9,29 +9,33 @@
             <div class="game-end-solo-img">
               <img src="assets/solo_win.png">
             </div>
-            <div class="game-end-notice">
-              <span v-i18n>But it isn't the reason to stop making Mars better.</span>
-            </div>
-            <ul class="game_end_list">
-              <li v-i18n>Try to win with expansions enabled</li>
-              <li v-i18n>Try to win before the last generation</li>
-              <li><span v-i18n>Can you get</span> {{ participant.players[0].victoryPointsBreakdown.total + 10 }}<span v-i18n>+ Victory Points?</span></li>
-            </ul>
+            <template v-if="!game.roguelikeXPSummary">
+              <div class="game-end-notice">
+                <span v-i18n>But it isn't the reason to stop making Mars better.</span>
+              </div>
+              <ul class="game_end_list">
+                <li v-i18n>Try to win with expansions enabled</li>
+                <li v-i18n>Try to win before the last generation</li>
+                <li><span v-i18n>Can you get</span> {{ participant.players[0].victoryPointsBreakdown.total + 10 }}<span v-i18n>+ Victory Points?</span></li>
+              </ul>
+            </template>
           </div>
         </div>
         <div v-else>
           <div class="game-end-fail">
             <h2 v-i18n>Sorry, you lose.</h2>
-            <div class="game-end-notice">
-              <span v-i18n>Next time you will get more luck!</span><br>
-              <span v-i18n>Also, take into account these small hints to win:</span>
-            </div>
-            <ul class="game_end_list" v-i18n>
-              <li>Concentrate more on Global parameters, not on Victory Points</li>
-              <li>Don't be greedy with card selection</li>
-              <li>Try to increase heat production, not Megacredits</li>
-              <li>Try starting with the Beginner corporation</li>
-            </ul>
+            <template v-if="!game.roguelikeXPSummary">
+              <div class="game-end-notice">
+                <span v-i18n>Next time you will get more luck!</span><br>
+                <span v-i18n>Also, take into account these small hints to win:</span>
+              </div>
+              <ul class="game_end_list" v-i18n>
+                <li>Concentrate more on Global parameters, not on Victory Points</li>
+                <li>Don't be greedy with card selection</li>
+                <li>Try to increase heat production, not Megacredits</li>
+                <li>Try starting with the Beginner corporation</li>
+              </ul>
+            </template>
           </div>
         </div>
       </div>
@@ -160,7 +164,7 @@
           </template>
         </div>
       </div>
-      <div v-if="!isSoloGame || game.isSoloModeWin" class="game-end-winner-announcement">
+      <div v-if="!isSoloGame" class="game-end-winner-announcement">
         <span v-for="p in winners" :key="p.color"><span :class="'log-player ' + getEndGamePlayerRowColorClass(p.color)">{{ p.name }}</span></span> <span v-i18n>won!</span>
       </div>
       <div class="game_end_victory_points">
@@ -170,8 +174,8 @@
             <tr v-i18n>
               <th><div class="card-delegate"></div></th>
               <th><div class="tr"></div></th>
-              <th><div class="m-and-a tooltip tooltip-top" :data-tooltip="$t('Milestones points')">M</div></th>
-              <th><div class="m-and-a tooltip tooltip-top" :data-tooltip="$t('Awards points')">A</div></th>
+              <th v-if="!isSoloGame"><div class="m-and-a tooltip tooltip-top" :data-tooltip="$t('Milestones points')">M</div></th>
+              <th v-if="!isSoloGame"><div class="m-and-a tooltip tooltip-top" :data-tooltip="$t('Awards points')">A</div></th>
               <th><div class="table-forest-tile"></div></th>
               <th><div class="table-city-tile"></div></th>
               <th v-if="game.moon !== undefined"><div class="table-moon-road-tile"></div></th>
@@ -195,8 +199,8 @@
                 </div>
               </td>
               <td>{{ p.victoryPointsBreakdown.terraformRating }}</td>
-              <td>{{ p.victoryPointsBreakdown.milestones }}</td>
-              <td>{{ p.victoryPointsBreakdown.awards }}</td>
+              <td v-if="!isSoloGame">{{ p.victoryPointsBreakdown.milestones }}</td>
+              <td v-if="!isSoloGame">{{ p.victoryPointsBreakdown.awards }}</td>
               <td>{{ p.victoryPointsBreakdown.greenery }}</td>
               <td>{{ p.victoryPointsBreakdown.city }}</td>
               <td v-if="game.moon !== undefined">{{ p.victoryPointsBreakdown.moonRoads }}</td>

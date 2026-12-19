@@ -14,7 +14,7 @@
       <GlobalParameterValue v-if="gameOptions.expansions.venus" :param="globalParameter.VENUS" :value="venus" :boardName="gameOptions.boardName" />
       <MoonGlobalParameterValue v-if="moonData" :moonData="moonData" />
     </div>
-    <div class="sidebar-item preferences-player" :title="$t('Player Color Cube')">
+    <div v-if="playerNumber > 1" class="sidebar-item preferences-player" :title="$t('Player Color Cube')">
       <div class="preferences-player-inner" :class="[`player-bg-color-${playerColor}`, {active: isAnimated}]"></div>
     </div>
 
@@ -57,7 +57,7 @@
       </div>
     </a>
 
-    <PreferencesIcon />
+    <PreferencesIcon :isSolo="playerNumber === 1" />
   </div>
 </template>
 

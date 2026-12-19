@@ -1,6 +1,6 @@
 <template>
   <div class="preferences-panel" :data="syncPreferences()">
-    <div class="preferences-panel-item">
+    <div v-if="!isSolo" class="preferences-panel-item">
       <label class="form-switch">
         <input type="checkbox" @change="updatePreferences" v-model="prefs.hide_awards_and_milestones" data-test="hide_awards_and_milestones">
         <i class="form-icon"></i> <span v-i18n>Hide awards and milestones</span>
@@ -42,7 +42,7 @@
         <i class="form-icon"></i> <span v-i18n>Enable sounds</span>
       </label>
     </div>
-    <div class="preferences-panel-item">
+    <div v-if="!isSolo" class="preferences-panel-item">
       <label class="form-switch">
         <input type="checkbox" @change="updatePreferences" v-model="prefs.hide_animated_sidebar" data-test="hide_animated_sidebar">
         <i class="form-icon"></i> <span v-i18n>Hide sidebar notification</span>
@@ -63,7 +63,7 @@
       </label>
     </div>
 
-    <div class="preferences-panel-item">
+    <div v-if="!isSolo" class="preferences-panel-item">
       <label class="form-switch">
         <input type="checkbox" @change="updatePreferences" v-model="prefs.symbol_overlay" data-test="symbol_overlay">
         <i class="form-icon"></i>
@@ -72,7 +72,7 @@
       </label>
     </div>
 
-    <div class="preferences-panel-item">
+    <div v-if="!isSolo" class="preferences-panel-item">
       <label class="form-switch">
         <input type="checkbox" @change="updatePreferences" v-model="prefs.animated_title" data-test="animated_title">
         <i class="form-icon"></i>
@@ -124,6 +124,10 @@ export default defineComponent({
     preferencesManager: {
       type: Object as () => PreferencesManager,
       required: true,
+    },
+    isSolo: {
+      type: Boolean,
+      default: false,
     },
   },
   components: {

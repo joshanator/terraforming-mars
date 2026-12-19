@@ -1,7 +1,7 @@
 <template>
   <div ref="root" class="sidebar-item sidebar-item--settings">
     <i class="sidebar-icon sidebar-icon--settings" :title="$t('Player Settings')" :class="{'sidebar-item--is-active': preferencesPanelOpen}" @click="preferencesPanelOpen = !preferencesPanelOpen"></i>
-    <PreferencesDialog v-show="preferencesPanelOpen" @okButtonClicked="preferencesPanelOpen = false" :preferencesManager="PreferencesManager.INSTANCE" />
+    <PreferencesDialog v-show="preferencesPanelOpen" @okButtonClicked="preferencesPanelOpen = false" :preferencesManager="PreferencesManager.INSTANCE" :isSolo="isSolo" />
   </div>
 </template>
 
@@ -10,6 +10,12 @@
 import {onBeforeUnmount, onMounted, ref} from 'vue';
 import {PreferencesManager} from '@/client/utils/PreferencesManager';
 import PreferencesDialog from '@/client/components/PreferencesDialog.vue';
+
+withDefaults(defineProps<{
+  isSolo?: boolean;
+}>(), {
+  isSolo: false,
+});
 
 const root = ref<HTMLElement>();
 const preferencesPanelOpen = ref(false);
