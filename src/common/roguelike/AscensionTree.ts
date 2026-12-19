@@ -8,9 +8,10 @@
  * penalty to the run but grant a permanent XP multiplier bonus, accelerating
  * future progression.
  *
- * The tree is organized as parallel branches: each column is an independent
- * upgrade path where tiers only depend on earlier tiers in the same branch.
- * Late capstones may require deep investment in two branches.
+ * The tree is organized as an interconnected 5-tier skill web rooted in 7
+ * affordable starter nodes. Branches fork and converge across pillars
+ * (Challenges, Economy & Expansions, Research & Blueprints, and Fortune &
+ * Defense), culminating in multi-prerequisite capstones.
  *
  * Base costs reflect power: entry difficulty is cheap, strong buffs and
  * meta upgrades (prelude slots, cycle funding, card progress) cost more, and
@@ -117,7 +118,7 @@ export interface AscensionNode {
 
 /** All ascension tree nodes. */
 export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
-  // ── Branch 0: Thin Atmosphere (difficulty) ──────────────────────────────
+  // ── Branch 0: Thin Atmosphere (difficulty, Tier 0 root) ─────────────────
   {
     id: 'asc_tr_1',
     name: 'Thin Atmosphere I',
@@ -139,12 +140,12 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 6,
     prerequisites: ['asc_tr_1'],
     effects: {trBonus: -1, xpMultiplierBonus: 0.4},
-    position: {x: 0, y: 1},
+    position: {x: 0, y: 0},
     chainId: 'asc_tr',
     chainLevel: 2,
   },
 
-  // ── Branch 1: Budget Cuts (difficulty) ──────────────────────────────────
+  // ── Branch 1: Budget Cuts (difficulty, Tier 0 root) ─────────────────────
   {
     id: 'asc_mc_1',
     name: 'Budget Cuts I',
@@ -154,7 +155,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 1,
     prerequisites: [],
     effects: {mcBonus: -5, xpMultiplierBonus: 0.2},
-    position: {x: 1, y: 0},
+    position: {x: 2, y: 0},
     chainId: 'asc_mc',
     chainLevel: 1,
   },
@@ -166,12 +167,12 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 5,
     prerequisites: ['asc_mc_1'],
     effects: {mcBonus: -5, xpMultiplierBonus: 0.3},
-    position: {x: 1, y: 1},
+    position: {x: 2, y: 0},
     chainId: 'asc_mc',
     chainLevel: 2,
   },
 
-  // ── Branch 2: Veteran Stipend (buff) ────────────────────────────────────
+  // ── Branch 2: Veteran Stipend (buff, Tier 0 root) ───────────────────────
   {
     id: 'asc_buff_mc',
     name: 'Veteran Stipend I',
@@ -181,7 +182,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 1,
     prerequisites: [],
     effects: {mcBonus: 3},
-    position: {x: 2, y: 0},
+    position: {x: 4, y: 0},
     chainId: 'asc_stipend',
     chainLevel: 1,
   },
@@ -193,7 +194,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 8,
     prerequisites: ['asc_buff_mc'],
     effects: {mcBonus: 3},
-    position: {x: 2, y: 1},
+    position: {x: 4, y: 0},
     chainId: 'asc_stipend',
     chainLevel: 2,
   },
@@ -205,7 +206,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 16,
     prerequisites: ['asc_stipend_2'],
     effects: {mcBonus: 3},
-    position: {x: 2, y: 1},
+    position: {x: 4, y: 0},
     chainId: 'asc_stipend',
     chainLevel: 3,
   },
@@ -217,7 +218,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 32,
     prerequisites: ['asc_stipend_3'],
     effects: {mcBonus: 3},
-    position: {x: 2, y: 1},
+    position: {x: 4, y: 0},
     chainId: 'asc_stipend',
     chainLevel: 4,
   },
@@ -229,12 +230,12 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 64,
     prerequisites: ['asc_stipend_4'],
     effects: {mcBonus: 3},
-    position: {x: 2, y: 1},
+    position: {x: 4, y: 0},
     chainId: 'asc_stipend',
     chainLevel: 5,
   },
 
-  // ── Branch 3: Field Research (buff) ─────────────────────────────────────
+  // ── Branch 3: Field Research (buff, Tier 1 under Rapid Prototyping) ─────
   {
     id: 'asc_field_1',
     name: 'Field Research I',
@@ -242,9 +243,9 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: '+1 Starting Project Card Option (permanent buff)',
     type: AscensionNodeType.BUFF,
     cost: 1,
-    prerequisites: [],
+    prerequisites: ['asc_progress_1'],
     effects: {cardDrawBonus: 1},
-    position: {x: 3, y: 0},
+    position: {x: 8, y: 1},
     chainId: 'asc_field_research',
     chainLevel: 1,
   },
@@ -256,7 +257,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 5,
     prerequisites: ['asc_field_1'],
     effects: {cardDrawBonus: 1},
-    position: {x: 3, y: 1},
+    position: {x: 8, y: 1},
     chainId: 'asc_field_research',
     chainLevel: 2,
   },
@@ -268,7 +269,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 25,
     prerequisites: ['asc_field_2'],
     effects: {cardDrawBonus: 1},
-    position: {x: 3, y: 1},
+    position: {x: 8, y: 1},
     chainId: 'asc_field_research',
     chainLevel: 3,
   },
@@ -280,12 +281,12 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 100,
     prerequisites: ['asc_field_3'],
     effects: {cardDrawBonus: 1},
-    position: {x: 3, y: 1},
+    position: {x: 8, y: 1},
     chainId: 'asc_field_research',
     chainLevel: 4,
   },
 
-  // ── Branch 4: Prelude Archives (buff) ─────────────────────────────────────
+  // ── Branch 4: Prelude Archives (buff, Tier 3 under Prelude Program) ─────
   {
     id: 'asc_buff_prelude_1',
     name: 'Prelude Archives I',
@@ -293,9 +294,9 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: '+1 Prelude option to choose from',
     type: AscensionNodeType.BUFF,
     cost: 3,
-    prerequisites: [],
+    prerequisites: ['asc_prelude_slot_1'],
     effects: {preludeChoicesBonus: 1},
-    position: {x: 4, y: 0},
+    position: {x: 4, y: 3},
     chainId: 'asc_prelude_choices',
     chainLevel: 1,
   },
@@ -307,7 +308,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 15,
     prerequisites: ['asc_buff_prelude_1'],
     effects: {preludeChoicesBonus: 1},
-    position: {x: 4, y: 1},
+    position: {x: 4, y: 3},
     chainId: 'asc_prelude_choices',
     chainLevel: 2,
   },
@@ -319,24 +320,24 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 50,
     prerequisites: ['asc_buff_prelude_2'],
     effects: {preludeChoicesBonus: 1},
-    position: {x: 4, y: 2},
+    position: {x: 4, y: 3},
     chainId: 'asc_prelude_choices',
     chainLevel: 3,
   },
   {
     id: 'asc_buff_prelude_4',
-    name: 'Prelude Archives III',
+    name: 'Prelude Archives IV',
     description: '+1 Prelude option to choose from',
     type: AscensionNodeType.BUFF,
     cost: 125,
     prerequisites: ['asc_buff_prelude_3'],
     effects: {preludeChoicesBonus: 1},
-    position: {x: 4, y: 2},
+    position: {x: 4, y: 3},
     chainId: 'asc_prelude_choices',
     chainLevel: 4,
   },
 
-  // ── Branch 5: Prelude Program (buff) ────────────────────────────────────
+  // ── Branch 5: Prelude Program (buff, Tier 2 under Corporate Outreach) ───
   {
     id: 'asc_prelude_slot_1',
     name: 'Prelude Program I',
@@ -344,9 +345,9 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: '+1 Prelude slot',
     type: AscensionNodeType.BUFF,
     cost: 5,
-    prerequisites: [],
+    prerequisites: ['asc_corp_1'],
     effects: {preludeSlotsBonus: 1},
-    position: {x: 5, y: 0},
+    position: {x: 4, y: 2},
     chainId: 'asc_prelude_slots',
     chainLevel: 1,
   },
@@ -358,7 +359,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 150,
     prerequisites: ['asc_prelude_slot_1'],
     effects: {preludeSlotsBonus: 1},
-    position: {x: 5, y: 1},
+    position: {x: 4, y: 2},
     chainId: 'asc_prelude_slots',
     chainLevel: 2,
   },
@@ -370,12 +371,12 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 1000,
     prerequisites: ['asc_prelude_slot_2'],
     effects: {preludeSlotsBonus: 1},
-    position: {x: 5, y: 1},
+    position: {x: 4, y: 2},
     chainId: 'asc_prelude_slots',
     chainLevel: 3,
   },
 
-  // ── Branch 6: Rapid Prototyping (buff) ──────────────────────────────────
+  // ── Branch 6: Rapid Prototyping (buff, Tier 0 root) ─────────────────────
   {
     id: 'asc_progress_1',
     name: 'Rapid Prototyping I',
@@ -385,7 +386,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 1,
     prerequisites: [],
     effects: {cardProgressMultiplierBonus: 0.25},
-    position: {x: 6, y: 0},
+    position: {x: 8, y: 0},
     chainId: 'asc_progress',
     chainLevel: 1,
   },
@@ -397,7 +398,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 5,
     prerequisites: ['asc_progress_1'],
     effects: {cardProgressMultiplierBonus: 0.25},
-    position: {x: 6, y: 1},
+    position: {x: 8, y: 0},
     chainId: 'asc_progress',
     chainLevel: 2,
   },
@@ -409,7 +410,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 10,
     prerequisites: ['asc_progress_2'],
     effects: {cardProgressMultiplierBonus: 0.25},
-    position: {x: 6, y: 2},
+    position: {x: 8, y: 0},
     chainId: 'asc_progress',
     chainLevel: 3,
   },
@@ -421,12 +422,12 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 25,
     prerequisites: ['asc_progress_3'],
     effects: {cardProgressMultiplierBonus: 0.25},
-    position: {x: 6, y: 3},
+    position: {x: 8, y: 0},
     chainId: 'asc_progress',
     chainLevel: 4,
   },
 
-  // ── Branch 8: Cycle Funding (buff) ────────────────────────────────────────
+  // ── Branch 8: Cycle Funding (buff, Tier 0 root) ─────────────────────────
   {
     id: 'asc_cycle_1',
     name: 'Cycle Funding I',
@@ -436,7 +437,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 1,
     prerequisites: [],
     effects: {upgradePointsBonus: 1},
-    position: {x: 8, y: 0},
+    position: {x: 10, y: 0},
     chainId: 'asc_cycle_funding',
     chainLevel: 1,
   },
@@ -448,7 +449,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 2,
     prerequisites: ['asc_cycle_1'],
     effects: {upgradePointsBonus: 1},
-    position: {x: 8, y: 1},
+    position: {x: 10, y: 0},
     chainId: 'asc_cycle_funding',
     chainLevel: 2,
   },
@@ -460,7 +461,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 3,
     prerequisites: ['asc_cycle_2'],
     effects: {upgradePointsBonus: 1},
-    position: {x: 8, y: 2},
+    position: {x: 10, y: 0},
     chainId: 'asc_cycle_funding',
     chainLevel: 3,
   },
@@ -472,7 +473,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 5,
     prerequisites: ['asc_cycle_3'],
     effects: {upgradePointsBonus: 1},
-    position: {x: 8, y: 3},
+    position: {x: 10, y: 0},
     chainId: 'asc_cycle_funding',
     chainLevel: 4,
   },
@@ -484,7 +485,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 10,
     prerequisites: ['asc_cycle_4'],
     effects: {upgradePointsBonus: 1},
-    position: {x: 8, y: 4},
+    position: {x: 10, y: 0},
     chainId: 'asc_cycle_funding',
     chainLevel: 5,
   },
@@ -496,7 +497,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 25,
     prerequisites: ['asc_cycle_5'],
     effects: {upgradePointsBonus: 1},
-    position: {x: 8, y: 5},
+    position: {x: 10, y: 0},
     chainId: 'asc_cycle_funding',
     chainLevel: 6,
   },
@@ -508,7 +509,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 50,
     prerequisites: ['asc_cycle_6'],
     effects: {upgradePointsBonus: 1},
-    position: {x: 8, y: 6},
+    position: {x: 10, y: 0},
     chainId: 'asc_cycle_funding',
     chainLevel: 7,
   },
@@ -520,7 +521,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 100,
     prerequisites: ['asc_cycle_7'],
     effects: {upgradePointsBonus: 1},
-    position: {x: 8, y: 7},
+    position: {x: 10, y: 0},
     chainId: 'asc_cycle_funding',
     chainLevel: 8,
   },
@@ -532,7 +533,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 250,
     prerequisites: ['asc_cycle_8'],
     effects: {upgradePointsBonus: 1},
-    position: {x: 8, y: 8},
+    position: {x: 10, y: 0},
     chainId: 'asc_cycle_funding',
     chainLevel: 9,
   },
@@ -544,13 +545,13 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 500,
     prerequisites: ['asc_cycle_9'],
     effects: {upgradePointsBonus: 1},
-    position: {x: 8, y: 9},
+    position: {x: 10, y: 0},
     chainId: 'asc_cycle_funding',
     chainLevel: 10,
   },
 
 
-  // ── Branch 9: Corporate Outreach (buff) ───────────────────────────────────
+  // ── Branch 9: Corporate Outreach (buff, Tier 1 under Veteran Stipend) ───
   {
     id: 'asc_corp_1',
     name: 'Corporate Outreach I',
@@ -558,9 +559,9 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: '+1 starting corporation option',
     type: AscensionNodeType.BUFF,
     cost: 1,
-    prerequisites: [],
+    prerequisites: ['asc_buff_mc'],
     effects: {corporationChoicesBonus: 1},
-    position: {x: 9, y: 0},
+    position: {x: 3, y: 1},
     chainId: 'asc_corp',
     chainLevel: 1,
   },
@@ -572,12 +573,12 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 25,
     prerequisites: ['asc_corp_1'],
     effects: {corporationChoicesBonus: 1},
-    position: {x: 9, y: 1},
+    position: {x: 3, y: 1},
     chainId: 'asc_corp',
     chainLevel: 2,
   },
 
-  // ── Branch 10: Compressed Timeline (difficulty) ───────────────────────────
+  // ── Branch 10: Compressed Timeline (difficulty, Tier 1 converging) ──────
   {
     id: 'asc_gen_1',
     name: 'Compressed Timeline I',
@@ -585,9 +586,9 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: '-1 Generation · +0.3 XP multiplier',
     type: AscensionNodeType.DIFFICULTY,
     cost: 2,
-    prerequisites: [],
+    prerequisites: ['asc_tr_1', 'asc_mc_1'],
     effects: {generationBonus: -1, xpMultiplierBonus: 0.3},
-    position: {x: 1, y: 2},
+    position: {x: 1, y: 1},
     chainId: 'asc_gen',
     chainLevel: 1,
   },
@@ -599,7 +600,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 7,
     prerequisites: ['asc_gen_1'],
     effects: {generationBonus: -1, xpMultiplierBonus: 0.4},
-    position: {x: 1, y: 3},
+    position: {x: 1, y: 1},
     chainId: 'asc_gen',
     chainLevel: 2,
   },
@@ -609,12 +610,12 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: '+1 Generation (permanent buff)',
     type: AscensionNodeType.BUFF,
     cost: 16,
-    prerequisites: [],
+    prerequisites: ['asc_mandate_1', 'asc_industry_1'],
     effects: {generationBonus: 1},
-    position: {x: 1, y: 4},
+    position: {x: 6, y: 2},
   },
 
-  // ── Branch 11: Timeline penalties (difficulty forks) ────────────────────────
+  // ── Branch 11: Timeline penalties (difficulty forks, Tier 1) ────────────
   {
     id: 'asc_cost_1',
     name: 'Inflation I',
@@ -622,9 +623,9 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: '+1 Card Cost · +0.2 XP multiplier',
     type: AscensionNodeType.DIFFICULTY,
     cost: 2,
-    prerequisites: [],
+    prerequisites: ['asc_mc_1'],
     effects: {cardCostIncrease: 1, xpMultiplierBonus: 0.2},
-    position: {x: 0, y: 3},
+    position: {x: 2, y: 1},
     chainId: 'asc_cost',
     chainLevel: 1,
   },
@@ -636,7 +637,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 3,
     prerequisites: ['asc_cost_1'],
     effects: {cardCostIncrease: 1, xpMultiplierBonus: 0.2},
-    position: {x: 0, y: 4},
+    position: {x: 2, y: 1},
     chainId: 'asc_cost',
     chainLevel: 2,
   },
@@ -648,7 +649,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 5,
     prerequisites: ['asc_cost_2'],
     effects: {cardCostIncrease: 1, xpMultiplierBonus: 0.2},
-    position: {x: 0, y: 5},
+    position: {x: 2, y: 1},
     chainId: 'asc_cost',
     chainLevel: 3,
   },
@@ -659,9 +660,9 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: '-1 Starting Project Card · +0.1 XP multiplier',
     type: AscensionNodeType.DIFFICULTY,
     cost: 1,
-    prerequisites: [],
+    prerequisites: ['asc_tr_1'],
     effects: {cardDrawBonus: -1, xpMultiplierBonus: 0.11},
-    position: {x: 2, y: 3},
+    position: {x: 0, y: 1},
     chainId: 'asc_draw',
     chainLevel: 1,
   },
@@ -673,7 +674,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 3,
     prerequisites: ['asc_draw_penalty'],
     effects: {cardDrawBonus: -1, xpMultiplierBonus: 0.1},
-    position: {x: 2, y: 4},
+    position: {x: 0, y: 1},
     chainId: 'asc_draw',
     chainLevel: 2,
   },
@@ -685,12 +686,12 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 5,
     prerequisites: ['asc_draw_2'],
     effects: {cardDrawBonus: -1, xpMultiplierBonus: 0.1},
-    position: {x: 2, y: 5},
+    position: {x: 0, y: 1},
     chainId: 'asc_draw',
     chainLevel: 3,
   },
 
-  // ── Capstone: Master Blueprint (requires two deep branches) ───────────────
+  // ── Capstone: Master Blueprint (Tier 3, requires two deep branches) ─────
   {
     id: 'asc_blueprint_1',
     name: 'Master Blueprint I',
@@ -700,7 +701,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 28,
     prerequisites: ['asc_progress_4', 'asc_cycle_3'],
     effects: {cardStartingLevel: 1},
-    position: {x: 7, y: 4},
+    position: {x: 11, y: 3},
     chainId: 'asc_blueprint',
     chainLevel: 1,
   },
@@ -712,24 +713,24 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 45,
     prerequisites: ['asc_blueprint_1'],
     effects: {cardStartingLevel: 2},
-    position: {x: 7, y: 5},
+    position: {x: 11, y: 3},
     chainId: 'asc_blueprint',
     chainLevel: 2,
   },
 
-  // ── Branch 12: Freebie (buff) ─────────────────────────────────────────────
+  // ── Branch 12: Freebie (buff, Tier 2 reward under Data Drought) ─────────
   {
     id: 'asc_freebie',
     name: 'Freebie',
     description: '+25% XP multiplier (no penalty)',
     type: AscensionNodeType.BUFF,
     cost: 1,
-    prerequisites: [],
+    prerequisites: ['asc_draw_penalty'],
     effects: {xpMultiplierBonus: 0.25},
-    position: {x: 10, y: 0},
+    position: {x: 0, y: 2},
   },
 
-  // ── Branch 13: Extended Mandate (buff) ────────────────────────────────────
+  // ── Branch 13: Extended Mandate (buff, Tier 1 under Terraforming Legacy) ─
   {
     id: 'asc_mandate_1',
     name: 'Extended Mandate I',
@@ -737,9 +738,9 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: '+1 Generation',
     type: AscensionNodeType.BUFF,
     cost: 5,
-    prerequisites: [],
+    prerequisites: ['asc_legacy_1'],
     effects: {generationBonus: 1},
-    position: {x: 11, y: 0},
+    position: {x: 6, y: 1},
     chainId: 'asc_mandate',
     chainLevel: 1,
   },
@@ -751,21 +752,21 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost: 12,
     prerequisites: ['asc_mandate_1'],
     effects: {generationBonus: 1},
-    position: {x: 11, y: 1},
+    position: {x: 6, y: 1},
     chainId: 'asc_mandate',
     chainLevel: 2,
   },
 
-  // ── Branch 14: Expansion unlocks (buff) ─────────────────────────────────────
+  // ── Branch 14: Expansion unlocks (Tiers 2-4 across pillars) ─────────────
   {
     id: 'asc_moon',
     name: 'Lunar Program',
     description: 'Unlock Moon expansion · Require terraforming the Moon',
     type: AscensionNodeType.BUFF,
     cost: 12,
-    prerequisites: [],
+    prerequisites: ['asc_industry_1'],
     effects: {moonExpansionUnlocked: true},
-    position: {x: 12, y: 0},
+    position: {x: 5, y: 2},
   },
   {
     id: 'asc_venus',
@@ -773,9 +774,9 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: 'Unlock Venus Next · Require terraforming Venus',
     type: AscensionNodeType.BUFF,
     cost: 12,
-    prerequisites: [],
+    prerequisites: ['asc_mandate_1'],
     effects: {venusExpansionUnlocked: true},
-    position: {x: 12, y: 1},
+    position: {x: 7, y: 2},
   },
   {
     id: 'asc_colonies',
@@ -783,9 +784,9 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: 'Unlock Colonies expansion',
     type: AscensionNodeType.BUFF,
     cost: 12,
-    prerequisites: [],
+    prerequisites: ['asc_prelude_slot_1', 'asc_industry_1'],
     effects: {coloniesExpansionUnlocked: true},
-    position: {x: 12, y: 2},
+    position: {x: 5, y: 3},
   },
   {
     id: 'asc_turmoil',
@@ -793,9 +794,9 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: 'Unlock Turmoil expansion · +0.25 XP multiplier',
     type: AscensionNodeType.BUFF,
     cost: 10,
-    prerequisites: [],
+    prerequisites: ['asc_cost_1', 'asc_corp_1'],
     effects: {turmoilExpansionUnlocked: true, xpMultiplierBonus: 0.25},
-    position: {x: 12, y: 3},
+    position: {x: 2, y: 2},
   },
   {
     id: 'asc_ares',
@@ -803,9 +804,9 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: 'Unlock Ares expansion (hazards & adjacency) · +0.2 XP multiplier',
     type: AscensionNodeType.BUFF,
     cost: 10,
-    prerequisites: [],
+    prerequisites: ['asc_gen_1'],
     effects: {aresExpansionUnlocked: true, xpMultiplierBonus: 0.2},
-    position: {x: 12, y: 4},
+    position: {x: 1, y: 2},
   },
   {
     id: 'asc_pathfinders',
@@ -813,12 +814,12 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: 'Unlock Pathfinders expansion · +0.25 XP multiplier',
     type: AscensionNodeType.BUFF,
     cost: 12,
-    prerequisites: [],
+    prerequisites: ['asc_venus', 'asc_colonies'],
     effects: {pathfindersExpansionUnlocked: true, xpMultiplierBonus: 0.25},
-    position: {x: 12, y: 5},
+    position: {x: 6, y: 4},
   },
 
-  // ── Branch 15: Terraforming Legacy (buff) ───────────────────────────────────
+  // ── Branch 15: Terraforming Legacy (buff, Tier 0 root) ──────────────────
   // Ascension-only starting TR. Base runs are tuned so a win needs this kind of
   // permanent power on top of a well-developed upgrade tree.
   ...[1, 3, 6, 10, 15].map((cost, i): AscensionNode => ({
@@ -830,12 +831,12 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost,
     prerequisites: i === 0 ? [] : [`asc_legacy_${i}`],
     effects: {trBonus: 2},
-    position: {x: 13, y: i},
+    position: {x: 6, y: 0},
     chainId: 'asc_legacy',
     chainLevel: i + 1,
   })),
 
-  // ── Branch 16: Orbital Industry (buff) ──────────────────────────────────────
+  // ── Branch 16: Orbital Industry (buff, Tier 1 under Veteran Stipend) ────
   ...[2, 5, 10].map((cost, i): AscensionNode => ({
     id: `asc_industry_${i + 1}`,
     name: `Orbital Industry ${['I', 'II', 'III'][i]}`,
@@ -843,14 +844,14 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: '+2 M€ production (carries across ascensions)',
     type: AscensionNodeType.BUFF,
     cost,
-    prerequisites: i === 0 ? [] : [`asc_industry_${i}`],
+    prerequisites: i === 0 ? ['asc_buff_mc'] : [`asc_industry_${i}`],
     effects: {productionMCBonus: 2},
-    position: {x: 14, y: i},
+    position: {x: 5, y: 1},
     chainId: 'asc_industry',
     chainLevel: i + 1,
   })),
 
-  // ── Branch 17: Defense Veterans (buff, random events) ───────────────────────
+  // ── Branch 17: Defense Veterans (buff, Tier 1 under Serendipity Engine) ─
   ...[2, 6].map((cost, i): AscensionNode => ({
     id: `asc_defense_${i + 1}`,
     name: `Defense Veterans ${['I', 'II'][i]}`,
@@ -858,15 +859,15 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: '+3% random event chance · +15% event rewards',
     type: AscensionNodeType.BUFF,
     cost,
-    prerequisites: i === 0 ? [] : [`asc_defense_${i}`],
+    prerequisites: i === 0 ? ['asc_luck_1'] : [`asc_defense_${i}`],
     effects: {eventChanceBonus: 0.03, eventRewardBonus: 0.15},
-    position: {x: 15, y: i},
+    position: {x: 12, y: 1},
     chainId: 'asc_defense',
     chainLevel: i + 1,
   })),
 
-  // ── Branch 18: Serendipity Engine (buff, Luck) ──────────────────────────────
-  ...[2, 5, 10].map((cost, i): AscensionNode => ({
+  // ── Branch 18: Serendipity Engine (buff, Tier 0 root) ───────────────────
+  ...[1, 5, 10].map((cost, i): AscensionNode => ({
     id: `asc_luck_${i + 1}`,
     name: `Serendipity Engine ${['I', 'II', 'III'][i]}`,
     ...(i === 0 ? {displayName: 'Serendipity Engine'} : {}),
@@ -875,12 +876,12 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     cost,
     prerequisites: i === 0 ? [] : [`asc_luck_${i}`],
     effects: {luckBonus: 15},
-    position: {x: 16, y: i},
+    position: {x: 12, y: 0},
     chainId: 'asc_luck',
     chainLevel: i + 1,
   })),
 
-  // ── Branch 19: Orbital Drop Network (buff, Supply Drops) ────────────────────
+  // ── Branch 19: Orbital Drop Network (buff, Tier 2 converging) ───────────
   {
     id: 'asc_supply_drop_1',
     name: 'Orbital Drop Network',
@@ -888,23 +889,23 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: '+1 Orbital Supply Drop per run (carries across ascensions)',
     type: AscensionNodeType.BUFF,
     cost: 6,
-    prerequisites: [],
+    prerequisites: ['asc_defense_1', 'asc_cycle_1'],
     effects: {supplyDropsBonus: 1},
-    position: {x: 17, y: 0},
+    position: {x: 12, y: 2},
     chainId: 'asc_supply_drop',
     chainLevel: 1,
   },
 
-  // ── Branch 20: Custom Blueprints (permanent custom cards in deck) ───────────
+  // ── Branch 20: Custom Blueprints (Tiers 2-4, cross-pillar synergies) ────
   {
     id: 'asc_card_harvester',
     name: 'Blueprint: Solar Harvester',
     description: 'Permanently add Orbital Solar Harvester (12M€, +2 Energy/+3 Heat/+2 M€ prod) to your deck',
     type: AscensionNodeType.BUFF,
     cost: 4,
-    prerequisites: [],
+    prerequisites: ['asc_field_1'],
     effects: {unlockedCustomCards: [CardName.ORBITAL_SOLAR_HARVESTER]},
-    position: {x: 18, y: 0},
+    position: {x: 8, y: 2},
   },
   {
     id: 'asc_card_forge',
@@ -912,9 +913,9 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: 'Permanently add Quantum Forge (14M€, +2 Steel/+2 Ti prod & +2 each) to your deck',
     type: AscensionNodeType.BUFF,
     cost: 5,
-    prerequisites: [],
+    prerequisites: ['asc_cycle_1', 'asc_industry_1'],
     effects: {unlockedCustomCards: [CardName.QUANTUM_FORGE]},
-    position: {x: 18, y: 1},
+    position: {x: 10, y: 2},
   },
   {
     id: 'asc_card_biovault',
@@ -922,9 +923,9 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: 'Permanently add Bio-Genesis Vault (15M€, +3 Plant prod, +5 Plants, +1 Card, 2 VP) to your deck',
     type: AscensionNodeType.BUFF,
     cost: 6,
-    prerequisites: [],
+    prerequisites: ['asc_card_harvester'],
     effects: {unlockedCustomCards: [CardName.BIO_GENESIS_VAULT]},
-    position: {x: 18, y: 2},
+    position: {x: 8, y: 3},
   },
   {
     id: 'asc_card_ocean_engine',
@@ -932,9 +933,9 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: 'Permanently add Aether Ocean Engine (14M€, 1 Ocean, +2 M€/+2 Plant prod) to your deck',
     type: AscensionNodeType.BUFF,
     cost: 6,
-    prerequisites: [],
+    prerequisites: ['asc_card_harvester', 'asc_legacy_1'],
     effects: {unlockedCustomCards: [CardName.AETHER_OCEAN_ENGINE]},
-    position: {x: 18, y: 3},
+    position: {x: 7, y: 3},
   },
   {
     id: 'asc_card_overdrive',
@@ -942,9 +943,9 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: 'Permanently add Terraforming Overdrive (16M€, +2 Temp, +1 O2, +1 TR) to your deck',
     type: AscensionNodeType.BUFF,
     cost: 8,
-    prerequisites: [],
+    prerequisites: ['asc_card_forge', 'asc_mandate_1'],
     effects: {unlockedCustomCards: [CardName.TERRAFORMING_OVERDRIVE]},
-    position: {x: 18, y: 4},
+    position: {x: 9, y: 3},
   },
   {
     id: 'asc_card_singularity',
@@ -952,21 +953,21 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: 'Permanently add Martian Singularity Core (18M€, +4 M€ prod, +1 TR, Draw 3, 2 VP) to your deck',
     type: AscensionNodeType.BUFF,
     cost: 10,
-    prerequisites: [],
+    prerequisites: ['asc_card_biovault', 'asc_card_overdrive'],
     effects: {unlockedCustomCards: [CardName.MARTIAN_SINGULARITY_CORE]},
-    position: {x: 18, y: 5},
+    position: {x: 9, y: 4},
   },
 
-  // ── Branch 21: Syndicate Charter (permanent contract buff) ──────────────
+  // ── Branch 21: Syndicate Charter (Tiers 2-3, Contracts) ─────────────────
   {
     id: 'asc_contract_slots_1',
     name: 'Syndicate Charter',
     description: '+1 Mission Contract slot per run (permanent)',
     type: AscensionNodeType.BUFF,
     cost: 4,
-    prerequisites: [],
+    prerequisites: ['asc_contract_choices_1'],
     effects: {contractSlotsBonus: 1},
-    position: {x: 19, y: 0},
+    position: {x: 3, y: 3},
   },
   {
     id: 'asc_contract_choices_1',
@@ -974,9 +975,9 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: '+1 Mission Contract choice offered when drafting (permanent)',
     type: AscensionNodeType.BUFF,
     cost: 3,
-    prerequisites: [],
+    prerequisites: ['asc_corp_1', 'asc_luck_1'],
     effects: {contractChoicesBonus: 1},
-    position: {x: 19, y: 1},
+    position: {x: 3, y: 2},
   },
 ];
 

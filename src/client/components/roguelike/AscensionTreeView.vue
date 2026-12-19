@@ -233,6 +233,7 @@ export default defineComponent({
   mounted() {
     window.addEventListener('mousemove', this.onScrollMouseMove);
     window.addEventListener('mouseup', this.onScrollMouseUp);
+    this.$nextTick(() => this.fitToView());
   },
   beforeUnmount() {
     window.removeEventListener('mousemove', this.onScrollMouseMove);
@@ -479,8 +480,8 @@ export default defineComponent({
 
 .ascension-tree-view__edge {
   fill: none;
-  stroke: rgba(100, 116, 139, 0.55);
-  stroke-width: 2.2;
+  stroke: rgba(148, 163, 184, 0.65);
+  stroke-width: 2.4;
   stroke-dasharray: 6 4;
   stroke-linecap: round;
   stroke-linejoin: round;
