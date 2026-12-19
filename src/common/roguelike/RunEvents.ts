@@ -158,10 +158,10 @@ export function computeEffectiveEventRewardMultiplier(
 
 /**
  * Chance [0..1] that Asteroid Sweeper or Solar Flare spawns a collectible hidden Relic
- * on the map (22% base + 0.6% per Luck point, capped at 80%).
+ * on the map (5% base + 0.35% per Luck point, capped at 45%).
  */
 export function computeHiddenRelicSpawnChance(luck: number = 0): number {
-  return Math.min(0.80, 0.22 + Math.max(0, luck) * 0.006);
+  return Math.min(0.45, 0.05 + Math.max(0, luck) * 0.0035);
 }
 
 /** Clamp a raw score submitted for any minigame event. */
@@ -211,19 +211,19 @@ export function computeMarsDefenseReward(
 
 /**
  * Chance [0..1] that a Mars Defense score awards a bonus Orbital Relic Cache.
- * Boosted by the player's Luck stat (+0.5% per Luck point).
+ * Low base odds (5% / 12% / 25% by score tier), meaningfully boosted by Luck.
  */
 export function computeMarsDefenseRelicDropChance(rawScore: number, luck: number = 0): number {
   const score = clampMarsDefenseScore(rawScore);
-  const luckBonus = Math.max(0, luck) * 0.005;
+  const safeLuck = Math.max(0, luck);
   if (score >= 3800) {
-    return 1;
+    return Math.min(0.75, 0.25 + safeLuck * 0.004);
   }
   if (score >= 2800) {
-    return Math.min(0.95, 0.60 + luckBonus);
+    return Math.min(0.50, 0.12 + safeLuck * 0.003);
   }
   if (score >= 1500) {
-    return Math.min(0.75, 0.25 + luckBonus);
+    return Math.min(0.35, 0.05 + safeLuck * 0.0025);
   }
   return 0;
 }
