@@ -1,18 +1,19 @@
 import {IGame} from '../IGame';
 import {IPlayer} from '../IPlayer';
-import {OrOptions} from '../inputs/OrOptions';
-import {SelectOption} from '../inputs/SelectOption';
-import {SimpleDeferredAction} from '../deferredActions/DeferredAction';
 import {PlaceOceanTile} from '../deferredActions/PlaceOceanTile';
-import {Priority} from '../deferredActions/Priority';
 import {Resource} from '../../common/Resource';
 import {Tag} from '../../common/cards/Tag';
 import {TileType} from '../../common/TileType';
 import {getGlobalParameterMaximums} from '../../common/boards/GlobalParameterMaximums';
 import {
+  BASE_SUPPLY_DROPS,
+  MAX_SUPPLY_DROPS,
+  PendingRelicDraft,
+  RELIC_RARITY_LABELS,
   RunRelicDef,
   RunRelicId,
-  SUPPLY_DROP_GENERATIONS,
+  getRunRelic,
+  getSupplyDropGenerations,
   rollSupplyDropRelics,
 } from '../../common/roguelike/RunRelics';
 import {
@@ -28,14 +29,32 @@ import {
   clampMarsDefenseScore,
   computeEffectiveEventChance,
   computeEffectiveEventRewardMultiplier,
+  computeMarsDefenseRelicDropChance,
   computeMarsDefenseReward,
   formatRunEventReward,
 } from '../../common/roguelike/RunEvents';
 import {getRoguelikeSettings} from './RoguelikeGameSetup';
-import {message} from '../logs/MessageBuilder';
+
+/** Compute the player's current total Luck (upgrade tree + ascension + luck relics). */
+export function getPlayerTotalLuck(game: IGame, player: IPlayer): number {
+  const profileId = game.gameOptions.roguelikeProfileId;
+  const settings = profileId ? getRoguelikeSettings(profileId) : undefined;
+  const upgradeLuck = settings?.upgradeBonuses.luckBonus ?? 0;
+  const ascLuck = settings?.ascension.effects.luckBonus ?? 0;
+  const runLuck = player.roguelikeData?.runLuckBonus ?? 0;
+  return Math.max(0, upgradeLuck + ascLuck + runLuck);
+}
+
+/** Compute how many Orbital Supply Drops this run gets from base + upgrades + ascension. */
+export function getPlayerSupplyDropCount(game: IGame): number {
+  const profileId = game.gameOptions.roguelikeProfileId;
+  const settings = profileId ? getRoguelikeSettings(profileId) : undefined;
+  const extra = (settings?.upgradeBonuses.supplyDropsBonus ?? 0) + (settings?.ascension.effects.supplyDropsBonus ?? 0);
+  return Math.min(MAX_SUPPLY_DROPS, BASE_SUPPLY_DROPS + extra);
+}
 
 /**
- * Apply the selected Orbital Supply Drop relic effect to the solo player.
+ * Apply the selected Relic effect to the solo player.
  */
 export function applyRunRelic(player: IPlayer, relic: RunRelicDef): void {
   const game = player.game;
@@ -45,13 +64,63 @@ export function applyRunRelic(player: IPlayer, relic: RunRelicDef): void {
       list.push(relic.id);
     }
     player.roguelikeData.chosenRelics = list;
+    if (relic.luckBonus && relic.luckBonus > 0) {
+      player.roguelikeData.runLuckBonus = (player.roguelikeData.runLuckBonus ?? 0) + relic.luckBonus;
+    }
   }
 
-  game.log('${0} claimed Orbital Supply Drop: ${1} (${2})', (b) =>
-    b.player(player).string(relic.name).string(relic.description),
+  game.log('${0} claimed [${1}] Relic: ${2} (${3})', (b) =>
+    b.player(player).string(RELIC_RARITY_LABELS[relic.rarity]).string(relic.name).string(relic.description),
   );
 
   switch (relic.id) {
+  // Common
+  case 'relic_orbital_grant':
+    player.stock.add(Resource.MEGACREDITS, 12, {log: true});
+    break;
+  case 'relic_deep_core_drill':
+    player.production.add(Resource.STEEL, 1, {log: true});
+    player.stock.add(Resource.STEEL, 3, {log: true});
+    break;
+  case 'relic_thermal_tap':
+    player.production.add(Resource.HEAT, 1, {log: true});
+    player.stock.add(Resource.HEAT, 4, {log: true});
+    break;
+  case 'relic_greenery_drop':
+    player.stock.add(Resource.PLANTS, 4, {log: true});
+    player.production.add(Resource.PLANTS, 1, {log: true});
+    break;
+  case 'relic_emergency_subsidies':
+    player.stock.add(Resource.MEGACREDITS, 8, {log: true});
+    player.drawCard(1);
+    break;
+  case 'relic_surveyor_dice':
+    player.stock.add(Resource.MEGACREDITS, 6, {log: true});
+    break;
+
+  // Uncommon
+  case 'relic_asteroid_salvage':
+    player.production.add(Resource.TITANIUM, 1, {log: true});
+    player.stock.add(Resource.TITANIUM, 3, {log: true});
+    break;
+  case 'relic_syndicate_loan':
+    player.stock.add(Resource.MEGACREDITS, 22, {log: true});
+    player.production.add(Resource.MEGACREDITS, -1, {log: true});
+    break;
+  case 'relic_bio_catalyst':
+    player.production.add(Resource.PLANTS, 2, {log: true});
+    player.stock.add(Resource.PLANTS, 2, {log: true});
+    break;
+  case 'relic_fusion_relay':
+    player.production.add(Resource.ENERGY, 2, {log: true});
+    player.increaseTerraformRating(1);
+    break;
+  case 'relic_zero_g_lab':
+    player.drawCard(3);
+    player.stock.add(Resource.MEGACREDITS, 4, {log: true});
+    break;
+
+  // Rare
   case 'relic_terraform_charter':
     player.increaseTerraformRating(2);
     player.stock.add(Resource.MEGACREDITS, 6, {log: true});
@@ -69,99 +138,139 @@ export function applyRunRelic(player: IPlayer, relic: RunRelicDef): void {
       player.increaseTerraformRating(2);
     }
     break;
-  case 'relic_orbital_grant':
-    player.stock.add(Resource.MEGACREDITS, 20, {log: true});
+  case 'relic_probability_matrix':
+    player.stock.add(Resource.MEGACREDITS, 10, {log: true});
+    player.drawCard(1);
     break;
+
+  // Epic
   case 'relic_megacorp_contract':
     player.production.add(Resource.MEGACREDITS, 3, {log: true});
-    break;
-  case 'relic_deep_core_drill':
-    player.production.add(Resource.STEEL, 2, {log: true});
-    player.stock.add(Resource.STEEL, 4, {log: true});
-    break;
-  case 'relic_asteroid_salvage':
-    player.production.add(Resource.TITANIUM, 1, {log: true});
-    player.stock.add(Resource.TITANIUM, 3, {log: true});
-    break;
-  case 'relic_syndicate_loan':
-    player.stock.add(Resource.MEGACREDITS, 26, {log: true});
-    player.production.add(Resource.MEGACREDITS, -1, {log: true});
-    break;
-  case 'relic_thermal_tap':
-    player.production.add(Resource.HEAT, 2, {log: true});
-    player.stock.add(Resource.HEAT, 4, {log: true});
-    break;
-  case 'relic_bio_catalyst':
-    player.production.add(Resource.PLANTS, 2, {log: true});
-    player.stock.add(Resource.PLANTS, 3, {log: true});
-    break;
-  case 'relic_fusion_relay':
-    player.production.add(Resource.ENERGY, 2, {log: true});
-    player.increaseTerraformRating(1);
-    break;
-  case 'relic_greenery_drop':
-    player.stock.add(Resource.PLANTS, 6, {log: true});
-    player.production.add(Resource.PLANTS, 1, {log: true});
-    break;
-  case 'relic_zero_g_lab':
-    player.drawCard(3);
-    player.stock.add(Resource.MEGACREDITS, 4, {log: true});
+    player.stock.add(Resource.MEGACREDITS, 10, {log: true});
     break;
   case 'relic_nanite_overclock':
     player.production.add(Resource.MEGACREDITS, 2, {log: true});
+    player.increaseTerraformRating(1);
     player.drawCard(2);
     break;
-  case 'relic_emergency_subsidies':
-    player.stock.add(Resource.MEGACREDITS, 10, {log: true});
+  case 'relic_astral_clover':
     player.increaseTerraformRating(1);
-    player.drawCard(1);
+    player.stock.add(Resource.MEGACREDITS, 14, {log: true});
+    break;
+
+  // Legendary
+  case 'relic_olympus_monolith':
+    player.increaseTerraformRating(3);
+    player.stock.add(Resource.MEGACREDITS, 16, {log: true});
+    player.drawCard(2);
+    break;
+  case 'relic_martian_jackpot':
+    player.production.add(Resource.MEGACREDITS, 2, {log: true});
+    player.production.add(Resource.STEEL, 2, {log: true});
+    player.production.add(Resource.TITANIUM, 2, {log: true});
+    player.production.add(Resource.PLANTS, 2, {log: true});
+    player.production.add(Resource.ENERGY, 2, {log: true});
+    player.production.add(Resource.HEAT, 2, {log: true});
+    break;
+  case 'relic_cosmic_clover':
+    player.increaseTerraformRating(2);
+    player.production.add(Resource.MEGACREDITS, 2, {log: true});
+    player.drawCard(2);
     break;
   }
 }
 
 /**
- * Queue an Orbital Supply Drop 1-of-3 relic choice at milestone generations (3, 6, 9).
+ * Create a pending 1-of-3 Relic Draft weighted by the player's Luck stat.
+ * Presented to the client via the visual RelicDraftModal.
  */
-export function maybeQueueSupplyDrop(game: IGame): void {
+export function queueRelicDraft(
+  game: IGame,
+  source: PendingRelicDraft['source'],
+): PendingRelicDraft | undefined {
   if (!game.isSoloMode() || !game.gameOptions.roguelikeProfileId) {
-    return;
-  }
-  if (!SUPPLY_DROP_GENERATIONS.includes(game.generation)) {
-    return;
+    return undefined;
   }
   const player = game.players[0];
   if (!player?.roguelikeData) {
-    return;
+    return undefined;
+  }
+  if (player.roguelikeData.pendingRelicDraft) {
+    return player.roguelikeData.pendingRelicDraft;
+  }
+
+  const luck = getPlayerTotalLuck(game, player);
+  const alreadyChosen: ReadonlyArray<RunRelicId> = player.roguelikeData.chosenRelics ?? [];
+  const choices = rollSupplyDropRelics((max) => game.rng.nextInt(max), alreadyChosen, 3, luck);
+  if (choices.length === 0) {
+    return undefined;
+  }
+
+  const draft: PendingRelicDraft = {
+    id: `rel_${game.id}_g${game.generation}_${Date.now().toString(36)}_${game.rng.nextInt(10000)}`,
+    source,
+    generation: game.generation,
+    luck,
+    choices: choices.map((c) => c.id),
+  };
+
+  player.roguelikeData.pendingRelicDraft = draft;
+  game.log('🚀 Orbital Relic Draft ready (Gen ${0}, Luck ${1}) — Choose 1 Relic!', (b) =>
+    b.number(game.generation).number(luck),
+  );
+  return draft;
+}
+
+/**
+ * Resolve a player's pending Relic Draft by claiming one of the offered choices.
+ */
+export function resolvePendingRelicDraft(
+  player: IPlayer,
+  draftId: string,
+  relicId: RunRelicId,
+): RunRelicDef | undefined {
+  const draft = player.roguelikeData?.pendingRelicDraft;
+  if (!draft || draft.id !== draftId || !player.roguelikeData) {
+    return undefined;
+  }
+  if (!draft.choices.includes(relicId)) {
+    return undefined;
+  }
+  const relic = getRunRelic(relicId);
+  if (!relic) {
+    return undefined;
+  }
+
+  player.roguelikeData.pendingRelicDraft = undefined;
+  applyRunRelic(player, relic);
+  return relic;
+}
+
+/**
+ * Queue an Orbital Supply Drop Relic Draft on milestone generations.
+ * Base runs get 1 drop (Gen 5); Orbital Logistics & Orbital Drop Network add more (up to 4).
+ */
+export function maybeQueueSupplyDrop(game: IGame): PendingRelicDraft | undefined {
+  if (!game.isSoloMode() || !game.gameOptions.roguelikeProfileId) {
+    return undefined;
+  }
+  const dropCount = getPlayerSupplyDropCount(game);
+  const dropGens = getSupplyDropGenerations(dropCount);
+  if (!dropGens.includes(game.generation)) {
+    return undefined;
+  }
+  const player = game.players[0];
+  if (!player?.roguelikeData) {
+    return undefined;
   }
   const triggered = player.roguelikeData.supplyDropGensTriggered ?? [];
   if (triggered.includes(game.generation)) {
-    return;
+    return undefined;
   }
   triggered.push(game.generation);
   player.roguelikeData.supplyDropGensTriggered = triggered;
 
-  const alreadyChosen: ReadonlyArray<RunRelicId> = player.roguelikeData.chosenRelics ?? [];
-  const choices = rollSupplyDropRelics((max) => game.rng.nextInt(max), alreadyChosen);
-  if (choices.length === 0) {
-    return;
-  }
-
-  const gen = game.generation;
-  game.defer(new SimpleDeferredAction(player, () => {
-    const orOptions = new OrOptions(
-      ...choices.map((relic) =>
-        new SelectOption(
-          message('${0}: ${1}', (b) => b.string(relic.name).string(relic.description)),
-          'Claim Relic',
-        ).andThen(() => {
-          applyRunRelic(player, relic);
-          return undefined;
-        }),
-      ),
-    );
-    orOptions.title = message('🚀 Orbital Supply Drop (Gen ${0}) — Choose 1 Relic', (b) => b.number(gen));
-    return orOptions;
-  }), Priority.GAIN_RESOURCE_OR_PRODUCTION);
+  return queueRelicDraft(game, 'supply_drop');
 }
 
 /** Collect live metrics from an active or completed solo game for Run Contracts. */
@@ -245,8 +354,8 @@ export function triggerRandomEvent(
 
 /**
  * Roll for a random event at the start of each action phase.
- * Low base chance (6%) upgraded via Orbital Radar Array / Defense Veterans,
- * or 100% every generation when `debugEvents` is enabled on the run.
+ * Rare base chance (2%/gen, max 1 per normal run) upgraded via Orbital Radar Array /
+ * Defense Veterans, or 100% every generation when `debugEvents` is enabled on the run.
  */
 export function maybeTriggerRandomEvent(game: IGame): PendingRunEvent | undefined {
   if (!game.isSoloMode() || !game.gameOptions.roguelikeProfileId) {
@@ -261,6 +370,11 @@ export function maybeTriggerRandomEvent(game: IGame): PendingRunEvent | undefine
   }
 
   const debugEvents = Boolean(player.roguelikeData.debugEvents);
+  // In normal mode, limit random events to at most 1 per run so they feel special
+  if (!debugEvents && (player.roguelikeData.completedEvents?.length ?? 0) > 0) {
+    return undefined;
+  }
+
   const minGen = debugEvents ? 1 : 2;
   if (game.generation < minGen) {
     return undefined;
@@ -291,14 +405,21 @@ export function maybeTriggerRandomEvent(game: IGame): PendingRunEvent | undefine
 
 /**
  * Resolve a player's pending random event with a submitted score, grant tiered
- * in-run rewards, clear the pending event, and log the result.
+ * in-run rewards, roll for a bonus Mars Defense Relic Cache (boosted by Luck),
+ * clear the pending event, and log the result.
  */
 export function resolvePendingRunEvent(
   game: IGame,
   player: IPlayer,
   eventId: string,
   rawScore: number,
-): {score: number; reward: RunEventReward; rewardSummary: string; completed: CompletedRunEvent} | undefined {
+): {
+  score: number;
+  reward: RunEventReward;
+  rewardSummary: string;
+  completed: CompletedRunEvent;
+  relicDropped: boolean;
+} | undefined {
   const pending = player.roguelikeData?.pendingEvent;
   if (!pending || pending.id !== eventId || !player.roguelikeData) {
     return undefined;
@@ -345,5 +466,14 @@ export function resolvePendingRunEvent(
     b.number(score).string(reward.tierLabel).string(rewardSummary),
   );
 
-  return {score, reward, rewardSummary, completed};
+  // Roll for bonus Relic Cache on high Mars Defense scores (boosted by Luck)
+  let relicDropped = false;
+  const totalLuck = getPlayerTotalLuck(game, player);
+  const relicChance = computeMarsDefenseRelicDropChance(score, totalLuck);
+  if (relicChance > 0 && !player.roguelikeData.pendingRelicDraft && game.rng.next() < relicChance) {
+    const draft = queueRelicDraft(game, 'mars_defense');
+    relicDropped = draft !== undefined;
+  }
+
+  return {score, reward, rewardSummary, completed, relicDropped};
 }

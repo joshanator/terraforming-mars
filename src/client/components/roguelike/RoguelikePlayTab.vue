@@ -4,7 +4,7 @@
       <div>
         <h3 class="roguelike-play__title">Start a Run</h3>
         <p class="roguelike-play__subtitle">
-          Solo roguelike on a random board with Orbital Supply Drops (Gen 3/6/9) and 3 Mission Contracts.
+          Solo roguelike on a random board with rarity-tiered Orbital Relics, 3 Mission Contracts, and rare Random Events.
         </p>
         <p class="roguelike-play__meta">
           {{ upgradesUnlocked }} upgrade{{ upgradesUnlocked === 1 ? '' : 's' }} unlocked
@@ -56,6 +56,14 @@
           <div class="roguelike-play__highlight">
             <span class="roguelike-play__highlight-label">Random events / gen</span>
             <strong>{{ Math.round(effectiveEventChance * 100) }}%{{ debugEvents ? ' (Debug)' : '' }}</strong>
+          </div>
+          <div class="roguelike-play__highlight">
+            <span class="roguelike-play__highlight-label">Supply drops / run</span>
+            <strong>{{ totalSupplyDrops }}</strong>
+          </div>
+          <div class="roguelike-play__highlight">
+            <span class="roguelike-play__highlight-label">Starting Luck</span>
+            <strong>🍀 {{ totalLuck }}</strong>
           </div>
           <div v-if="xpMultiplier > 1" :style="bonusStyle(1)">
             XP multiplier: x{{ xpMultiplier.toFixed(1) }}
@@ -167,6 +175,7 @@ import {defineComponent, PropType} from 'vue';
 import {ComputedUpgradeBonuses} from '@/common/roguelike/UpgradeTreeState';
 import {ROGUELIKE_WIN_TR} from '@/common/roguelike/constants';
 import {computeEffectiveEventChance} from '@/common/roguelike/RunEvents';
+import {BASE_SUPPLY_DROPS, MAX_SUPPLY_DROPS} from '@/common/roguelike/RunRelics';
 
 type PlaySettings = {
   totalGenerations: number;
@@ -194,6 +203,8 @@ type PlaySettings = {
       productionMCBonus?: number;
       eventChanceBonus?: number;
       eventRewardBonus?: number;
+      supplyDropsBonus?: number;
+      luckBonus?: number;
     };
   };
 };
@@ -271,6 +282,8 @@ export default defineComponent({
         xpStreakBonus: 0,
         eventChanceBonus: 0,
         eventRewardBonus: 0,
+        supplyDropsBonus: 0,
+        luckBonus: 0,
         ascensionUnlocked: false,
       };
     },
@@ -280,6 +293,13 @@ export default defineComponent({
         this.settings?.ascension?.effects.eventChanceBonus ?? 0,
         this.debugEvents,
       );
+    },
+    totalSupplyDrops(): number {
+      const extra = this.bonuses.supplyDropsBonus + (this.settings?.ascension?.effects.supplyDropsBonus ?? 0);
+      return Math.min(MAX_SUPPLY_DROPS, BASE_SUPPLY_DROPS + extra);
+    },
+    totalLuck(): number {
+      return this.bonuses.luckBonus + (this.settings?.ascension?.effects.luckBonus ?? 0);
     },
     hasStartingResources(): boolean {
       const b = this.bonuses;

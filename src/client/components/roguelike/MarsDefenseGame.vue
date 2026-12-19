@@ -17,12 +17,18 @@
       <!-- Briefing screen -->
       <div v-if="phase === 'briefing'" class="mars-defense-briefing">
         <p class="mars-defense-intro">
-          Hostile orbital raiders are descending toward your Martian domes! Defend the perimeter for
-          <strong>45 seconds</strong> to salvage resources for this run.
+          Hostile orbital raiders are descending toward your Martian domes! Survive <strong>45 seconds</strong>,
+          chain hits for up to <strong>×4 Combo</strong>, and catch glowing <strong>Power-Up Capsules</strong>
+          (Rapid Fire, Triple Shot, Shield Repair, EMP Nova).
           <span v-if="event.rewardMultiplier > 1" class="mars-defense-mult-tag">
-            Reward Bonus: ×{{ event.rewardMultiplier.toFixed(2) }}
+            Salvage ×{{ event.rewardMultiplier.toFixed(2) }}
           </span>
         </p>
+
+        <div class="mars-defense-relic-hint">
+          🎁 <strong>Bonus Relic Cache:</strong> Score <strong>1,500+</strong> for a chance to unlock an Orbital Relic Draft
+          (<strong>3,800+</strong> guaranteed · boosted by your <strong>🍀 {{ luck }} Luck</strong>!).
+        </div>
 
         <div class="mars-defense-tiers">
           <div
@@ -54,9 +60,14 @@
         <div class="mars-defense-hud">
           <span>SCORE: <strong>{{ score }}</strong></span>
           <span>WAVE: <strong>{{ wave }}</strong></span>
+          <span>COMBO: <strong>×{{ comboMultiplier }}</strong></span>
           <span>TIME: <strong>{{ timeLeft }}s</strong></span>
           <span>LIVES: <strong>{{ '♥'.repeat(Math.max(0, lives)) }}</strong></span>
-          <span class="mars-defense-live-tier">{{ currentTierReward.tierLabel }} ({{ currentTierText }})</span>
+          <span class="mars-defense-live-tier">
+            {{ currentTierReward.tierLabel }} ({{ currentTierText }})
+            <template v-if="activePowerupLabel"> · ⚡ {{ activePowerupLabel }}</template>
+            <template v-if="relicDropPercent > 0"> · 🎁 Relic {{ relicDropPercent }}%</template>
+          </span>
         </div>
 
         <canvas
@@ -101,11 +112,14 @@
       <div v-if="phase === 'debrief'" class="mars-defense-debrief">
         <div class="mars-defense-debrief-rank">{{ currentTierReward.tierLabel }}</div>
         <div class="mars-defense-debrief-score">FINAL SCORE: {{ score }}</div>
-        <div class="mars-defense-debrief-reason">{{ endReason }}</div>
+        <div class="mars-defense-debrief-reason">{{ endReason }} · Max Combo ×{{ maxComboReached }}</div>
 
         <div class="mars-defense-reward-box">
           <div class="mars-defense-reward-label">SALVAGE EARNED FOR THIS RUN</div>
           <div class="mars-defense-reward-value">{{ currentTierText }}</div>
+          <div v-if="relicDropPercent > 0" class="mars-defense-relic-roll">
+            🎁 Orbital Relic Cache Drop Chance: <strong>{{ relicDropPercent }}%</strong>
+          </div>
         </div>
 
         <div v-if="submitError" class="mars-defense-error">{{ submitError }}</div>
@@ -130,6 +144,7 @@ import {
   MARS_DEFENSE_TIERS,
   PendingRunEvent,
   RunEventReward,
+  computeMarsDefenseRelicDropChance,
   computeMarsDefenseReward,
   formatRunEventReward,
 } from '@/common/roguelike/RunEvents';
@@ -139,6 +154,7 @@ import {PlayerViewModel} from '@/common/models/PlayerModel';
 interface Bullet {
   x: number;
   y: number;
+  vx: number;
   vy: number;
   fromPlayer: boolean;
 }
@@ -167,11 +183,31 @@ interface Particle {
   color: string;
 }
 
+type PowerupKind = 'rapid' | 'triple' | 'shield' | 'emp';
+
+interface PowerupCapsule {
+  x: number;
+  y: number;
+  vy: number;
+  kind: PowerupKind;
+}
+
+interface FloatingText {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  life: number;
+}
+
 interface Ufo {
   active: boolean;
   x: number;
   y: number;
   vx: number;
+  hp: number;
+  maxHp: number;
+  boss: boolean;
 }
 
 interface Star {
@@ -186,7 +222,6 @@ const CANVAS_H = 340;
 const ROUND_SECONDS = 45;
 const PIXEL = 3;
 
-// 8x6 pixel sprites (1 = lit pixel)
 const SPRITE_CRUISER_A = [
   '00111100',
   '01111110',
@@ -250,6 +285,20 @@ const SPRITE_UFO = [
   '0010000100',
 ];
 
+const POWERUP_COLORS: Record<PowerupKind, string> = {
+  rapid: '#ffe066',
+  triple: '#59e0ff',
+  shield: '#6ef29a',
+  emp: '#f07dff',
+};
+
+const POWERUP_LETTERS: Record<PowerupKind, string> = {
+  rapid: 'R',
+  triple: 'T',
+  shield: 'S',
+  emp: 'E',
+};
+
 export default defineComponent({
   name: 'MarsDefenseGame',
   props: {
@@ -260,6 +309,10 @@ export default defineComponent({
     playerId: {
       type: String,
       required: true,
+    },
+    luck: {
+      type: Number,
+      default: 0,
     },
   },
   emits: ['resolved'],
@@ -272,6 +325,10 @@ export default defineComponent({
       wave: 1,
       lives: 3,
       timeLeft: ROUND_SECONDS,
+      comboStreak: 0,
+      maxComboReached: 1,
+      rapidTimer: 0,
+      tripleTimer: 0,
       endReason: '',
       muted: false,
       submitting: false,
@@ -288,18 +345,42 @@ export default defineComponent({
       invaderStepTimer: 0,
       invaderAnimFrame: 0,
       enemyFireTimer: 0.9,
-      ufoTimer: 9,
+      ufoTimer: 8,
       keys: {} as Record<string, boolean>,
       bullets: [] as Bullet[],
       invaders: [] as Invader[],
       shields: [] as ShieldBlock[],
       particles: [] as Particle[],
+      powerups: [] as PowerupCapsule[],
+      floatingTexts: [] as FloatingText[],
       stars: [] as Star[],
-      ufo: {active: false, x: -40, y: 24, vx: 95} as Ufo,
+      ufo: {active: false, x: -40, y: 20, vx: 95, hp: 1, maxHp: 1, boss: false} as Ufo,
       audioCtx: null as AudioContext | null,
     };
   },
   computed: {
+    comboMultiplier(): number {
+      if (this.comboStreak >= 14) {
+        return 4;
+      }
+      if (this.comboStreak >= 8) {
+        return 3;
+      }
+      if (this.comboStreak >= 4) {
+        return 2;
+      }
+      return 1;
+    },
+    activePowerupLabel(): string {
+      const parts: string[] = [];
+      if (this.tripleTimer > 0) {
+        parts.push(`TRIPLE ${Math.ceil(this.tripleTimer)}s`);
+      }
+      if (this.rapidTimer > 0) {
+        parts.push(`RAPID ${Math.ceil(this.rapidTimer)}s`);
+      }
+      return parts.join(' + ');
+    },
     displayTiers(): Array<{tier: number; minScore: number; label: string; rewardText: string}> {
       return MARS_DEFENSE_TIERS
         .filter((t) => t.tier > 0)
@@ -315,6 +396,9 @@ export default defineComponent({
     },
     currentTierText(): string {
       return formatRunEventReward(this.currentTierReward);
+    },
+    relicDropPercent(): number {
+      return Math.round(computeMarsDefenseRelicDropChance(this.score, this.luck) * 100);
     },
   },
   mounted() {
@@ -333,7 +417,7 @@ export default defineComponent({
   methods: {
     initStars() {
       const list: Star[] = [];
-      for (let i = 0; i < 48; i++) {
+      for (let i = 0; i < 52; i++) {
         list.push({
           x: Math.floor(Math.random() * CANVAS_W),
           y: Math.floor(Math.random() * (CANVAS_H - 70)),
@@ -381,6 +465,52 @@ export default defineComponent({
     },
     onKeyUp(e: KeyboardEvent) {
       this.keys[e.code] = false;
+    },
+    addFloatingText(x: number, y: number, text: string, color: string) {
+      this.floatingTexts.push({x, y, text, color, life: 0.85});
+    },
+    registerHit(basePoints: number, x: number, y: number, color: string) {
+      this.comboStreak += 1;
+      const mult = this.comboMultiplier;
+      if (mult > this.maxComboReached) {
+        this.maxComboReached = mult;
+      }
+      const gained = basePoints * mult;
+      this.score += gained;
+      this.addFloatingText(x, y, mult > 1 ? `+${gained} ×${mult}` : `+${gained}`, color);
+    },
+    maybeSpawnPowerup(x: number, y: number, guaranteed: boolean = false) {
+      if (!guaranteed && Math.random() > 0.16) {
+        return;
+      }
+      const kinds: PowerupKind[] = ['rapid', 'triple', 'shield', 'emp'];
+      const kind = kinds[Math.floor(Math.random() * kinds.length)];
+      this.powerups.push({x, y, vy: 85, kind});
+    },
+    applyPowerup(kind: PowerupKind) {
+      this.playTone(980, 0.14, 'triangle', 0.07);
+      if (kind === 'rapid') {
+        this.rapidTimer = 8;
+        this.addFloatingText(this.playerX, CANVAS_H - 64, 'RAPID FIRE!', '#ffe066');
+      } else if (kind === 'triple') {
+        this.tripleTimer = 8;
+        this.addFloatingText(this.playerX, CANVAS_H - 64, 'TRIPLE SHOT!', '#59e0ff');
+      } else if (kind === 'shield') {
+        if (this.lives < 3) {
+          this.lives += 1;
+        }
+        this.buildShields();
+        this.addFloatingText(this.playerX, CANVAS_H - 64, 'SHIELDS REPAIRED!', '#6ef29a');
+      } else if (kind === 'emp') {
+        this.bullets = this.bullets.filter((b) => b.fromPlayer);
+        const frontRow = this.invaders.filter((i) => i.alive).slice(-6);
+        for (const inv of frontRow) {
+          inv.alive = false;
+          this.score += inv.points;
+          this.spawnExplosion(inv.x + 12, inv.y + 9, '#f07dff');
+        }
+        this.addFloatingText(CANVAS_W / 2 - 40, CANVAS_H / 2, 'EMP NOVA!', '#f07dff');
+      }
     },
     buildShields() {
       const blocks: ShieldBlock[] = [];
@@ -432,17 +562,23 @@ export default defineComponent({
       this.score = 0;
       this.wave = 1;
       this.lives = 3;
+      this.comboStreak = 0;
+      this.maxComboReached = 1;
+      this.rapidTimer = 0;
+      this.tripleTimer = 0;
       this.timeLeft = ROUND_SECONDS;
       this.elapsedSeconds = 0;
       this.playerX = CANVAS_W / 2 - 14;
       this.bullets = [];
       this.particles = [];
+      this.powerups = [];
+      this.floatingTexts = [];
       this.keys = {};
       this.touchLeft = false;
       this.touchRight = false;
       this.touchFire = false;
-      this.ufo = {active: false, x: -40, y: 22, vx: 95};
-      this.ufoTimer = 8;
+      this.ufo = {active: false, x: -40, y: 20, vx: 95, hp: 1, maxHp: 1, boss: false};
+      this.ufoTimer = 7;
       this.buildShields();
       this.spawnWave(1);
       this.phase = 'playing';
@@ -462,7 +598,7 @@ export default defineComponent({
       this.stopLoop();
       this.endReason = reason;
       this.phase = 'debrief';
-      this.playTone(this.score >= 600 ? 660 : 220, 0.25, 'triangle');
+      this.playTone(this.score >= 1200 ? 660 : 220, 0.25, 'triangle');
     },
     spawnExplosion(x: number, y: number, color: string) {
       for (let i = 0; i < 10; i++) {
@@ -494,18 +630,20 @@ export default defineComponent({
     },
     update(dt: number) {
       this.elapsedSeconds += dt;
-      const remaining = Math.max(0, Math.ceil(ROUND_SECONDS - this.elapsedSeconds));
-      this.timeLeft = remaining;
+      this.timeLeft = Math.max(0, Math.ceil(ROUND_SECONDS - this.elapsedSeconds));
       if (this.elapsedSeconds >= ROUND_SECONDS) {
         this.finishGame('45s orbital defense shift complete!');
         return;
       }
 
+      this.rapidTimer = Math.max(0, this.rapidTimer - dt);
+      this.tripleTimer = Math.max(0, this.tripleTimer - dt);
+
       // Player movement
       const moveLeft = this.keys.ArrowLeft || this.keys.KeyA || this.touchLeft;
       const moveRight = this.keys.ArrowRight || this.keys.KeyD || this.touchRight;
       const firing = this.keys.Space || this.keys.ArrowUp || this.keys.KeyW || this.touchFire;
-      const speed = 230;
+      const speed = 240;
       if (moveLeft) {
         this.playerX = Math.max(12, this.playerX - speed * dt);
       }
@@ -513,33 +651,51 @@ export default defineComponent({
         this.playerX = Math.min(CANVAS_W - 40, this.playerX + speed * dt);
       }
 
-      // Player fire
+      // Player fire (supports Rapid Fire & Triple Shot)
       this.fireCooldown = Math.max(0, this.fireCooldown - dt);
       const activePlayerBullets = this.bullets.filter((b) => b.fromPlayer).length;
-      if (firing && this.fireCooldown <= 0 && activePlayerBullets < 2) {
-        this.bullets.push({
-          x: this.playerX + 13,
-          y: CANVAS_H - 50,
-          vy: -340,
-          fromPlayer: true,
-        });
-        this.fireCooldown = 0.22;
-        this.playTone(780, 0.06, 'square', 0.04);
+      const maxBullets = this.tripleTimer > 0 ? 6 : this.rapidTimer > 0 ? 4 : 2;
+      const cooldown = this.rapidTimer > 0 ? 0.11 : 0.21;
+      if (firing && this.fireCooldown <= 0 && activePlayerBullets < maxBullets) {
+        if (this.tripleTimer > 0) {
+          this.bullets.push(
+            {x: this.playerX + 13, y: CANVAS_H - 50, vx: -65, vy: -340, fromPlayer: true},
+            {x: this.playerX + 13, y: CANVAS_H - 50, vx: 0, vy: -350, fromPlayer: true},
+            {x: this.playerX + 13, y: CANVAS_H - 50, vx: 65, vy: -340, fromPlayer: true},
+          );
+        } else {
+          this.bullets.push({
+            x: this.playerX + 13,
+            y: CANVAS_H - 50,
+            vx: 0,
+            vy: -350,
+            fromPlayer: true,
+          });
+        }
+        this.fireCooldown = cooldown;
+        this.playTone(this.tripleTimer > 0 ? 920 : 780, 0.05, 'square', 0.04);
       }
 
-      // UFO spawning & motion
+      // UFO / Dreadnought Boss spawning & motion
       this.ufoTimer -= dt;
       if (!this.ufo.active && this.ufoTimer <= 0) {
-        this.ufo.active = true;
+        const isBoss = this.wave >= 2;
         const fromLeft = Math.random() < 0.5;
-        this.ufo.x = fromLeft ? -34 : CANVAS_W + 4;
-        this.ufo.vx = fromLeft ? 105 : -105;
-        this.ufoTimer = 11 + Math.random() * 5;
-        this.playTone(520, 0.14, 'sine', 0.04);
+        this.ufo = {
+          active: true,
+          x: fromLeft ? -36 : CANVAS_W + 4,
+          y: 20,
+          vx: (fromLeft ? 1 : -1) * (isBoss ? 80 : 108),
+          hp: isBoss ? 3 : 1,
+          maxHp: isBoss ? 3 : 1,
+          boss: isBoss,
+        };
+        this.ufoTimer = 10 + Math.random() * 4;
+        this.playTone(isBoss ? 320 : 520, 0.16, 'sine', 0.05);
       }
       if (this.ufo.active) {
         this.ufo.x += this.ufo.vx * dt;
-        if (this.ufo.x < -48 || this.ufo.x > CANVAS_W + 48) {
+        if (this.ufo.x < -52 || this.ufo.x > CANVAS_W + 52) {
           this.ufo.active = false;
         }
       }
@@ -547,14 +703,15 @@ export default defineComponent({
       // Invader march
       const aliveInvaders = this.invaders.filter((inv) => inv.alive);
       if (aliveInvaders.length === 0) {
-        this.score += 250;
+        this.score += 300;
         this.wave += 1;
+        this.addFloatingText(CANVAS_W / 2 - 48, CANVAS_H / 2, `WAVE ${this.wave}! +300`, '#ffd580');
         this.playTone(880, 0.18, 'triangle', 0.06);
         this.spawnWave(this.wave);
         return;
       }
 
-      const stepInterval = Math.max(0.11, 0.48 - this.wave * 0.05 - (32 - aliveInvaders.length) * 0.009);
+      const stepInterval = Math.max(0.11, 0.46 - this.wave * 0.05 - (32 - aliveInvaders.length) * 0.009);
       this.invaderStepTimer += dt;
       if (this.invaderStepTimer >= stepInterval) {
         this.invaderStepTimer = 0;
@@ -590,21 +747,37 @@ export default defineComponent({
         this.bullets.push({
           x: shooter.x + 12,
           y: shooter.y + 18,
+          vx: 0,
           vy: 155 + this.wave * 18,
           fromPlayer: false,
         });
-        this.enemyFireTimer = Math.max(0.32, 0.95 - this.wave * 0.1);
+        this.enemyFireTimer = Math.max(0.30, 0.92 - this.wave * 0.1);
       }
+
+      // Update power-up capsules
+      const nextPowerups: PowerupCapsule[] = [];
+      for (const cap of this.powerups) {
+        cap.y += cap.vy * dt;
+        if (cap.y > CANVAS_H - 28) {
+          continue;
+        }
+        if (cap.x >= this.playerX - 8 && cap.x <= this.playerX + 32 && cap.y >= CANVAS_H - 54 && cap.y <= CANVAS_H - 30) {
+          this.applyPowerup(cap.kind);
+          continue;
+        }
+        nextPowerups.push(cap);
+      }
+      this.powerups = nextPowerups;
 
       // Update bullets & collisions
       const remainingBullets: Bullet[] = [];
       for (const b of this.bullets) {
+        b.x += b.vx * dt;
         b.y += b.vy * dt;
-        if (b.y < 0 || b.y > CANVAS_H - 26) {
+        if (b.y < 0 || b.y > CANVAS_H - 26 || b.x < 0 || b.x > CANVAS_W) {
           continue;
         }
 
-        // Shield collision
         let consumed = false;
         for (let i = this.shields.length - 1; i >= 0; i--) {
           const s = this.shields[i];
@@ -622,21 +795,29 @@ export default defineComponent({
         }
 
         if (b.fromPlayer) {
-          // UFO hit
-          if (this.ufo.active && b.x >= this.ufo.x && b.x <= this.ufo.x + 30 && b.y >= this.ufo.y && b.y <= this.ufo.y + 16) {
-            this.ufo.active = false;
-            this.score += 250;
-            this.spawnExplosion(this.ufo.x + 15, this.ufo.y + 8, '#ffd580');
-            this.playTone(960, 0.16, 'sawtooth', 0.06);
+          if (this.ufo.active && b.x >= this.ufo.x && b.x <= this.ufo.x + 34 && b.y >= this.ufo.y && b.y <= this.ufo.y + 18) {
+            this.ufo.hp -= 1;
+            if (this.ufo.hp <= 0) {
+              this.ufo.active = false;
+              const pts = this.ufo.boss ? 500 : 250;
+              this.registerHit(pts, this.ufo.x, this.ufo.y + 10, '#ffd580');
+              this.spawnExplosion(this.ufo.x + 15, this.ufo.y + 8, '#ffd580');
+              this.maybeSpawnPowerup(this.ufo.x + 15, this.ufo.y + 12, true);
+              this.playTone(960, 0.16, 'sawtooth', 0.06);
+            } else {
+              this.spawnExplosion(b.x, b.y, '#ffae42');
+              this.playTone(480, 0.06, 'square', 0.05);
+            }
             continue;
           }
-          // Invader hit
+
           let hitInvader = false;
           for (const inv of aliveInvaders) {
             if (b.x >= inv.x && b.x <= inv.x + 24 && b.y >= inv.y && b.y <= inv.y + 18) {
               inv.alive = false;
-              this.score += inv.points;
+              this.registerHit(inv.points, inv.x, inv.y, inv.color);
               this.spawnExplosion(inv.x + 12, inv.y + 9, inv.color);
+              this.maybeSpawnPowerup(inv.x + 12, inv.y + 9, false);
               this.playTone(300, 0.07, 'sawtooth', 0.05);
               hitInvader = true;
               break;
@@ -646,10 +827,11 @@ export default defineComponent({
             continue;
           }
         } else {
-          // Player turret hit
           if (b.x >= this.playerX && b.x <= this.playerX + 27 && b.y >= CANVAS_H - 50 && b.y <= CANVAS_H - 32) {
             this.lives -= 1;
+            this.comboStreak = 0;
             this.spawnExplosion(this.playerX + 13, CANVAS_H - 42, '#ff5555');
+            this.addFloatingText(this.playerX, CANVAS_H - 60, 'HIT!', '#ff6666');
             this.playTone(130, 0.22, 'sawtooth', 0.08);
             if (this.lives <= 0) {
               this.finishGame('Defense turret destroyed!');
@@ -674,6 +856,17 @@ export default defineComponent({
         }
       }
       this.particles = nextParticles;
+
+      // Floating texts
+      const nextTexts: FloatingText[] = [];
+      for (const ft of this.floatingTexts) {
+        ft.y -= 28 * dt;
+        ft.life -= dt;
+        if (ft.life > 0) {
+          nextTexts.push(ft);
+        }
+      }
+      this.floatingTexts = nextTexts;
     },
     drawSprite(ctx: CanvasRenderingContext2D, sprite: string[], x: number, y: number, color: string, scale: number = PIXEL) {
       ctx.fillStyle = color;
@@ -696,22 +889,19 @@ export default defineComponent({
         return;
       }
 
-      // Deep space background
       ctx.fillStyle = '#090b16';
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-      // Stars
       for (const star of this.stars) {
         ctx.fillStyle = `rgba(255, 240, 220, ${star.alpha})`;
         ctx.fillRect(star.x, star.y, star.size, star.size);
       }
 
-      // Mars rusty horizon + colony domes
+      // Mars horizon + domes
       ctx.fillStyle = '#5a2112';
       ctx.fillRect(0, CANVAS_H - 30, CANVAS_W, 30);
       ctx.fillStyle = '#8b351e';
       ctx.fillRect(0, CANVAS_H - 30, CANVAS_W, 4);
-      // Craters & glowing colony domes
       const domeXs = [55, 175, 305, 425];
       for (const dx of domeXs) {
         ctx.fillStyle = '#3dc8ff';
@@ -720,15 +910,20 @@ export default defineComponent({
         ctx.fillRect(dx - 5, CANVAS_H - 37, 10, 3);
       }
 
-      // Shields
       for (const s of this.shields) {
         ctx.fillStyle = s.hp >= 2 ? '#59d6ff' : '#2f7fa3';
         ctx.fillRect(s.x, s.y, 5, 5);
       }
 
-      // UFO
+      // UFO / Boss
       if (this.ufo.active) {
-        this.drawSprite(ctx, SPRITE_UFO, this.ufo.x, this.ufo.y, '#ffd580', 3);
+        this.drawSprite(ctx, SPRITE_UFO, this.ufo.x, this.ufo.y, this.ufo.boss ? '#ff6a6a' : '#ffd580', 3);
+        if (this.ufo.boss) {
+          ctx.fillStyle = '#333';
+          ctx.fillRect(Math.round(this.ufo.x), Math.round(this.ufo.y - 6), 30, 3);
+          ctx.fillStyle = '#ff6a6a';
+          ctx.fillRect(Math.round(this.ufo.x), Math.round(this.ufo.y - 6), Math.round((30 * this.ufo.hp) / this.ufo.maxHp), 3);
+        }
       }
 
       // Invaders
@@ -747,12 +942,23 @@ export default defineComponent({
         this.drawSprite(ctx, sprite, inv.x, inv.y, inv.color, PIXEL);
       }
 
-      // Player turret
-      this.drawSprite(ctx, SPRITE_TURRET, this.playerX, CANVAS_H - 48, '#f4a460', PIXEL);
+      // Power-up capsules
+      for (const cap of this.powerups) {
+        const col = POWERUP_COLORS[cap.kind];
+        ctx.fillStyle = col;
+        ctx.fillRect(Math.round(cap.x - 6), Math.round(cap.y - 6), 13, 13);
+        ctx.fillStyle = '#090b16';
+        ctx.font = 'bold 10px monospace';
+        ctx.fillText(POWERUP_LETTERS[cap.kind], Math.round(cap.x - 3), Math.round(cap.y + 4));
+      }
+
+      // Player turret (glows cyan during Triple Shot / gold during Rapid Fire)
+      const turretColor = this.tripleTimer > 0 ? '#59e0ff' : this.rapidTimer > 0 ? '#ffe066' : '#f4a460';
+      this.drawSprite(ctx, SPRITE_TURRET, this.playerX, CANVAS_H - 48, turretColor, PIXEL);
 
       // Bullets
       for (const b of this.bullets) {
-        ctx.fillStyle = b.fromPlayer ? '#7df9ff' : '#ff5f5f';
+        ctx.fillStyle = b.fromPlayer ? (this.tripleTimer > 0 ? '#59e0ff' : '#7df9ff') : '#ff5f5f';
         ctx.fillRect(Math.round(b.x - 1), Math.round(b.y - 4), 3, 9);
       }
 
@@ -760,6 +966,13 @@ export default defineComponent({
       for (const p of this.particles) {
         ctx.fillStyle = p.color;
         ctx.fillRect(Math.round(p.x), Math.round(p.y), 3, 3);
+      }
+
+      // Floating score popups
+      ctx.font = 'bold 11px monospace';
+      for (const ft of this.floatingTexts) {
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
       }
     },
     async submitScore(finalScore: number) {
@@ -781,7 +994,7 @@ export default defineComponent({
         const data = await res.json() as {
           ok?: boolean;
           playerModel?: PlayerViewModel;
-          rewardSummary?: string;
+          relicDropped?: boolean;
           error?: string;
         };
         if (!res.ok || !data.ok) {
@@ -820,7 +1033,7 @@ export default defineComponent({
 
 .mars-defense-modal {
   width: 100%;
-  max-width: 560px;
+  max-width: 580px;
   background: linear-gradient(180deg, #15192a 0%, #0d101c 100%);
   border: 2px solid #f4a460;
   border-radius: 10px;
@@ -890,8 +1103,19 @@ export default defineComponent({
 .mars-defense-intro {
   font-size: 13px;
   line-height: 1.5;
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   color: #dbe3ff;
+}
+
+.mars-defense-relic-hint {
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(192, 132, 252, 0.14);
+  border: 1px solid rgba(192, 132, 252, 0.45);
+  color: #f3e8ff;
 }
 
 .mars-defense-mult-tag {
@@ -1085,6 +1309,12 @@ export default defineComponent({
   font-size: 16px;
   font-weight: 700;
   color: #d8ffdf;
+}
+
+.mars-defense-relic-roll {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #e9d5ff;
 }
 
 .mars-defense-error {

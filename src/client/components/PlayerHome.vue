@@ -28,6 +28,12 @@
       <span v-if="game.roguelikeBonuses.startingUpgradePoints > 0" style="color: #8cf;" title="Bonus upgrade points at the start of each ascension cycle">+{{ game.roguelikeBonuses.startingUpgradePoints }} cycle pt{{ game.roguelikeBonuses.startingUpgradePoints === 1 ? '' : 's' }}</span>
       <span v-if="game.roguelikeBonuses.seed" style="color: #ffd580; font-size: 12px;" title="Deterministic run seed">Seed: {{ game.roguelikeBonuses.seed }}</span>
       <span
+        v-if="game.roguelikeBonuses.totalLuck !== undefined"
+        style="color: #86efac; font-size: 12px; font-weight: 600;"
+        title="Luck increases Rare, Epic, and Legendary Relic odds and Mars Defense relic drop chance">
+        🍀 Luck: {{ game.roguelikeBonuses.totalLuck }}
+      </span>
+      <span
         v-if="game.roguelikeBonuses.eventChance !== undefined"
         :style="game.roguelikeBonuses.debugEvents ? 'color: #d6a4ff; font-size: 12px; font-weight: 600;' : 'color: #9be7ff; font-size: 12px;'"
         title="Per-generation chance to trigger a Random Event (Mars Defense)">
@@ -50,6 +56,14 @@
           👾 Trigger Mars Defense
         </button>
         <button
+          v-if="game.roguelikeBonuses.debugEvents"
+          type="button"
+          @click="triggerDebugRelic"
+          title="Immediately open a 1-of-3 Relic Draft"
+          style="padding: 4px 9px; font-size: 11px; background: rgba(192,132,252,0.28); color: #f3e8ff; border: 1px solid #c084fc; border-radius: 4px; cursor: pointer; font-weight: 600;">
+          🎁 Trigger Relic
+        </button>
+        <button
           @click="abortRoguelikeRun"
           title="End run early and receive 50% of XP earned so far"
           style="padding: 4px 10px; font-size: 12px; background: rgba(170,68,68,0.85); color: #fff; border: 1px solid #c66; border-radius: 4px; cursor: pointer;">
@@ -63,8 +77,8 @@
         <span
           v-for="relic in game.roguelikeBonuses.chosenRelics"
           :key="relic.id"
-          :title="relic.description"
-          style="padding: 2px 8px; background: rgba(244,164,96,0.18); border: 1px solid rgba(244,164,96,0.5); border-radius: 999px; font-size: 12px; color: #ffe2b8;">
+          :title="'[' + relic.rarity.toUpperCase() + '] ' + relic.description"
+          :style="relicChipStyle(relic.rarity)">
           ✦ {{ relic.name }}
         </span>
       </div>
@@ -86,7 +100,15 @@
       v-if="game.roguelikeBonuses && game.roguelikeBonuses.pendingEvent && game.phase !== 'end'"
       :event="game.roguelikeBonuses.pendingEvent"
       :player-id="playerView.id"
+      :luck="game.roguelikeBonuses.totalLuck || 0"
       @resolved="onRandomEventResolved"
+    />
+
+    <RelicDraftModal
+      v-if="game.roguelikeBonuses && game.roguelikeBonuses.pendingRelicDraft && !game.roguelikeBonuses.pendingEvent && game.phase !== 'end'"
+      :draft="game.roguelikeBonuses.pendingRelicDraft"
+      :player-id="playerView.id"
+      @claimed="onRandomEventResolved"
     />
 
     <div v-if="game.phase === 'end'">
@@ -273,6 +295,7 @@ import {setDocumentTitle} from '@/client/utils/documentTitle';
 import {vueRoot} from '@/client/components/vueRoot';
 import {paths} from '@/common/app/paths';
 import MarsDefenseGame from '@/client/components/roguelike/MarsDefenseGame.vue';
+import RelicDraftModal from '@/client/components/roguelike/RelicDraftModal.vue';
 
 type PlayerHomeModel = {
   showHand: boolean;
@@ -405,6 +428,7 @@ export default defineComponent({
     UndergroundTokens,
     KeyboardShortcuts,
     MarsDefenseGame,
+    RelicDraftModal,
   },
   methods: {
     isPlayerActing(playerView: PlayerViewModel) : boolean {
@@ -486,6 +510,31 @@ export default defineComponent({
       } catch (e) {
         console.error('Error triggering debug event:', e);
       }
+    },
+    async triggerDebugRelic() {
+      try {
+        const res = await roguelikeFetch(`/${paths.API_ROGUELIKE_DEBUG_EVENT}`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({playerId: this.playerView.id, action: 'trigger_relic'}),
+        });
+        if (res.ok) {
+          vueRoot(this).updatePlayer();
+        }
+      } catch (e) {
+        console.error('Error triggering debug relic:', e);
+      }
+    },
+    relicChipStyle(rarity: string): string {
+      const palette: Record<string, {bg: string; border: string; color: string}> = {
+        common: {bg: 'rgba(148,163,184,0.18)', border: '#94a3b8', color: '#e2e8f0'},
+        uncommon: {bg: 'rgba(74,222,128,0.18)', border: '#4ade80', color: '#bbf7d0'},
+        rare: {bg: 'rgba(56,189,248,0.2)', border: '#38bdf8', color: '#bae6fd'},
+        epic: {bg: 'rgba(192,132,252,0.22)', border: '#c084fc', color: '#f3e8ff'},
+        legendary: {bg: 'rgba(251,191,36,0.24)', border: '#fbbf24', color: '#fef08a'},
+      };
+      const c = palette[rarity] ?? palette.common;
+      return `padding: 2px 8px; background: ${c.bg}; border: 1px solid ${c.border}; border-radius: 999px; font-size: 12px; color: ${c.color};`;
     },
     onRandomEventResolved() {
       vueRoot(this).updatePlayer();

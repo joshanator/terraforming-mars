@@ -14,14 +14,14 @@ export const RunEventType = {
 } as const;
 export type RunEventType = typeof RunEventType[keyof typeof RunEventType];
 
-/** Base per-generation random event chance (low by default; upgradeable in the trees). */
-export const BASE_RANDOM_EVENT_CHANCE = 0.06;
+/** Base per-generation random event chance (rare by default; upgradeable in the trees). */
+export const BASE_RANDOM_EVENT_CHANCE = 0.02;
 
 /** Hard cap on per-generation random event chance in normal (non-debug) runs. */
-export const MAX_RANDOM_EVENT_CHANCE = 0.65;
+export const MAX_RANDOM_EVENT_CHANCE = 0.35;
 
 /** Server-side upper bound on submitted Mars Defense score to prevent abuse. */
-export const MARS_DEFENSE_MAX_SCORE = 5000;
+export const MARS_DEFENSE_MAX_SCORE = 8000;
 
 /** Pending random event persisted on the player until resolved or skipped. */
 export interface PendingRunEvent {
@@ -131,6 +131,25 @@ export function computeMarsDefenseReward(
     heat: scale(matched.heat),
     tr: matched.tr,
   };
+}
+
+/**
+ * Chance [0..1] that a Mars Defense score awards a bonus Orbital Relic Cache.
+ * Boosted by the player's Luck stat (+0.5% per Luck point).
+ */
+export function computeMarsDefenseRelicDropChance(rawScore: number, luck: number = 0): number {
+  const score = clampMarsDefenseScore(rawScore);
+  const luckBonus = Math.max(0, luck) * 0.005;
+  if (score >= 3800) {
+    return 1;
+  }
+  if (score >= 2800) {
+    return Math.min(0.95, 0.60 + luckBonus);
+  }
+  if (score >= 1500) {
+    return Math.min(0.75, 0.25 + luckBonus);
+  }
+  return 0;
 }
 
 /** Format a RunEventReward as a short human-readable string (e.g. "+12 M€, +2 Steel"). */

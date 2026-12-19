@@ -8,7 +8,7 @@ import {
   getEarnedAscensionPoints,
   getHighestAscensionRecordXPMultiplier,
 } from './AscensionPoints';
-import {RunRelicId} from './RunRelics';
+import {PendingRelicDraft, RunRelicId} from './RunRelics';
 import {RunContractId} from './RunContracts';
 import {CompletedRunEvent, PendingRunEvent} from './RunEvents';
 
@@ -57,6 +57,10 @@ export interface RoguelikePlayerData {
   completedEvents?: CompletedRunEvent[];
   /** Debug mode: auto-trigger random events every generation & expose manual trigger */
   debugEvents?: boolean;
+  /** Currently active 1-of-3 relic draft awaiting selection in RelicDraftModal */
+  pendingRelicDraft?: PendingRelicDraft;
+  /** Cumulative in-run Luck gained from luck-promoting relics */
+  runLuckBonus?: number;
 }
 
 /** Summary record of a completed roguelike run stored in profile.runHistory */

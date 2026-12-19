@@ -7,39 +7,112 @@ import {
   clampMarsDefenseScore,
   computeEffectiveEventChance,
   computeEffectiveEventRewardMultiplier,
+  computeMarsDefenseRelicDropChance,
   computeMarsDefenseReward,
   formatRunEventReward,
 } from '../../src/common/roguelike/RunEvents';
+import {
+  getRelicRarityWeights,
+  getRunRelic,
+  getSupplyDropGenerations,
+} from '../../src/common/roguelike/RunRelics';
 import {calculateUpgradeBonuses, createUpgradeTreeState} from '../../src/common/roguelike/UpgradeTreeState';
 import {computeAscensionEffects} from '../../src/common/roguelike/AscensionTree';
-import {maybeTriggerRandomEvent, resolvePendingRunEvent, triggerRandomEvent} from '../../src/server/roguelike/RunModifiers';
+import {
+  applyRunRelic,
+  maybeTriggerRandomEvent,
+  resolvePendingRelicDraft,
+  resolvePendingRunEvent,
+  triggerRandomEvent,
+} from '../../src/server/roguelike/RunModifiers';
 import {ProfileManager} from '../../src/server/roguelike/ProfileManager';
 import {testGame} from '../TestGame';
 import {Resource} from '../../src/common/Resource';
 
-describe('Roguelike Random Events & Mars Defense', () => {
+describe('Roguelike Random Events, Relics & Mars Defense', () => {
   it('computes effective event chance with upgrade & ascension bonuses and debug override', () => {
     expect(computeEffectiveEventChance(0, 0, false)).to.equal(BASE_RANDOM_EVENT_CHANCE);
-    expect(computeEffectiveEventChance(0.10, 0.05, false)).to.be.closeTo(0.21, 1e-6);
+    expect(computeEffectiveEventChance(0.04, 0.03, false)).to.be.closeTo(0.09, 1e-6);
     expect(computeEffectiveEventChance(0.90, 0.50, false)).to.equal(MAX_RANDOM_EVENT_CHANCE);
     expect(computeEffectiveEventChance(0, 0, true)).to.equal(1);
   });
 
-  it('aggregates event_chance and event_reward nodes from the upgrade tree and ascension tree', () => {
+  it('aggregates event, supply_drops, and luck nodes from the upgrade tree and ascension tree', () => {
     const state = createUpgradeTreeState();
-    state.unlockedNodes.push('event_chance_1', 'event_chance_2', 'event_reward_1');
+    state.unlockedNodes.push('event_chance_1', 'event_chance_2', 'event_reward_1', 'supply_drops_1', 'luck_1', 'luck_2');
     const bonuses = calculateUpgradeBonuses(state);
-    expect(bonuses.eventChanceBonus).to.be.closeTo(0.10, 1e-6);
+    expect(bonuses.eventChanceBonus).to.be.closeTo(0.04, 1e-6);
     expect(bonuses.eventRewardBonus).to.be.closeTo(0.15, 1e-6);
+    expect(bonuses.supplyDropsBonus).to.equal(1);
+    expect(bonuses.luckBonus).to.equal(20);
 
-    const asc = computeAscensionEffects(['asc_defense_1', 'asc_legacy_1', 'asc_industry_1']);
-    expect(asc.eventChanceBonus).to.be.closeTo(0.05, 1e-6);
+    const asc = computeAscensionEffects(['asc_defense_1', 'asc_legacy_1', 'asc_industry_1', 'asc_luck_1', 'asc_supply_drop_1']);
+    expect(asc.eventChanceBonus).to.be.closeTo(0.03, 1e-6);
     expect(asc.eventRewardBonus).to.be.closeTo(0.15, 1e-6);
     expect(asc.trBonus).to.equal(2);
     expect(asc.productionMCBonus).to.equal(2);
+    expect(asc.luckBonus).to.equal(15);
+    expect(asc.supplyDropsBonus).to.equal(1);
 
     const mult = computeEffectiveEventRewardMultiplier(bonuses.eventRewardBonus, asc.eventRewardBonus);
     expect(mult).to.equal(1.3);
+  });
+
+  it('scales relic rarity weights with Luck, maps supply drop counts, and computes Mars Defense relic drop odds', () => {
+    const baseWeights = getRelicRarityWeights(0);
+    const luckyWeights = getRelicRarityWeights(80);
+    expect(luckyWeights.legendary).to.be.greaterThan(baseWeights.legendary);
+    expect(luckyWeights.epic).to.be.greaterThan(baseWeights.epic);
+    expect(luckyWeights.common).to.be.lessThan(baseWeights.common);
+
+    expect(getSupplyDropGenerations(1)).to.deep.equal([5]);
+    expect(getSupplyDropGenerations(2)).to.deep.equal([4, 8]);
+    expect(getSupplyDropGenerations(3)).to.deep.equal([3, 6, 9]);
+    expect(getSupplyDropGenerations(4)).to.deep.equal([2, 5, 8, 10]);
+
+    expect(computeMarsDefenseRelicDropChance(1000, 0)).to.equal(0);
+    expect(computeMarsDefenseRelicDropChance(2000, 0)).to.be.closeTo(0.25, 1e-6);
+    expect(computeMarsDefenseRelicDropChance(2000, 40)).to.be.closeTo(0.45, 1e-6);
+    expect(computeMarsDefenseRelicDropChance(3800, 0)).to.equal(1);
+  });
+
+  it('applies Luck-promoting relics and resolves pendingRelicDraft safely', () => {
+    const [game, player] = testGame(1, {soloTR: true});
+    player.roguelikeData = {
+      startingMCBonus: 0,
+      startingSteelBonus: 0,
+      startingTitaniumBonus: 0,
+      startingPlantsBonus: 0,
+      startingEnergyBonus: 0,
+      startingHeatBonus: 0,
+      productionMegacreditsBonus: 0,
+      productionSteelBonus: 0,
+      productionTitaniumBonus: 0,
+      productionPlantsBonus: 0,
+      productionEnergyBonus: 0,
+      productionHeatBonus: 0,
+      cardCostIncrease: 0,
+    };
+
+    const clover = getRunRelic('relic_astral_clover');
+    expect(clover).to.not.be.undefined;
+    if (clover) {
+      applyRunRelic(player, clover);
+    }
+    expect(player.roguelikeData.runLuckBonus).to.equal(40);
+
+    player.roguelikeData.pendingRelicDraft = {
+      id: 'draft_1',
+      source: 'mars_defense',
+      generation: game.generation,
+      luck: 40,
+      choices: ['relic_surveyor_dice', 'relic_orbital_grant', 'relic_olympus_monolith'],
+    };
+    expect(resolvePendingRelicDraft(player, 'wrong', 'relic_surveyor_dice')).to.be.undefined;
+    const claimed = resolvePendingRelicDraft(player, 'draft_1', 'relic_surveyor_dice');
+    expect(claimed?.id).to.equal('relic_surveyor_dice');
+    expect(player.roguelikeData.runLuckBonus).to.equal(55);
+    expect(player.roguelikeData.pendingRelicDraft).to.be.undefined;
   });
 
   it('clamps scores and maps Mars Defense scores to tiered rewards with multiplier scaling', () => {

@@ -1,9 +1,10 @@
 /**
- * Mid-run Orbital Supply Drop Relics for Terraforming Mars Roguelike.
+ * Mid-run Relics with 5-tier Rarity, Luck scaling, and upgradeable drop frequency
+ * for Terraforming Mars Roguelike.
  *
- * At the start of Generations 3, 6, and 9, the player is offered a 1-of-3
- * choice of run-specific boons via Terraforming Mars's native OrOptions prompt.
- * Relics create mid-run build identity without modifying standard TM rules.
+ * Base runs receive 1 Orbital Supply Drop (Gen 5). Buying Orbital Logistics in the
+ * Upgrade Tree or Orbital Drop Network in the Ascension Tree increases drops per run
+ * (up to 4). High scores in Mars Defense can also drop bonus Relic Caches.
  */
 
 export type RunRelicId =
@@ -22,126 +23,303 @@ export type RunRelicId =
   | 'relic_greenery_drop'
   | 'relic_zero_g_lab'
   | 'relic_nanite_overclock'
-  | 'relic_emergency_subsidies';
+  | 'relic_emergency_subsidies'
+  | 'relic_surveyor_dice'
+  | 'relic_probability_matrix'
+  | 'relic_astral_clover'
+  | 'relic_olympus_monolith'
+  | 'relic_martian_jackpot'
+  | 'relic_cosmic_clover';
 
-export type RelicCategory = 'terraforming' | 'economy' | 'bio_energy' | 'science';
+export type RelicCategory = 'terraforming' | 'economy' | 'bio_energy' | 'science' | 'luck';
+
+export const RelicRarity = {
+  COMMON: 'common',
+  UNCOMMON: 'uncommon',
+  RARE: 'rare',
+  EPIC: 'epic',
+  LEGENDARY: 'legendary',
+} as const;
+export type RelicRarity = typeof RelicRarity[keyof typeof RelicRarity];
+
+export const RELIC_RARITY_ORDER: ReadonlyArray<RelicRarity> = [
+  RelicRarity.COMMON,
+  RelicRarity.UNCOMMON,
+  RelicRarity.RARE,
+  RelicRarity.EPIC,
+  RelicRarity.LEGENDARY,
+];
+
+export const RELIC_RARITY_LABELS: Record<RelicRarity, string> = {
+  common: 'Common',
+  uncommon: 'Uncommon',
+  rare: 'Rare',
+  epic: 'Epic',
+  legendary: 'Legendary',
+};
 
 export interface RunRelicDef {
   id: RunRelicId;
   name: string;
   category: RelicCategory;
+  rarity: RelicRarity;
   description: string;
+  flavor: string;
+  /** Icon key rendered by RelicDraftModal.vue */
+  icon: string;
+  /** Optional permanent in-run Luck bonus granted when claimed */
+  luckBonus?: number;
 }
 
-/** Generations at which an Orbital Supply Drop is offered during a roguelike run. */
+/** Pending 1-of-3 relic draft presented in the visual RelicDraftModal. */
+export interface PendingRelicDraft {
+  id: string;
+  source: 'supply_drop' | 'mars_defense' | 'debug';
+  generation: number;
+  luck: number;
+  choices: RunRelicId[];
+}
+
+/** Base number of Orbital Supply Drops per run before upgrades/ascensions. */
+export const BASE_SUPPLY_DROPS = 1;
+
+/** Maximum Orbital Supply Drops per run. */
+export const MAX_SUPPLY_DROPS = 4;
+
+/** Legacy default schedule kept for reference (3-drop schedule). */
 export const SUPPLY_DROP_GENERATIONS: ReadonlyArray<number> = [3, 6, 9];
 
-/** Number of relic choices offered per Orbital Supply Drop. */
+/** Number of relic choices offered per draft. */
 export const SUPPLY_DROP_CHOICES = 3;
 
-export const RUN_RELICS: ReadonlyArray<RunRelicDef> = [
-  // ── Terraforming ────────────────────────────────────────────────────────
-  {
-    id: 'relic_terraform_charter',
-    name: 'Terraform Charter',
-    category: 'terraforming',
-    description: '+2 TR & +6 M€ immediately',
-  },
-  {
-    id: 'relic_polar_melt',
-    name: 'Polar Melt Protocol',
-    category: 'terraforming',
-    description: 'Raise Temperature 2 steps (+2 TR + bonuses)',
-  },
-  {
-    id: 'relic_atmo_seeder',
-    name: 'Atmosphere Seeder',
-    category: 'terraforming',
-    description: 'Raise Oxygen 2 steps (+2 TR + bonuses)',
-  },
-  {
-    id: 'relic_cryo_drone',
-    name: 'Cryo-Seeding Drone',
-    category: 'terraforming',
-    description: 'Place 1 free Ocean tile (+1 TR, or +2 TR if Oceans maxed)',
-  },
+/** Map total supply drop count (0..4) to milestone generation numbers. */
+export function getSupplyDropGenerations(dropCount: number): ReadonlyArray<number> {
+  const clamped = Math.max(0, Math.min(MAX_SUPPLY_DROPS, Math.floor(dropCount)));
+  switch (clamped) {
+  case 0:
+    return [];
+  case 1:
+    return [5];
+  case 2:
+    return [4, 8];
+  case 3:
+    return [3, 6, 9];
+  default:
+    return [2, 5, 8, 10];
+  }
+}
 
-  // ── Economy / Production ────────────────────────────────────────────────
+export const RUN_RELICS: ReadonlyArray<RunRelicDef> = [
+  // ── Common ──────────────────────────────────────────────────────────────
   {
     id: 'relic_orbital_grant',
     name: 'Orbital Grant',
     category: 'economy',
-    description: '+20 M€ immediately',
-  },
-  {
-    id: 'relic_megacorp_contract',
-    name: 'MegaCorp Contract',
-    category: 'economy',
-    description: '+3 M€ production',
+    rarity: RelicRarity.COMMON,
+    description: '+12 M€ immediately',
+    flavor: 'Emergency liquidity beamed straight from Luna Treasury.',
+    icon: 'credits',
   },
   {
     id: 'relic_deep_core_drill',
     name: 'Deep Core Drill',
     category: 'economy',
-    description: '+2 Steel production & +4 Steel',
+    rarity: RelicRarity.COMMON,
+    description: '+1 Steel production & +3 Steel',
+    flavor: 'Bores straight into iron-rich Tharsis basalt veins.',
+    icon: 'drill',
   },
-  {
-    id: 'relic_asteroid_salvage',
-    name: 'Asteroid Salvage',
-    category: 'economy',
-    description: '+1 Titanium production & +3 Titanium',
-  },
-  {
-    id: 'relic_syndicate_loan',
-    name: 'Syndicate Leverage',
-    category: 'economy',
-    description: '+26 M€ immediately, -1 M€ production',
-  },
-
-  // ── Bio / Energy / Heat ─────────────────────────────────────────────────
   {
     id: 'relic_thermal_tap',
     name: 'Thermal Vent Tap',
     category: 'bio_energy',
-    description: '+2 Heat production & +4 Heat',
-  },
-  {
-    id: 'relic_bio_catalyst',
-    name: 'Bio-Dome Catalyst',
-    category: 'bio_energy',
-    description: '+2 Plant production & +3 Plants',
-  },
-  {
-    id: 'relic_fusion_relay',
-    name: 'Orbital Fusion Relay',
-    category: 'bio_energy',
-    description: '+2 Energy production & +1 TR',
+    rarity: RelicRarity.COMMON,
+    description: '+1 Heat production & +4 Heat',
+    flavor: 'Harnesses deep volcanic pockets under Elysium Mons.',
+    icon: 'heat',
   },
   {
     id: 'relic_greenery_drop',
     name: 'Expedition Nurseries',
     category: 'bio_energy',
-    description: '+6 Plants & +1 Plant production',
-  },
-
-  // ── Science / Cards ─────────────────────────────────────────────────────
-  {
-    id: 'relic_zero_g_lab',
-    name: 'Zero-G Research Lab',
-    category: 'science',
-    description: 'Draw 3 project cards for free & +4 M€',
-  },
-  {
-    id: 'relic_nanite_overclock',
-    name: 'Nanite Overclock',
-    category: 'science',
-    description: '+2 M€ production & draw 2 cards for free',
+    rarity: RelicRarity.COMMON,
+    description: '+4 Plants & +1 Plant production',
+    flavor: 'Pressurized lichen pods ready for rapid regolith seeding.',
+    icon: 'leaf',
   },
   {
     id: 'relic_emergency_subsidies',
     name: 'Emergency Subsidies',
     category: 'science',
-    description: '+10 M€, +1 TR, & draw 1 card for free',
+    rarity: RelicRarity.COMMON,
+    description: '+8 M€ & draw 1 project card',
+    flavor: 'Fast-tracked blueprints with a modest corporate stipend.',
+    icon: 'cards',
+  },
+  {
+    id: 'relic_surveyor_dice',
+    name: 'Surveyor’s Dice',
+    category: 'luck',
+    rarity: RelicRarity.COMMON,
+    description: '+15 Luck & +6 M€',
+    flavor: 'A lucky pair of weighted titanium dice from the first lander crew.',
+    icon: 'dice',
+    luckBonus: 15,
+  },
+
+  // ── Uncommon ────────────────────────────────────────────────────────────
+  {
+    id: 'relic_asteroid_salvage',
+    name: 'Asteroid Salvage',
+    category: 'economy',
+    rarity: RelicRarity.UNCOMMON,
+    description: '+1 Titanium production & +3 Titanium',
+    flavor: 'Captured metallic fragments refined in low Mars orbit.',
+    icon: 'asteroid',
+  },
+  {
+    id: 'relic_syndicate_loan',
+    name: 'Syndicate Leverage',
+    category: 'economy',
+    rarity: RelicRarity.UNCOMMON,
+    description: '+22 M€ immediately, -1 M€ production',
+    flavor: 'High-interest frontier capital—spend it before the interest bites.',
+    icon: 'vault',
+  },
+  {
+    id: 'relic_bio_catalyst',
+    name: 'Bio-Dome Catalyst',
+    category: 'bio_energy',
+    rarity: RelicRarity.UNCOMMON,
+    description: '+2 Plant production & +2 Plants',
+    flavor: 'Engineered cyanobacteria thriving in thin Martian light.',
+    icon: 'dome',
+  },
+  {
+    id: 'relic_fusion_relay',
+    name: 'Orbital Fusion Relay',
+    category: 'bio_energy',
+    rarity: RelicRarity.UNCOMMON,
+    description: '+2 Energy production & +1 TR',
+    flavor: 'Beamed microwave power from geostationary solar collectors.',
+    icon: 'bolt',
+  },
+  {
+    id: 'relic_zero_g_lab',
+    name: 'Zero-G Research Lab',
+    category: 'science',
+    rarity: RelicRarity.UNCOMMON,
+    description: 'Draw 3 project cards & +4 M€',
+    flavor: 'Phobos-station breakthroughs delivered straight to your hand.',
+    icon: 'flask',
+  },
+
+  // ── Rare ────────────────────────────────────────────────────────────────
+  {
+    id: 'relic_terraform_charter',
+    name: 'Terraform Charter',
+    category: 'terraforming',
+    rarity: RelicRarity.RARE,
+    description: '+2 TR & +6 M€ immediately',
+    flavor: 'World Government mandate fast-tracking planetary stewardship.',
+    icon: 'planet',
+  },
+  {
+    id: 'relic_polar_melt',
+    name: 'Polar Melt Protocol',
+    category: 'terraforming',
+    rarity: RelicRarity.RARE,
+    description: 'Raise Temperature 2 steps (+2 TR + bonuses)',
+    flavor: 'Focused orbital mirrors vaporizing the south polar ice cap.',
+    icon: 'sun',
+  },
+  {
+    id: 'relic_atmo_seeder',
+    name: 'Atmosphere Seeder',
+    category: 'terraforming',
+    rarity: RelicRarity.RARE,
+    description: 'Raise Oxygen 2 steps (+2 TR + bonuses)',
+    flavor: 'High-altitude aerosol drones saturating the skies with O₂.',
+    icon: 'wind',
+  },
+  {
+    id: 'relic_cryo_drone',
+    name: 'Cryo-Seeding Drone',
+    category: 'terraforming',
+    rarity: RelicRarity.RARE,
+    description: 'Place 1 free Ocean (+1 TR, or +2 TR if Oceans maxed)',
+    flavor: 'Autonomous ice-comet shepherd carving a new Martian sea.',
+    icon: 'ocean',
+  },
+  {
+    id: 'relic_probability_matrix',
+    name: 'Probability Matrix',
+    category: 'luck',
+    rarity: RelicRarity.RARE,
+    description: '+25 Luck, +10 M€, & draw 1 card',
+    flavor: 'Predictive telemetry that steers high-grade drop pods your way.',
+    icon: 'prism',
+    luckBonus: 25,
+  },
+
+  // ── Epic ────────────────────────────────────────────────────────────────
+  {
+    id: 'relic_megacorp_contract',
+    name: 'MegaCorp Contract',
+    category: 'economy',
+    rarity: RelicRarity.EPIC,
+    description: '+3 M€ production & +10 M€',
+    flavor: 'Exclusive off-world logistics monopoly with guaranteed dividends.',
+    icon: 'crown',
+  },
+  {
+    id: 'relic_nanite_overclock',
+    name: 'Nanite Overclock',
+    category: 'science',
+    rarity: RelicRarity.EPIC,
+    description: '+2 M€ production, +1 TR, & draw 2 cards',
+    flavor: 'Self-assembling micro-fabs accelerating every colony sector.',
+    icon: 'chip',
+  },
+  {
+    id: 'relic_astral_clover',
+    name: 'Astral Clover',
+    category: 'luck',
+    rarity: RelicRarity.EPIC,
+    description: '+40 Luck, +1 TR, & +14 M€',
+    flavor: 'Four-leaf hydroponic marvel prized by lucky frontier captains.',
+    icon: 'clover',
+    luckBonus: 40,
+  },
+
+  // ── Legendary ───────────────────────────────────────────────────────────
+  {
+    id: 'relic_olympus_monolith',
+    name: 'Olympus Monolith',
+    category: 'terraforming',
+    rarity: RelicRarity.LEGENDARY,
+    description: '+3 TR, +16 M€, & draw 2 cards',
+    flavor: 'A monumental terraforming beacon crowning Olympus Mons.',
+    icon: 'monolith',
+  },
+  {
+    id: 'relic_martian_jackpot',
+    name: 'Martian Jackpot Core',
+    category: 'economy',
+    rarity: RelicRarity.LEGENDARY,
+    description: '+2 to ALL 6 production tracks',
+    flavor: 'A pristine ancient reactor supercharging every industrial sector.',
+    icon: 'reactor',
+  },
+  {
+    id: 'relic_cosmic_clover',
+    name: 'Cosmic Clover Engine',
+    category: 'luck',
+    rarity: RelicRarity.LEGENDARY,
+    description: '+60 Luck, +2 TR, +2 M€ prod, & draw 2 cards',
+    flavor: 'Quantum-entangled fortune array bending orbital odds in your favor.',
+    icon: 'star',
+    luckBonus: 60,
   },
 ];
 
@@ -152,12 +330,53 @@ export function getRunRelic(id: RunRelicId): RunRelicDef | undefined {
 }
 
 /**
- * Pick `count` distinct relics excluding already-chosen ones, preferring diverse categories.
+ * Compute rarity roll weights given total Luck (0 = base, 100+ = max shift).
+ * Higher luck dramatically boosts Rare, Epic, and Legendary odds.
+ */
+export function getRelicRarityWeights(luck: number = 0): Record<RelicRarity, number> {
+  const t = Math.min(1, Math.max(0, luck) / 100);
+  return {
+    common: Math.round((54 - 42 * t) * 10) / 10,
+    uncommon: Math.round((28 - 6 * t) * 10) / 10,
+    rare: Math.round((12 + 18 * t) * 10) / 10,
+    epic: Math.round((4.5 + 17.5 * t) * 10) / 10,
+    legendary: Math.round((1.5 + 12.5 * t) * 10) / 10,
+  };
+}
+
+function rollWeightedRarity(
+  nextInt: (max: number) => number,
+  availableRarities: ReadonlySet<RelicRarity>,
+  luck: number,
+): RelicRarity {
+  const weights = getRelicRarityWeights(luck);
+  const entries = RELIC_RARITY_ORDER
+    .filter((r) => availableRarities.has(r))
+    .map((r) => ({rarity: r, weight: Math.max(1, Math.round(weights[r] * 10))}));
+
+  const total = entries.reduce((sum, e) => sum + e.weight, 0);
+  if (total <= 0) {
+    return RelicRarity.COMMON;
+  }
+  let roll = nextInt(total);
+  for (const e of entries) {
+    roll -= e.weight;
+    if (roll < 0) {
+      return e.rarity;
+    }
+  }
+  return entries[entries.length - 1].rarity;
+}
+
+/**
+ * Pick `count` distinct relics excluding already-chosen ones, rolling rarity
+ * weighted by the player's Luck stat and preferring diverse categories.
  */
 export function rollSupplyDropRelics(
   nextInt: (max: number) => number,
   alreadyChosen: ReadonlyArray<RunRelicId>,
   count: number = SUPPLY_DROP_CHOICES,
+  luck: number = 0,
 ): RunRelicDef[] {
   const excluded = new Set<RunRelicId>(alreadyChosen);
   const pool = RUN_RELICS.filter((r) => !excluded.has(r.id));
@@ -165,9 +384,12 @@ export function rollSupplyDropRelics(
   const usedCategories = new Set<RelicCategory>();
 
   while (picked.length < count && pool.length > 0) {
-    // Prefer picking from an unused category so the 3 choices feel tactically distinct
-    const diverse = pool.filter((r) => !usedCategories.has(r.category));
-    const candidates = diverse.length > 0 ? diverse : pool;
+    const availableRarities = new Set<RelicRarity>(pool.map((r) => r.rarity));
+    const rolledRarity = rollWeightedRarity(nextInt, availableRarities, luck);
+    const ofRarity = pool.filter((r) => r.rarity === rolledRarity);
+    const diverseOfRarity = ofRarity.filter((r) => !usedCategories.has(r.category));
+    const candidates = diverseOfRarity.length > 0 ? diverseOfRarity : ofRarity;
+
     const chosen = candidates[nextInt(candidates.length)];
     picked.push(chosen);
     usedCategories.add(chosen.category);

@@ -33,7 +33,7 @@ import {ProfileManager} from '../roguelike/ProfileManager';
 import {getRunRelic} from '../../common/roguelike/RunRelics';
 import {ROGUELIKE_WIN_TR} from '../../common/roguelike/constants';
 import {computeEffectiveEventChance, computeEffectiveEventRewardMultiplier} from '../../common/roguelike/RunEvents';
-import {getLiveContractProgress} from '../roguelike/RunModifiers';
+import {getLiveContractProgress, getPlayerSupplyDropCount, getPlayerTotalLuck} from '../roguelike/RunModifiers';
 import {escapeVelocityPenalty} from '../game/calculateVictoryPoints';
 import {providerId} from '@/server/server/auth/AuthUser';
 
@@ -163,7 +163,7 @@ export class Server {
     const chosenRelics = (player?.roguelikeData?.chosenRelics ?? [])
       .map((id) => getRunRelic(id))
       .filter((r): r is NonNullable<typeof r> => r !== undefined)
-      .map((r) => ({id: r.id, name: r.name, description: r.description}));
+      .map((r) => ({id: r.id, name: r.name, description: r.description, rarity: r.rarity}));
     const contracts = player ? getLiveContractProgress(game, player) : [];
 
     return {
@@ -199,6 +199,7 @@ export class Server {
       contracts: contracts.length > 0 ? contracts : undefined,
       seed: player?.roguelikeData?.seed,
       pendingEvent: player?.roguelikeData?.pendingEvent,
+      pendingRelicDraft: player?.roguelikeData?.pendingRelicDraft,
       eventChance: computeEffectiveEventChance(
         settings.upgradeBonuses.eventChanceBonus,
         settings.ascension.effects.eventChanceBonus,
@@ -210,6 +211,8 @@ export class Server {
       ),
       completedEventsCount: player?.roguelikeData?.completedEvents?.length ?? 0,
       debugEvents: Boolean(player?.roguelikeData?.debugEvents),
+      totalLuck: player ? getPlayerTotalLuck(game, player) : 0,
+      supplyDropsPerRun: getPlayerSupplyDropCount(game),
     };
   }
 

@@ -172,6 +172,12 @@ export function formatAscensionEffectsSummary(effects: AscensionEffects): string
   if ((effects.eventRewardBonus ?? 0) !== 0) {
     parts.push(`+${Math.round(effects.eventRewardBonus * 100)}% event rewards`);
   }
+  if ((effects.supplyDropsBonus ?? 0) !== 0) {
+    parts.push(`+${effects.supplyDropsBonus} Supply Drop${effects.supplyDropsBonus === 1 ? '' : 's'}`);
+  }
+  if ((effects.luckBonus ?? 0) !== 0) {
+    parts.push(`+${effects.luckBonus} Luck`);
+  }
   return parts.join(' · ');
 }
 

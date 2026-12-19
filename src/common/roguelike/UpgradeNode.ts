@@ -56,6 +56,8 @@ export const UpgradeBonusType = {
   XP_STREAK_BONUS: 'xp_streak_bonus',
   EVENT_CHANCE: 'event_chance',
   EVENT_REWARD: 'event_reward',
+  SUPPLY_DROPS: 'supply_drops',
+  LUCK: 'luck',
   UNLOCK_ASCENSION: 'unlock_ascension',
   UNLOCK_EXPANSION: 'unlock_expansion',
 } as const;
@@ -1423,18 +1425,18 @@ export const UPGRADE_TREE: ReadonlyArray<UpgradeNode> = [
     chainLevel: 2,
   },
 
-  // ── Random Events (Orbital Defense & Salvage) ───────────────────────────
+  // ── Random Events & Relics ──────────────────────────────────────────────
 
   ...[1, 3, 6, 10].map((cost, i): UpgradeNode => ({
     id: `event_chance_${i + 1}`,
     name: `Orbital Radar Array ${['I', 'II', 'III', 'IV'][i]}`,
     ...(i === 0 ? {displayName: 'Orbital Radar Array'} : {}),
-    description: '+5% per-generation chance to trigger a Random Event (Mars Defense)',
+    description: '+2% per-generation chance to trigger a Random Event (Mars Defense)',
     category: UpgradeCategory.EVENTS,
     cost,
     prerequisites: i === 0 ? [] : [`event_chance_${i}`],
     bonusType: UpgradeBonusType.EVENT_CHANCE,
-    bonusValue: 0.05,
+    bonusValue: 0.02,
     position: {x: 9, y: i},
     chainId: 'event_chance',
     chainLevel: i + 1,
@@ -1452,6 +1454,36 @@ export const UPGRADE_TREE: ReadonlyArray<UpgradeNode> = [
     bonusValue: 0.15,
     position: {x: 10, y: i},
     chainId: 'event_reward',
+    chainLevel: i + 1,
+  })),
+
+  ...[3, 8].map((cost, i): UpgradeNode => ({
+    id: `supply_drops_${i + 1}`,
+    name: `Orbital Logistics ${['I', 'II'][i]}`,
+    ...(i === 0 ? {displayName: 'Orbital Logistics'} : {}),
+    description: '+1 Orbital Supply Drop (Relic Draft) per run',
+    category: UpgradeCategory.EVENTS,
+    cost,
+    prerequisites: i === 0 ? [] : [`supply_drops_${i}`],
+    bonusType: UpgradeBonusType.SUPPLY_DROPS,
+    bonusValue: 1,
+    position: {x: 11, y: i},
+    chainId: 'supply_drops',
+    chainLevel: i + 1,
+  })),
+
+  ...[1, 3, 6, 10].map((cost, i): UpgradeNode => ({
+    id: `luck_${i + 1}`,
+    name: `Fortune Telemetry ${['I', 'II', 'III', 'IV'][i]}`,
+    ...(i === 0 ? {displayName: 'Fortune Telemetry'} : {}),
+    description: '+10 Luck (higher Relic rarity & better Mars Defense relic drops)',
+    category: UpgradeCategory.EVENTS,
+    cost,
+    prerequisites: i === 0 ? [] : [`luck_${i}`],
+    bonusType: UpgradeBonusType.LUCK,
+    bonusValue: 10,
+    position: {x: 12, y: i},
+    chainId: 'luck',
     chainLevel: i + 1,
   })),
 

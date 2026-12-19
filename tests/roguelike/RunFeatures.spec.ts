@@ -62,34 +62,31 @@ describe('Phase 4 Roguelike Features', () => {
       const startSteelProd = player.production.steel;
       const startSteel = player.steel;
       applyRunRelic(player, getRunRelic('relic_deep_core_drill')!);
-      expect(player.production.steel).to.eq(startSteelProd + 2);
-      expect(player.steel).to.eq(startSteel + 4);
+      expect(player.production.steel).to.eq(startSteelProd + 1);
+      expect(player.steel).to.eq(startSteel + 3);
       expect(player.roguelikeData.chosenRelics).to.deep.eq([
         'relic_terraform_charter',
         'relic_deep_core_drill',
       ]);
     });
 
-    it('queues an OrOptions prompt once per milestone generation', () => {
+    it('queues a pendingRelicDraft once on the base milestone generation (Gen 5)', () => {
       const [game, player] = testGame(1, {soloTR: true, roguelikeProfileId: 'test-profile'});
       player.roguelikeData = {startingVP: player.terraformRating};
 
       game.generation = 2;
       maybeQueueSupplyDrop(game);
-      expect(game.deferredActions.length).to.eq(0);
+      expect(player.roguelikeData.pendingRelicDraft).to.be.undefined;
 
-      game.generation = SUPPLY_DROP_GENERATIONS[0];
-      maybeQueueSupplyDrop(game);
-      expect(game.deferredActions.length).to.eq(1);
+      game.generation = 5;
+      const draft = maybeQueueSupplyDrop(game);
+      expect(draft).to.not.be.undefined;
+      expect(draft?.choices).to.have.length(3);
+      expect(player.roguelikeData.pendingRelicDraft?.id).to.eq(draft?.id);
 
       // Re-invoking on the same generation does not queue a duplicate supply drop.
-      maybeQueueSupplyDrop(game);
-      expect(game.deferredActions.length).to.eq(1);
-
-      const action = game.deferredActions.pop()!;
-      const prompt = action.execute();
-      expect(prompt).to.be.instanceOf(OrOptions);
-      expect((prompt as OrOptions).options).to.have.length(3);
+      const second = maybeQueueSupplyDrop(game);
+      expect(second).to.be.undefined;
     });
 
     it('has valid definitions for every relic', () => {

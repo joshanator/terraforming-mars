@@ -5,14 +5,21 @@ import {Request} from '../Request';
 import {Response} from '../Response';
 import {readBody} from './readBody';
 import {isPlayerId} from '../../common/Types';
-import {resolvePendingRunEvent, triggerRandomEvent} from '../roguelike/RunModifiers';
+import {RunRelicId} from '../../common/roguelike/RunRelics';
+import {
+  queueRelicDraft,
+  resolvePendingRelicDraft,
+  resolvePendingRunEvent,
+  triggerRandomEvent,
+} from '../roguelike/RunModifiers';
 import {Server} from '../models/ServerModel';
 
 /**
  * POST /api/roguelike/event-result
  * Body: { playerId: string, eventId: string, score: number }
  * Validates the player's pending random event, clamps the score, grants tiered
- * in-run bonuses, saves the game, and returns the updated player model + reward.
+ * in-run bonuses (and potentially a bonus Relic Draft), saves the game, and
+ * returns the updated player model + reward.
  */
 export class ApiRoguelikeEventResult extends Handler {
   public static readonly INSTANCE = new ApiRoguelikeEventResult();
@@ -57,6 +64,73 @@ export class ApiRoguelikeEventResult extends Handler {
         score: result.score,
         reward: result.reward,
         rewardSummary: result.rewardSummary,
+        relicDropped: result.relicDropped,
+        playerModel: Server.getPlayerModel(player),
+      });
+    } catch (error) {
+      responses.internalServerError(req, res, error);
+    }
+  }
+}
+
+/**
+ * POST /api/roguelike/relic-choice
+ * Body: { playerId: string, draftId: string, relicId: string }
+ * Claims one of the 3 offered relics from a pending visual Relic Draft.
+ */
+export class ApiRoguelikeRelicChoice extends Handler {
+  public static readonly INSTANCE = new ApiRoguelikeRelicChoice();
+
+  public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
+    try {
+      const rawBody = await readBody(req);
+      let parsed: {playerId?: unknown; draftId?: unknown; relicId?: unknown};
+      try {
+        parsed = JSON.parse(rawBody) as {playerId?: unknown; draftId?: unknown; relicId?: unknown};
+      } catch {
+        responses.badRequest(req, res, 'Invalid JSON body');
+        return;
+      }
+
+      if (typeof parsed.playerId !== 'string' || !isPlayerId(parsed.playerId)) {
+        responses.badRequest(req, res, 'Invalid playerId');
+        return;
+      }
+      if (typeof parsed.draftId !== 'string' || !parsed.draftId) {
+        responses.badRequest(req, res, 'Missing draftId');
+        return;
+      }
+      if (typeof parsed.relicId !== 'string' || !parsed.relicId) {
+        responses.badRequest(req, res, 'Missing relicId');
+        return;
+      }
+
+      const game = await ctx.gameLoader.getGame(parsed.playerId);
+      if (!game) {
+        responses.notFound(req, res, 'Game not found');
+        return;
+      }
+
+      const player = game.getPlayerById(parsed.playerId);
+      const claimed = resolvePendingRelicDraft(player, parsed.draftId, parsed.relicId as RunRelicId);
+      if (!claimed) {
+        responses.badRequest(req, res, 'Invalid or expired relic draft');
+        return;
+      }
+
+      // Run any deferred actions queued by the relic (e.g. Cryo-Seeding Drone ocean placement)
+      // and restore the player's action-phase prompt once resolved.
+      if (game.deferredActions.length > 0) {
+        game.deferredActions.runAllFor(player, () => {
+          if (!player.getWaitingFor()) {
+            player.takeAction();
+          }
+        });
+      }
+      game.save();
+      responses.writeJson(res, {
+        ok: true,
+        relic: claimed,
         playerModel: Server.getPlayerModel(player),
       });
     } catch (error) {
@@ -67,9 +141,9 @@ export class ApiRoguelikeEventResult extends Handler {
 
 /**
  * POST /api/roguelike/debug-event
- * Body: { playerId: string, action: 'trigger' | 'toggle', enabled?: boolean }
+ * Body: { playerId: string, action: 'trigger' | 'trigger_relic' | 'toggle', enabled?: boolean }
  * Debug helper for toggling auto-events on an active run or immediately spawning
- * a Mars Defense event.
+ * a Mars Defense event or Relic Draft.
  */
 export class ApiRoguelikeDebugEvent extends Handler {
   public static readonly INSTANCE = new ApiRoguelikeDebugEvent();
@@ -108,6 +182,9 @@ export class ApiRoguelikeDebugEvent extends Handler {
 
       if (parsed.action === 'toggle') {
         player.roguelikeData.debugEvents = Boolean(parsed.enabled);
+      } else if (parsed.action === 'trigger_relic') {
+        player.roguelikeData.debugEvents = true;
+        queueRelicDraft(game, 'debug');
       } else {
         player.roguelikeData.debugEvents = true;
         triggerRandomEvent(game, {forcedByDebug: true});
@@ -118,6 +195,7 @@ export class ApiRoguelikeDebugEvent extends Handler {
         ok: true,
         debugEvents: Boolean(player.roguelikeData.debugEvents),
         pendingEvent: player.roguelikeData.pendingEvent ?? null,
+        pendingRelicDraft: player.roguelikeData.pendingRelicDraft ?? null,
         playerModel: Server.getPlayerModel(player),
       });
     } catch (error) {

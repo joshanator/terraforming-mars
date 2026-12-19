@@ -75,10 +75,14 @@ export interface AscensionEffects {
   pathfindersExpansionUnlocked: boolean;
   /** Extra starting M€ production. */
   productionMCBonus: number;
-  /** Added per-generation random event chance (0.05 = +5%). */
+  /** Added per-generation random event chance (0.03 = +3%). */
   eventChanceBonus: number;
   /** Added random event reward multiplier (0.15 = +15%). */
   eventRewardBonus: number;
+  /** Extra Orbital Supply Drops per run. */
+  supplyDropsBonus: number;
+  /** Permanent Luck bonus for rarer relics and higher Mars Defense relic drop odds. */
+  luckBonus: number;
 }
 
 /** Definition of an ascension tree node. */
@@ -843,15 +847,45 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     id: `asc_defense_${i + 1}`,
     name: `Defense Veterans ${['I', 'II'][i]}`,
     ...(i === 0 ? {displayName: 'Defense Veterans'} : {}),
-    description: '+5% random event chance · +15% event rewards',
+    description: '+3% random event chance · +15% event rewards',
     type: AscensionNodeType.BUFF,
     cost,
     prerequisites: i === 0 ? [] : [`asc_defense_${i}`],
-    effects: {eventChanceBonus: 0.05, eventRewardBonus: 0.15},
+    effects: {eventChanceBonus: 0.03, eventRewardBonus: 0.15},
     position: {x: 15, y: i},
     chainId: 'asc_defense',
     chainLevel: i + 1,
   })),
+
+  // ── Branch 18: Serendipity Engine (buff, Luck) ──────────────────────────────
+  ...[2, 5, 10].map((cost, i): AscensionNode => ({
+    id: `asc_luck_${i + 1}`,
+    name: `Serendipity Engine ${['I', 'II', 'III'][i]}`,
+    ...(i === 0 ? {displayName: 'Serendipity Engine'} : {}),
+    description: '+15 Luck (rarer Relics & better Mars Defense relic drops)',
+    type: AscensionNodeType.BUFF,
+    cost,
+    prerequisites: i === 0 ? [] : [`asc_luck_${i}`],
+    effects: {luckBonus: 15},
+    position: {x: 16, y: i},
+    chainId: 'asc_luck',
+    chainLevel: i + 1,
+  })),
+
+  // ── Branch 19: Orbital Drop Network (buff, Supply Drops) ────────────────────
+  {
+    id: 'asc_supply_drop_1',
+    name: 'Orbital Drop Network',
+    displayName: 'Orbital Drop Network',
+    description: '+1 Orbital Supply Drop per run (carries across ascensions)',
+    type: AscensionNodeType.BUFF,
+    cost: 6,
+    prerequisites: [],
+    effects: {supplyDropsBonus: 1},
+    position: {x: 17, y: 0},
+    chainId: 'asc_supply_drop',
+    chainLevel: 1,
+  },
 ];
 
 /** Get an ascension node by ID. */
@@ -918,6 +952,8 @@ export function emptyAscensionEffects(): AscensionEffects {
     productionMCBonus: 0,
     eventChanceBonus: 0,
     eventRewardBonus: 0,
+    supplyDropsBonus: 0,
+    luckBonus: 0,
   };
 }
 
@@ -953,6 +989,8 @@ export function computeAscensionEffects(unlockedNodes: ReadonlyArray<AscensionNo
     totals.productionMCBonus += node.effects.productionMCBonus ?? 0;
     totals.eventChanceBonus += node.effects.eventChanceBonus ?? 0;
     totals.eventRewardBonus += node.effects.eventRewardBonus ?? 0;
+    totals.supplyDropsBonus += node.effects.supplyDropsBonus ?? 0;
+    totals.luckBonus += node.effects.luckBonus ?? 0;
   }
   return totals;
 }

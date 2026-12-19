@@ -34,7 +34,8 @@ import {StrongRandom} from '../../common/utils/Random';
 import {safeCast, isGameId, isPlayerId, isSpectatorId, SpaceId} from '../../common/Types';
 import {isIProjectCard} from '../cards/IProjectCard';
 import {buildRoguelikeGameOptions, pickRandomRoguelikeBoard, getRoguelikeSettings} from './RoguelikeGameSetup';
-import {resolvePendingRunEvent} from './RunModifiers';
+import {resolvePendingRelicDraft, resolvePendingRunEvent} from './RunModifiers';
+import {RELIC_RARITY_ORDER, getRunRelic} from '../../common/roguelike/RunRelics';
 import {ProfileManager} from './ProfileManager';
 import {RunXPSummary} from '../../common/roguelike/XPReward';
 import {getLevel} from '../../common/roguelike/Leveling';
@@ -645,6 +646,24 @@ export function simulateSingleRun(options: {
       // Simulate an average human arcade score (500–1700)
       const simScore = 500 + game.rng.nextInt(1200);
       resolvePendingRunEvent(game, player, player.roguelikeData.pendingEvent.id, simScore);
+    }
+    if (player.roguelikeData?.pendingRelicDraft) {
+      const draft = player.roguelikeData.pendingRelicDraft;
+      const best = [...draft.choices].sort((a, b) => {
+        const ra = getRunRelic(a);
+        const rb = getRunRelic(b);
+        return (rb ? RELIC_RARITY_ORDER.indexOf(rb.rarity) : -1) - (ra ? RELIC_RARITY_ORDER.indexOf(ra.rarity) : -1);
+      })[0];
+      if (best) {
+        resolvePendingRelicDraft(player, draft.id, best);
+        if (game.deferredActions.length > 0) {
+          game.deferredActions.runAllFor(player, () => {
+            if (!player.getWaitingFor()) {
+              player.takeAction();
+            }
+          });
+        }
+      }
     }
     const waiting = player.getWaitingFor();
     if (!waiting) {
