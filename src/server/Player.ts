@@ -890,6 +890,15 @@ export class Player implements IPlayer {
     const action = selectedCard.play(this);
     this.defer(action, Priority.DEFAULT);
 
+    const roguelikeProfileId = this.game.gameOptions.roguelikeProfileId;
+    if (roguelikeProfileId && selectedCard.type === CardType.PRELUDE) {
+      const startingCashBonus = ProfileManager.getInstance()
+        .getCardStartingMegaCreditsBonus(roguelikeProfileId, selectedCard.name);
+      if (startingCashBonus > 0) {
+        this.megaCredits += startingCashBonus;
+      }
+    }
+
     // This could probably include 'nothing' but for now this will work.
     if (cardAction !== 'discard') {
       // Remove card from hand

@@ -186,6 +186,9 @@ export default defineComponent({
     isCorporationCard() : boolean {
       return this.cardType === CardType.CORPORATION;
     },
+    isPreludeCard(): boolean {
+      return this.cardType === CardType.PRELUDE;
+    },
     isProjectCard(): boolean {
       const type = this.cardType;
       return type === CardType.AUTOMATED || type === CardType.ACTIVE || type === CardType.EVENT;
@@ -257,7 +260,7 @@ export default defineComponent({
           style: chipStyle + 'background: rgba(20,20,30,0.9); color: #7d7;',
         });
       }
-      if (badge.startingMegaCreditsBonus > 0 && this.isCorporationCard) {
+      if (badge.startingMegaCreditsBonus > 0 && (this.isCorporationCard || this.isPreludeCard)) {
         chips.push({
           label: `+${badge.startingMegaCreditsBonus} M€`,
           title: `Roguelike upgrade: +${badge.startingMegaCreditsBonus} M€ starting cash`,

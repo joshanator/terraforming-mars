@@ -126,7 +126,7 @@ describe('XPReward upgrade bonuses', () => {
   it('adds parameter, win, streak, and global XP bonuses from upgrades', () => {
     const noUpgrades = calculateXPReward(baseStats, 1);
     const withUpgrades = calculateXPReward(baseStats, 1, false, {
-      xpMultiplierBonus: 0.2,
+      xpMultiplier: 1.2,
       xpParameterBonus: 10,
       xpWinBonus: 0.25,
       xpStreakBonus: 0.05,
@@ -159,7 +159,7 @@ describe('XPReward multiplier breakdown', () => {
   it('lists multiplicative groups and additive components', () => {
     const breakdown = buildXPMultiplierBreakdown(
       baseStats,
-      {xpMultiplierBonus: 0.1, xpParameterBonus: 0, xpWinBonus: 0.25, xpStreakBonus: 0.05},
+      {xpMultiplier: 1.1, xpParameterBonus: 0, xpWinBonus: 0.25, xpStreakBonus: 0.05},
       {
         ascensionNodes: ['asc_tr_1'],
         upgradeNodes: ['xp_win_1', 'xp_streak_1', 'xp_mult_1'],
@@ -185,12 +185,30 @@ describe('XPReward multiplier breakdown', () => {
       baseStats,
       1.2,
       false,
-      {xpMultiplierBonus: 0.1, xpParameterBonus: 0, xpWinBonus: 0.25, xpStreakBonus: 0.05},
-      {ascensionNodes: ['asc_tr_1'], upgradeNodes: ['xp_win_1', 'xp_streak_1', 'xp_mult_1']},
+      {xpMultiplier: 1.1, xpParameterBonus: 0, xpWinBonus: 0.25, xpStreakBonus: 0.05},
+      {ascensionNodes: ['asc_tr_1'], upgradeNodes: ['xp_win_1', 'xp_streak_1', 'xp_mult_1'], highestAscensionPointsRecord: 2},
     );
 
+    expect(reward.ascensionRecordMultiplier).eq(1.14);
     expect(reward.total).eq(
-      Math.floor(reward.subtotal * reward.ascensionMultiplier * reward.upgradeMultiplier),
+      Math.floor(
+        reward.subtotal *
+        reward.ascensionMultiplier *
+        reward.ascensionRecordMultiplier *
+        reward.upgradeMultiplier,
+      ),
     );
+  });
+
+  it('shows best ascension record in the multiplier breakdown', () => {
+    const breakdown = buildXPMultiplierBreakdown(
+      baseStats,
+      {xpMultiplier: 1, xpParameterBonus: 0, xpWinBonus: 0, xpStreakBonus: 0},
+      {ascensionNodes: [], upgradeNodes: [], highestAscensionPointsRecord: 2},
+      false,
+    );
+
+    const group = breakdown.groups.find((entry) => entry.label.startsWith('Best ascension'));
+    expect(group?.multiplier).eq(1.14);
   });
 });

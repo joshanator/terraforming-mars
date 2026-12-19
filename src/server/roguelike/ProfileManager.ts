@@ -46,6 +46,7 @@ import {
   canUnlockAscensionNode,
   createAscensionTreeState,
   computeAscensionEffects,
+  getAscensionCardProgressMultiplier,
   getAscensionUnlockCost,
   getSpentAscensionPointsFromUnlocks,
 } from '../../common/roguelike/AscensionTree';
@@ -200,13 +201,9 @@ export class ProfileManager {
 
     if (migrated.version < 5) {
       // v4 -> v5: ascension points are computed from XP earned this cycle only.
-      const ascensionEffects = computeAscensionEffects(migrated.ascensionTree?.unlockedNodes ?? []);
-      const cycleStartXP = (migrated.ascensionCount ?? 0) > 0
-        ? getXPForUpgradePoints(ascensionEffects.upgradePointsBonus)
-        : 0;
       migrated = {
         ...migrated,
-        ascensionCycleStartXP: migrated.ascensionCycleStartXP ?? cycleStartXP,
+        ascensionCycleStartXP: migrated.ascensionCycleStartXP ?? 0,
         version: 5,
       };
     }
@@ -249,8 +246,44 @@ export class ProfileManager {
       migrated = {
         ...migrated,
         ascensionPoints: Math.max(migrated.ascensionPoints ?? 0, spent),
+        version: 7,
+      };
+    }
+
+    if (migrated.version < 8) {
+      // v7 -> v8: cycle funding grants free upgrade points, not XP.
+      const bonus = computeAscensionEffects(migrated.ascensionTree?.unlockedNodes ?? []).upgradePointsBonus;
+      if (bonus > 0) {
+        const fundingXP = getXPForUpgradePoints(bonus);
+        const cycleStart = migrated.ascensionCycleStartXP ?? 0;
+        const remove = Math.min(fundingXP, cycleStart);
+        migrated = {
+          ...migrated,
+          ascensionCycleStartXP: cycleStart - remove,
+          totalXP: Math.max(cycleStart - remove, migrated.totalXP - remove),
+        };
+      }
+      migrated = {
+        ...migrated,
+        version: 8,
+      };
+    }
+
+    if (migrated.version < 9) {
+      migrated = {
+        ...migrated,
+        version: 9,
+      };
+    }
+
+    if (migrated.version < 10) {
+      const legacy = migrated as RoguelikeProfile & {highestAscensionScoreVP?: number};
+      migrated = {
+        ...legacy,
+        highestAscensionPointsRecord: legacy.highestAscensionPointsRecord ?? 0,
         version: PROFILE_VERSION,
       };
+      delete (migrated as {highestAscensionScoreVP?: number}).highestAscensionScoreVP;
     }
 
     return migrated;
@@ -334,8 +367,8 @@ export class ProfileManager {
     const upgradeBonuses = calculateUpgradeBonuses(profile.upgradeTree);
     const ascensionEffects = computeAscensionEffects(profile.ascensionTree?.unlockedNodes ?? []);
     const cardProgressMultiplier = getCardProgressMultiplier(
-      upgradeBonuses.cardProgressMultiplierBonus,
-      ascensionEffects.cardProgressMultiplierBonus,
+      upgradeBonuses.cardProgressMultiplier,
+      getAscensionCardProgressMultiplier(profile.ascensionTree?.unlockedNodes ?? []),
     );
     for (const cardName of rewards.cardsProgressed) {
       let progress = getCardProgress(profile, cardName);
@@ -592,16 +625,18 @@ export class ProfileManager {
       return {success: false, error: 'Not enough XP earned this ascension to gain an ascension point.'};
     }
 
-    const ascensionEffects = computeAscensionEffects(profile.ascensionTree?.unlockedNodes ?? []);
-
     // Grant permanent ascension points and advance the ascension level.
     profile.ascensionPoints = (profile.ascensionPoints ?? 0) + pointsEarned;
     profile.ascensionCount = (profile.ascensionCount ?? 0) + 1;
 
+    profile.highestAscensionPointsRecord = Math.max(
+      profile.highestAscensionPointsRecord ?? 0,
+      pointsEarned,
+    );
+
     // Reset everything that is not the ascension tree or lifetime stats.
-    const cycleStartXP = getXPForUpgradePoints(ascensionEffects.upgradePointsBonus);
-    profile.totalXP = cycleStartXP;
-    profile.ascensionCycleStartXP = cycleStartXP;
+    profile.totalXP = 0;
+    profile.ascensionCycleStartXP = 0;
     profile.upgradeTree = createUpgradeTreeState();
     profile.cardProgress = [];
     profile.ascensionStats = createProfileStats();
@@ -655,7 +690,7 @@ export class ProfileManager {
       return 0;
     }
 
-    if (newCard(cardName).type === CardType.CORPORATION) {
+    if (newCard(cardName).type === CardType.CORPORATION || newCard(cardName).type === CardType.PRELUDE) {
       return 0;
     }
 
@@ -669,7 +704,7 @@ export class ProfileManager {
     return progress.costReduction ?? 0;
   }
 
-  /** Get bonus starting M€ when playing a corporation card */
+  /** Get bonus starting M€ when playing a corporation or prelude card */
   public getCardStartingMegaCreditsBonus(profileId: string, cardName: CardName): number {
     const profile = this.profiles.get(profileId);
     if (!profile) {
@@ -681,11 +716,12 @@ export class ProfileManager {
       return 0;
     }
 
-    if (newCard(cardName).type !== CardType.CORPORATION) {
+    const card = newCard(cardName);
+    if (card.type !== CardType.CORPORATION && card.type !== CardType.PRELUDE) {
       return 0;
     }
 
-    recomputeCardBonuses(progress, CardType.CORPORATION);
+    recomputeCardBonuses(progress, card.type);
     return progress.startingMegaCreditsBonus ?? 0;
   }
 

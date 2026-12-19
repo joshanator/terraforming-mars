@@ -93,6 +93,9 @@ export function getAscensionTileCurrentEffects(
     totals.generationBonus += node.effects.generationBonus ?? 0;
     totals.cardCostIncrease += node.effects.cardCostIncrease ?? 0;
     totals.xpMultiplierBonus += node.effects.xpMultiplierBonus ?? 0;
+    if ((node.effects.xpMultiplierBonus ?? 0) > 0) {
+      totals.xpMultiplier *= 1 + (node.effects.xpMultiplierBonus ?? 0);
+    }
     totals.preludeChoicesBonus += node.effects.preludeChoicesBonus ?? 0;
     totals.cardProgressMultiplierBonus += node.effects.cardProgressMultiplierBonus ?? 0;
     totals.upgradePointsBonus += node.effects.upgradePointsBonus ?? 0;
@@ -128,9 +131,9 @@ export function formatAscensionEffectsSummary(effects: AscensionEffects): string
   if (effects.cardCostIncrease !== 0) {
     parts.push(`+${effects.cardCostIncrease} card cost`);
   }
-  if (effects.xpMultiplierBonus !== 0) {
-    const rounded = Math.round(effects.xpMultiplierBonus * 10) / 10;
-    parts.push(`+${rounded} XP multiplier`);
+  if (effects.xpMultiplier > 1) {
+    const rounded = Math.round(effects.xpMultiplier * 100) / 100;
+    parts.push(`x${rounded} XP multiplier`);
   }
   if ((effects.preludeChoicesBonus ?? 0) !== 0) {
     parts.push(`+${effects.preludeChoicesBonus} Prelude option${effects.preludeChoicesBonus === 1 ? '' : 's'}`);
@@ -181,6 +184,9 @@ export function canUnlockAscensionTileNextLevel(
   unlockedNodeIds: ReadonlyArray<AscensionNodeId>,
   availablePoints: number,
 ): boolean {
+  if (isAscensionTileMaxed(tile, unlockedNodes)) {
+    return false;
+  }
   return getAscensionTileLockReason(tile, unlockedNodes, unlockedNodeIds, availablePoints) === undefined;
 }
 

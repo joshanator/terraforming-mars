@@ -151,6 +151,7 @@ type PlaySettings = {
   upgradeBonuses: ComputedUpgradeBonuses;
   ascension?: {
     xpMultiplier: number;
+    highestAscensionRecordXPMultiplier: number;
     effects: {
       generationBonus: number;
       moonExpansionUnlocked: boolean;
@@ -242,7 +243,12 @@ export default defineComponent({
         this.settings.cardStartingLevel > 0;
     },
     xpMultiplier(): number {
-      return this.settings?.ascension?.xpMultiplier ?? 1;
+      if (!this.settings) {
+        return 1;
+      }
+      return (this.settings.ascension?.xpMultiplier ?? 1) *
+        (this.settings.ascension?.highestAscensionRecordXPMultiplier ?? 1) *
+        (this.settings.upgradeBonuses?.xpMultiplier ?? 1);
     },
     netGenerationBonus(): number {
       if (!this.settings) {

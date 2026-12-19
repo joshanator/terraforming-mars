@@ -56,9 +56,9 @@ describe('AscensionTreeDisplay', () => {
 
   it('keeps standalone ascension nodes as single-level tiles', () => {
     const tiles = getAscensionDisplayTiles();
-    const inflation = tiles.find((tile) => tile.id === 'asc_cost_1');
-    expect(inflation).is.not.undefined;
-    expect(inflation!.levels).to.have.length(1);
+    const freebie = tiles.find((tile) => tile.id === 'asc_freebie');
+    expect(freebie).is.not.undefined;
+    expect(freebie!.levels).to.have.length(1);
   });
 
   it('tracks level, current bonus, and next tier', () => {
@@ -80,6 +80,7 @@ describe('AscensionTreeDisplay', () => {
       generationBonus: 0,
       cardCostIncrease: 0,
       xpMultiplierBonus: 0.6,
+      xpMultiplier: 1.6,
       preludeChoicesBonus: 0,
       cardProgressMultiplierBonus: 0,
       upgradePointsBonus: 0,
@@ -90,13 +91,13 @@ describe('AscensionTreeDisplay', () => {
       venusExpansionUnlocked: false,
       coloniesExpansionUnlocked: false,
     });
-    expect(summary).eq('-2 Starting TR · +0.6 XP multiplier');
+    expect(summary).eq('-2 Starting TR · x1.6 XP multiplier');
   });
 
   it('builds cross-tile prerequisite edges for branch forks and capstones', () => {
     const edges = getAscensionTileEdges();
-    expect(edges.some((edge) => edge.fromTileId === 'asc_gen' && edge.toTileId === 'asc_cost_1')).eq(true);
-    expect(edges.some((edge) => edge.fromTileId === 'asc_gen' && edge.toTileId === 'asc_draw_penalty')).eq(true);
+    expect(edges.some((edge) => edge.fromTileId === 'asc_gen' && edge.toTileId === 'asc_cost')).eq(true);
+    expect(edges.some((edge) => edge.fromTileId === 'asc_gen' && edge.toTileId === 'asc_draw')).eq(true);
     expect(edges.some((edge) => edge.fromTileId === 'asc_gen' && edge.toTileId === 'asc_buff_gen')).eq(true);
     expect(edges.some((edge) => edge.fromTileId === 'asc_progress' && edge.toTileId === 'asc_archivist')).eq(true);
     expect(edges.some((edge) => edge.fromTileId === 'asc_archivist' && edge.toTileId === 'asc_blueprint')).eq(true);
@@ -109,7 +110,7 @@ describe('AscensionTreeDisplay', () => {
     const tiles = getAscensionDisplayTiles();
     const layout = getAscensionTreeLayout(tiles);
     const thinAtmosphere = layout.positions.get('asc_tr');
-    const inflation = layout.positions.get('asc_cost_1');
+    const inflation = layout.positions.get('asc_cost');
     expect(thinAtmosphere).is.not.undefined;
     expect(inflation).is.not.undefined;
     expect(inflation!.top).gt(thinAtmosphere!.top);
@@ -121,7 +122,7 @@ describe('AscensionTreeDisplay', () => {
     const tiles = getAscensionDisplayTiles();
     const layout = getAscensionTreeLayout(tiles);
     const edge = getAscensionTileEdges(tiles).find((entry) =>
-      entry.fromTileId === 'asc_gen' && entry.toTileId === 'asc_cost_1')!;
+      entry.fromTileId === 'asc_gen' && entry.toTileId === 'asc_cost')!;
     const line = getAscensionTileEdgeLine(edge, layout);
     expect(line).is.not.undefined;
     expect(line!.y2).gt(line!.y1);
@@ -129,7 +130,7 @@ describe('AscensionTreeDisplay', () => {
 
   it('marks edges active when prerequisites are unlocked', () => {
     const edge = getAscensionTileEdges().find((entry) =>
-      entry.fromTileId === 'asc_gen' && entry.toTileId === 'asc_cost_1')!;
+      entry.fromTileId === 'asc_gen' && entry.toTileId === 'asc_cost')!;
     expect(isAscensionTileEdgeActive(edge, new Set())).eq(false);
     expect(isAscensionTileEdgeActive(edge, new Set(['asc_gen_1']))).eq(true);
   });
@@ -148,6 +149,17 @@ describe('AscensionTreeDisplay', () => {
     expect(state.canUnlock).eq(false);
   });
 
+  it('shows maxed instead of upgrade on single-level tiles like Freebie', () => {
+    const tile = getAscensionDisplayTiles().find((entry) => entry.id === 'asc_freebie')!;
+    expect(tile!.levels).to.have.length(1);
+
+    const unlocked = new Set(['asc_freebie']);
+    const state = getAscensionTileNodeState(tile, unlocked, ['asc_freebie'], 10);
+    expect(state.isMaxed).eq(true);
+    expect(state.canUnlock).eq(false);
+    expect(state.nextNodeId).eq(undefined);
+  });
+
   it('formats card progress bonuses', () => {
     const summary = formatAscensionEffectsSummary({
       trBonus: 0,
@@ -156,6 +168,7 @@ describe('AscensionTreeDisplay', () => {
       generationBonus: 0,
       cardCostIncrease: 0,
       xpMultiplierBonus: 0,
+      xpMultiplier: 1,
       preludeChoicesBonus: 0,
       cardProgressMultiplierBonus: 0.5,
       upgradePointsBonus: 0,
@@ -177,6 +190,7 @@ describe('AscensionTreeDisplay', () => {
       generationBonus: 0,
       cardCostIncrease: 0,
       xpMultiplierBonus: 0,
+      xpMultiplier: 1,
       preludeChoicesBonus: 0,
       cardProgressMultiplierBonus: 0,
       upgradePointsBonus: 2,

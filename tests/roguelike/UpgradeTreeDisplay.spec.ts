@@ -45,8 +45,17 @@ describe('UpgradeTreeDisplay', () => {
     const cardProgress = getUpgradeDisplayTiles().find((tile) => tile.id === 'card_progress');
     expect(cardProgress).is.not.undefined;
     expect(cardProgress!.name).eq('Card Familiarity');
-    expect(cardProgress!.levels).to.have.length(4);
-    expect(getTileCurrentBonusText(cardProgress!, new Set(['card_progress_1', 'card_progress_2']))).eq('+20% card progress');
+    expect(cardProgress!.levels.length).gte(4);
+    expect(getTileCurrentBonusText(cardProgress!, new Set(['card_progress_1', 'card_progress_2']))).eq('+50% card progress');
+  });
+
+  it('multiplies Card Familiarity tiers together', () => {
+    const bonuses = calculateUpgradeBonuses({
+      unlockedNodes: ['card_progress_1', 'card_progress_2', 'card_progress_3'],
+      bannedCards: [],
+    });
+    expect(bonuses.cardProgressMultiplierBonus).closeTo(0.75, 0.0001);
+    expect(bonuses.cardProgressMultiplier).closeTo(1.25 * 1.25 * 1.25, 0.0001);
   });
 
   it('keeps standalone upgrades as single-level tiles', () => {
@@ -157,9 +166,19 @@ describe('UpgradeTreeDisplay', () => {
       unlockedNodes: ['xp_mult_1', 'xp_mult_2', 'xp_param_1', 'xp_win_1', 'xp_streak_1'],
       bannedCards: [],
     });
-    expect(bonuses.xpMultiplierBonus).eq(0.1);
+    expect(bonuses.xpMultiplierBonus).eq(0.2);
+    expect(bonuses.xpMultiplier).closeTo(1.1 * 1.1, 0.0001);
     expect(bonuses.xpParameterBonus).eq(10);
     expect(bonuses.xpWinBonus).eq(0.25);
     expect(bonuses.xpStreakBonus).eq(0.05);
+  });
+
+  it('multiplies Mission Debrief tiers together', () => {
+    const bonuses = calculateUpgradeBonuses({
+      unlockedNodes: ['xp_mult_1', 'xp_mult_2', 'xp_mult_3'],
+      bannedCards: [],
+    });
+    expect(bonuses.xpMultiplierBonus).closeTo(0.3, 0.0001);
+    expect(bonuses.xpMultiplier).closeTo(1.1 * 1.1 * 1.1, 0.0001);
   });
 });

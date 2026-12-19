@@ -92,13 +92,13 @@ export function playsToNextLevel(timesPlayed: number): number {
 
 /**
  * Combined card-progress multiplier from upgrade-tree and ascension-tree bonuses.
- * Each bonus is fractional (e.g. 0.25 = +25%).
+ * Each tree contributes a multiplier (product of its tiers); the trees multiply together.
  */
 export function getCardProgressMultiplier(
-  upgradeBonus: number = 0,
-  ascensionBonus: number = 0,
+  upgradeMultiplier: number = 1,
+  ascensionMultiplier: number = 1,
 ): number {
-  return 1.0 + upgradeBonus + ascensionBonus;
+  return upgradeMultiplier * ascensionMultiplier;
 }
 
 /**

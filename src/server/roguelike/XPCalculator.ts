@@ -50,6 +50,7 @@ export class XPCalculator {
     const multiplierContext = {
       ascensionNodes: profile.ascensionTree?.unlockedNodes ?? [],
       upgradeNodes: profile.upgradeTree.unlockedNodes,
+      highestAscensionPointsRecord: profile.highestAscensionPointsRecord ?? 0,
     };
     const summary = calculateRunXPSummary(stats, ascensionMultiplier, aborted, upgradeXP, multiplierContext);
 

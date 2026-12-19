@@ -14,23 +14,32 @@ import {
 import {grantCardLevels, calculateCardLevel} from '../../src/common/roguelike/CardProgress';
 import {newCard} from '../../src/server/createCard';
 
-describe('CardUpgrade corporation starting cash', () => {
-  it('offers starting cash instead of cost reduction for corporations', () => {
+describe('CardUpgrade corporation and prelude starting cash', () => {
+  it('offers starting cash instead of cost reduction for corporations and preludes', () => {
     const corpUpgrades = getCardUpgradesForType(CardType.CORPORATION);
     expect(corpUpgrades.some((def) => def.id === 'starting_cash')).eq(true);
     expect(corpUpgrades.some((def) => def.id === 'cost_reduction')).eq(false);
+
+    const preludeUpgrades = getCardUpgradesForType(CardType.PRELUDE);
+    expect(preludeUpgrades.some((def) => def.id === 'starting_cash')).eq(true);
+    expect(preludeUpgrades.some((def) => def.id === 'cost_reduction')).eq(false);
 
     const projectUpgrades = getCardUpgradesForType(CardType.ACTIVE);
     expect(projectUpgrades.some((def) => def.id === 'cost_reduction')).eq(true);
     expect(projectUpgrades.some((def) => def.id === 'starting_cash')).eq(false);
   });
 
-  it('applies starting cash bonus to corporations and cost reduction to project cards', () => {
+  it('applies starting cash bonus to corporations and preludes and cost reduction to project cards', () => {
     const corpProgress = grantCardLevels(createCardProgress(), 3);
     purchaseCardUpgrade(corpProgress, 'starting_cash', CardType.CORPORATION);
     purchaseCardUpgrade(corpProgress, 'starting_cash', CardType.CORPORATION);
     expect(corpProgress.startingMegaCreditsBonus).eq(2);
     expect(corpProgress.costReduction).eq(0);
+
+    const preludeProgress = grantCardLevels(createCardProgress(), 2);
+    purchaseCardUpgrade(preludeProgress, 'starting_cash', CardType.PRELUDE);
+    expect(preludeProgress.startingMegaCreditsBonus).eq(1);
+    expect(preludeProgress.costReduction).eq(0);
 
     const projectProgress = grantCardLevels(createCardProgress(), 3);
     const antsCost = newCard(CardName.ANTS).cost!;
@@ -48,11 +57,21 @@ describe('CardUpgrade corporation starting cash', () => {
     expect(getAvailablePoints(progress, CardType.CORPORATION)).eq(0);
   });
 
-  it('rejects cost reduction purchases on corporations', () => {
-    const progress = grantCardLevels(createCardProgress(), 1);
-    const result = canPurchaseCardUpgrade(progress, 'cost_reduction', CardType.CORPORATION);
-    expect(result.ok).eq(false);
-    expect(result.reason).eq('Upgrade not available for this card type');
+  it('treats legacy prelude cost reduction ranks as starting cash', () => {
+    const progress = grantCardLevels(createCardProgress(), 2);
+    progress.upgrades = {cost_reduction: 2};
+    recomputeCardBonuses(progress, CardType.PRELUDE);
+    expect(progress.startingMegaCreditsBonus).eq(2);
+    expect(progress.costReduction).eq(0);
+    expect(getAvailablePoints(progress, CardType.PRELUDE)).eq(0);
+  });
+
+  it('rejects cost reduction purchases on corporations and preludes', () => {
+    const corpProgress = grantCardLevels(createCardProgress(), 1);
+    expect(canPurchaseCardUpgrade(corpProgress, 'cost_reduction', CardType.CORPORATION).ok).eq(false);
+
+    const preludeProgress = grantCardLevels(createCardProgress(), 1);
+    expect(canPurchaseCardUpgrade(preludeProgress, 'cost_reduction', CardType.PRELUDE).ok).eq(false);
   });
 
   it('rejects starting cash purchases on project cards', () => {

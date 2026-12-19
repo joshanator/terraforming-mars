@@ -5,9 +5,8 @@ import {computeRoguelikePreludeCounts, buildRoguelikeGameOptions, getRoguelikeCo
 import {ROGUELIKE_MAX_UPGRADE_PRELUDE_CHOICES} from '../../src/common/roguelike/constants';
 import {DEFAULT_GAME_OPTIONS} from '../../src/server/game/GameOptions';
 import {ProfileManager} from '../../src/server/roguelike/ProfileManager';
-import {createProfile} from '../../src/common/roguelike/Profile';
+import {createProfile, getAvailableUpgradePoints} from '../../src/common/roguelike/Profile';
 import {CardName} from '../../src/common/cards/CardName';
-import {getXPForUpgradePoints} from '../../src/common/roguelike/Leveling';
 import {ConstRandom} from '../../src/common/utils/Random';
 import {BoardName} from '../../src/common/boards/BoardName';
 
@@ -120,6 +119,15 @@ describe('RoguelikeGameSetup', () => {
     expect(baseOptions.requiresMoonTrackCompletion).eq(false);
     expect(baseOptions.requiresVenusTrackCompletion).eq(false);
   });
+
+  it('includes the banked highest ascension record in run XP settings', () => {
+    const profile = createProfile('record-mult-test');
+    profile.highestAscensionPointsRecord = 2;
+    (ProfileManager.getInstance() as unknown as {profiles: Map<string, unknown>}).profiles.set(profile.id, profile);
+
+    const settings = getRoguelikeSettings(profile.id)!;
+    expect(settings.ascension.highestAscensionRecordXPMultiplier).eq(1.14);
+  });
 });
 
 describe('ProfileManager ascend', () => {
@@ -133,12 +141,14 @@ describe('ProfileManager ascend', () => {
     const result = ProfileManager.getInstance().ascend(profile.id);
     expect(result.success).eq(true);
     expect(result.pointsEarned).eq(1);
-    expect(result.profile!.totalXP).eq(getXPForUpgradePoints(2));
-    expect(result.profile!.ascensionCycleStartXP).eq(getXPForUpgradePoints(2));
+    expect(result.profile!.totalXP).eq(0);
+    expect(result.profile!.ascensionCycleStartXP).eq(0);
+    expect(getAvailableUpgradePoints(result.profile!)).eq(2);
     expect(result.profile!.upgradeTree.unlockedNodes).to.deep.equal([]);
     expect(result.profile!.ascensionCount).eq(1);
     expect(result.profile!.ascensionPoints).eq(1);
     expect(result.profile!.cardProgress).to.deep.equal([]);
+    expect(result.profile!.highestAscensionPointsRecord).eq(1);
   });
 
   it('applies card starting level when recording card progress', () => {

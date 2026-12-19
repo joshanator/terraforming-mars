@@ -1,5 +1,5 @@
 import {CardName} from '../cards/CardName';
-import {calculateTotalBonus, UpgradeBonusType, UpgradeNodeId} from './UpgradeNode';
+import {calculateMultiplicativeBonus, calculateTotalBonus, UpgradeBonusType, UpgradeNodeId} from './UpgradeNode';
 
 /**
  * Current state of the player's upgrade tree.
@@ -22,7 +22,8 @@ export function createUpgradeTreeState(): UpgradeTreeState {
 
 /** XP bonuses from the main upgrade tree, applied at run end. */
 export interface UpgradeXPEffects {
-  xpMultiplierBonus: number;
+  /** Combined Mission Debrief XP multiplier (product of each tier). */
+  xpMultiplier: number;
   xpParameterBonus: number;
   xpWinBonus: number;
   xpStreakBonus: number;
@@ -32,7 +33,7 @@ export interface UpgradeXPEffects {
 export function getUpgradeXPEffects(state: UpgradeTreeState): UpgradeXPEffects {
   const bonuses = calculateUpgradeBonuses(state);
   return {
-    xpMultiplierBonus: bonuses.xpMultiplierBonus,
+    xpMultiplier: bonuses.xpMultiplier,
     xpParameterBonus: bonuses.xpParameterBonus,
     xpWinBonus: bonuses.xpWinBonus,
     xpStreakBonus: bonuses.xpStreakBonus,
@@ -59,9 +60,14 @@ export interface ComputedUpgradeBonuses {
   preludeChoices: number;
   extraCardDraw: number;
   maxBanSlots: number;
+  /** Sum of card-progress bonus fractions (for display). */
   cardProgressMultiplierBonus: number;
+  /** Combined Card Familiarity multiplier (product of each tier). */
+  cardProgressMultiplier: number;
   generationBonus: number;
   xpMultiplierBonus: number;
+  /** Combined Mission Debrief XP multiplier (product of each tier). */
+  xpMultiplier: number;
   xpParameterBonus: number;
   xpWinBonus: number;
   xpStreakBonus: number;
@@ -92,8 +98,10 @@ export function calculateUpgradeBonuses(state: UpgradeTreeState): ComputedUpgrad
     extraCardDraw: calculateTotalBonus(UpgradeBonusType.CARD_DRAW, unlockedSet),
     maxBanSlots: calculateTotalBonus(UpgradeBonusType.CARD_BAN_SLOTS, unlockedSet),
     cardProgressMultiplierBonus: calculateTotalBonus(UpgradeBonusType.CARD_PROGRESS_MULTIPLIER, unlockedSet),
+    cardProgressMultiplier: calculateMultiplicativeBonus(UpgradeBonusType.CARD_PROGRESS_MULTIPLIER, unlockedSet),
     generationBonus: calculateTotalBonus(UpgradeBonusType.GENERATION, unlockedSet),
     xpMultiplierBonus: calculateTotalBonus(UpgradeBonusType.XP_MULTIPLIER, unlockedSet),
+    xpMultiplier: calculateMultiplicativeBonus(UpgradeBonusType.XP_MULTIPLIER, unlockedSet),
     xpParameterBonus: calculateTotalBonus(UpgradeBonusType.XP_PARAMETER_BONUS, unlockedSet),
     xpWinBonus: calculateTotalBonus(UpgradeBonusType.XP_WIN_BONUS, unlockedSet),
     xpStreakBonus: calculateTotalBonus(UpgradeBonusType.XP_STREAK_BONUS, unlockedSet),

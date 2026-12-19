@@ -149,7 +149,9 @@ export class Server {
       corporationChoices: settings.corporationChoices,
       cardCostIncrease: settings.cardCostIncrease,
       totalGenerations: settings.totalGenerations,
-      xpMultiplier: settings.ascension.xpMultiplier * (1 + settings.upgradeBonuses.xpMultiplierBonus),
+      xpMultiplier: settings.ascension.xpMultiplier *
+        settings.ascension.highestAscensionRecordXPMultiplier *
+        settings.upgradeBonuses.xpMultiplier,
       startingUpgradePoints: settings.startingUpgradePoints,
       masteredCount: getMasteredCards(profileId).size,
     };

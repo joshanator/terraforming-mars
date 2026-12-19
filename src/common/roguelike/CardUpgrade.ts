@@ -54,7 +54,7 @@ export const CARD_UPGRADES: ReadonlyArray<CardUpgradeDef> = [
   {
     id: 'starting_cash',
     name: 'Starting Cash',
-    description: '+1 M€ starting cash when you play this corporation',
+    description: '+1 M€ when you play this corporation or prelude',
     pointCost: 1,
     maxRank: 5,
     effect: 'startingMegaCredits',
@@ -120,14 +120,18 @@ export function isProjectCardType(cardType: CardType): boolean {
     cardType === CardType.AUTOMATED;
 }
 
+function usesStartingCashUpgrade(cardType: CardType): boolean {
+  return cardType === CardType.CORPORATION || cardType === CardType.PRELUDE;
+}
+
 /** Upgrades available for a given card type. */
 export function getCardUpgradesForType(cardType: CardType): ReadonlyArray<CardUpgradeDef> {
   return CARD_UPGRADES.filter((def) => {
     if (def.id === 'cost_reduction') {
-      return cardType !== CardType.CORPORATION;
+      return !usesStartingCashUpgrade(cardType);
     }
     if (def.id === 'starting_cash') {
-      return cardType === CardType.CORPORATION;
+      return usesStartingCashUpgrade(cardType);
     }
     if (def.id === 'free_deck_purchase') {
       return isProjectCardType(cardType);
@@ -141,7 +145,7 @@ export function getEarnedPoints(progress: CardProgress): number {
   return calculateCardLevel(progress.timesPlayed);
 }
 
-function getLegacyCorporationCostReductionRanks(progress: CardProgress): number {
+function getLegacyCostReductionRanks(progress: CardProgress): number {
   return (progress.upgrades ?? {})['cost_reduction'] ?? 0;
 }
 
@@ -150,11 +154,11 @@ export function getSpentPoints(progress: CardProgress, cardType?: CardType): num
   const upgrades = progress.upgrades ?? {};
   let spent = 0;
 
-  if (cardType === CardType.CORPORATION) {
+  if (cardType !== undefined && usesStartingCashUpgrade(cardType)) {
     for (const def of getCardUpgradesForType(cardType)) {
       spent += (upgrades[def.id] ?? 0) * def.pointCost;
     }
-    const legacyRanks = getLegacyCorporationCostReductionRanks(progress);
+    const legacyRanks = getLegacyCostReductionRanks(progress);
     if (legacyRanks > 0) {
       const legacyDef = getCardUpgrade('cost_reduction');
       if (legacyDef) {
@@ -225,7 +229,7 @@ export function recomputeCardBonuses(progress: CardProgress, cardType?: CardType
       const effectiveRanks = cardCost !== undefined ?
         Math.min(ranks, getCardUpgradeMaxRank(def, cardCost)) :
         ranks;
-      if (cardType === CardType.CORPORATION) {
+      if (cardType !== undefined && usesStartingCashUpgrade(cardType)) {
         startingMegaCreditsBonus += def.valuePerRank * effectiveRanks;
       } else {
         costReduction += def.valuePerRank * effectiveRanks;

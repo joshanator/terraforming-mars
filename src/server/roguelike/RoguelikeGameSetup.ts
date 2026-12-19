@@ -5,7 +5,8 @@ import {CardName} from '../../common/cards/CardName';
 import {Random} from '../../common/utils/Random';
 import {ProfileManager} from './ProfileManager';
 import {calculateUpgradeBonuses, ComputedUpgradeBonuses} from '../../common/roguelike/UpgradeTreeState';
-import {AscensionEffects, computeAscensionEffects, getCardStartingLevel} from '../../common/roguelike/AscensionTree';
+import {AscensionEffects, computeAscensionEffects, getAscensionCardProgressMultiplier, getCardStartingLevel} from '../../common/roguelike/AscensionTree';
+import {getProfileHighestAscensionRecordXPMultiplier} from '../../common/roguelike/Profile';
 import {getCardProgressMultiplier} from '../../common/roguelike/CardProgress';
 import {ROGUELIKE_BASE_TR, ROGUELIKE_BASE_STARTING_CARDS, ROGUELIKE_MAX_UPGRADE_PRELUDE_CHOICES} from '../../common/roguelike/constants';
 import * as constants from '../../common/constants';
@@ -14,8 +15,10 @@ import * as constants from '../../common/constants';
 export interface AscensionSummary {
   /** Combined effects from all unlocked ascension nodes. */
   effects: AscensionEffects;
-  /** Run XP multiplier (1.0 base + ascension bonus). */
+  /** Run XP multiplier from ascension nodes (1.0 = no bonus). */
   xpMultiplier: number;
+  /** Permanent XP multiplier from best single-ascend ascension-point haul. */
+  highestAscensionRecordXPMultiplier: number;
 }
 
 /**
@@ -117,7 +120,8 @@ export function getRoguelikeSettings(profileId: string): RoguelikeGameSettings |
   const effects = computeAscensionEffects(profile.ascensionTree?.unlockedNodes ?? []);
   const ascension: AscensionSummary = {
     effects,
-    xpMultiplier: 1.0 + effects.xpMultiplierBonus,
+    xpMultiplier: effects.xpMultiplier,
+    highestAscensionRecordXPMultiplier: getProfileHighestAscensionRecordXPMultiplier(profile),
   };
 
   return {
@@ -140,8 +144,8 @@ export function getRoguelikeSettings(profileId: string): RoguelikeGameSettings |
       ROGUELIKE_BASE_GENERATIONS + upgradeBonuses.generationBonus + effects.generationBonus,
     ),
     cardProgressMultiplier: getCardProgressMultiplier(
-      upgradeBonuses.cardProgressMultiplierBonus,
-      effects.cardProgressMultiplierBonus,
+      upgradeBonuses.cardProgressMultiplier,
+      getAscensionCardProgressMultiplier(profile.ascensionTree?.unlockedNodes ?? []),
     ),
     startingUpgradePoints: effects.upgradePointsBonus,
     cardStartingLevel: getCardStartingLevel(profile.ascensionTree?.unlockedNodes ?? []),

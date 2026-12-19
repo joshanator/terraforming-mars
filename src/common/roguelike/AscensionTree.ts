@@ -12,13 +12,9 @@
  * upgrade path where tiers only depend on earlier tiers in the same branch.
  * Late capstones may require deep investment in two branches.
  *
- * Costs ramp steeply within each branch: early tiers stay affordable, but each
- * subsequent level costs meaningfully more than the last.
- *
- * Base costs also reflect power: entry difficulty is cheap, strong buffs and
+ * Base costs reflect power: entry difficulty is cheap, strong buffs and
  * meta upgrades (prelude slots, cycle funding, card progress) cost more, and
- * capstones are priced as run-defining picks. The per-unlock multiplier still
- * compounds on top of each node's base cost.
+ * capstones are priced as run-defining picks.
  */
 
 /** Unique identifier for an ascension node. */
@@ -50,6 +46,8 @@ export interface AscensionEffects {
   cardCostIncrease: number;
   /** Bonus added to the run's XP multiplier (1.0 base + sum of these). */
   xpMultiplierBonus: number;
+  /** Combined ascension XP multiplier (product of each node's 1 + xpMultiplierBonus). */
+  xpMultiplier: number;
   /** Extra prelude cards to choose from beyond prelude slots. */
   preludeChoicesBonus: number;
   /** Bonus added to the card progress multiplier (1.0 base + sum of these). */
@@ -155,7 +153,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     displayName: 'Veteran Stipend',
     description: '+3 Starting M€ (permanent buff)',
     type: AscensionNodeType.BUFF,
-    cost: 2,
+    cost: 1,
     prerequisites: [],
     effects: {mcBonus: 3},
     position: {x: 2, y: 0},
@@ -320,7 +318,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     displayName: 'Prelude Program',
     description: '+1 Prelude slot',
     type: AscensionNodeType.BUFF,
-    cost: 10,
+    cost: 5,
     prerequisites: [],
     effects: {preludeSlotsBonus: 1},
     position: {x: 5, y: 0},
@@ -371,7 +369,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     name: 'Rapid Prototyping II',
     description: '+25% card progress rate',
     type: AscensionNodeType.BUFF,
-    cost: 25,
+    cost: 5,
     prerequisites: ['asc_progress_1'],
     effects: {cardProgressMultiplierBonus: 0.25},
     position: {x: 6, y: 1},
@@ -383,7 +381,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     name: 'Rapid Prototyping III',
     description: '+25% card progress rate',
     type: AscensionNodeType.BUFF,
-    cost: 100,
+    cost: 10,
     prerequisites: ['asc_progress_2'],
     effects: {cardProgressMultiplierBonus: 0.25},
     position: {x: 6, y: 2},
@@ -395,7 +393,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     name: 'Rapid Prototyping IV',
     description: '+25% card progress rate',
     type: AscensionNodeType.BUFF,
-    cost: 300,
+    cost: 25,
     prerequisites: ['asc_progress_3'],
     effects: {cardProgressMultiplierBonus: 0.25},
     position: {x: 6, y: 3},
@@ -422,7 +420,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     name: 'Cycle Funding II',
     description: '+1 starting upgrade point each ascension',
     type: AscensionNodeType.BUFF,
-    cost: 5,
+    cost: 2,
     prerequisites: ['asc_cycle_1'],
     effects: {upgradePointsBonus: 1},
     position: {x: 8, y: 1},
@@ -434,7 +432,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     name: 'Cycle Funding III',
     description: '+1 starting upgrade point each ascension',
     type: AscensionNodeType.BUFF,
-    cost: 15,
+    cost: 3,
     prerequisites: ['asc_cycle_2'],
     effects: {upgradePointsBonus: 1},
     position: {x: 8, y: 2},
@@ -446,13 +444,86 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     name: 'Cycle Funding IV',
     description: '+1 starting upgrade point each ascension',
     type: AscensionNodeType.BUFF,
-    cost: 50,
+    cost: 5,
     prerequisites: ['asc_cycle_3'],
     effects: {upgradePointsBonus: 1},
     position: {x: 8, y: 3},
     chainId: 'asc_cycle_funding',
     chainLevel: 4,
-  }, 
+  },
+  {
+    id: 'asc_cycle_5',
+    name: 'Cycle Funding V',
+    description: '+1 starting upgrade point each ascension',
+    type: AscensionNodeType.BUFF,
+    cost: 10,
+    prerequisites: ['asc_cycle_4'],
+    effects: {upgradePointsBonus: 1},
+    position: {x: 8, y: 4},
+    chainId: 'asc_cycle_funding',
+    chainLevel: 5,
+  },
+  {
+    id: 'asc_cycle_6',
+    name: 'Cycle Funding VI',
+    description: '+1 starting upgrade point each ascension',
+    type: AscensionNodeType.BUFF,
+    cost: 25,
+    prerequisites: ['asc_cycle_5'],
+    effects: {upgradePointsBonus: 1},
+    position: {x: 8, y: 5},
+    chainId: 'asc_cycle_funding',
+    chainLevel: 6,
+  },
+  {
+    id: 'asc_cycle_7',
+    name: 'Cycle Funding VII',
+    description: '+1 starting upgrade point each ascension',
+    type: AscensionNodeType.BUFF,
+    cost: 50,
+    prerequisites: ['asc_cycle_6'],
+    effects: {upgradePointsBonus: 1},
+    position: {x: 8, y: 6},
+    chainId: 'asc_cycle_funding',
+    chainLevel: 7,
+  },
+  {
+    id: 'asc_cycle_8',
+    name: 'Cycle Funding VIII',
+    description: '+1 starting upgrade point each ascension',
+    type: AscensionNodeType.BUFF,
+    cost: 100,
+    prerequisites: ['asc_cycle_7'],
+    effects: {upgradePointsBonus: 1},
+    position: {x: 8, y: 7},
+    chainId: 'asc_cycle_funding',
+    chainLevel: 8,
+  },
+  {
+    id: 'asc_cycle_9',
+    name: 'Cycle Funding IX',
+    description: '+1 starting upgrade point each ascension',
+    type: AscensionNodeType.BUFF,
+    cost: 250,
+    prerequisites: ['asc_cycle_8'],
+    effects: {upgradePointsBonus: 1},
+    position: {x: 8, y: 8},
+    chainId: 'asc_cycle_funding',
+    chainLevel: 9,
+  },
+  {
+    id: 'asc_cycle_10',
+    name: 'Cycle Funding X',
+    description: '+1 starting upgrade point each ascension',
+    type: AscensionNodeType.BUFF,
+    cost: 500,
+    prerequisites: ['asc_cycle_9'],
+    effects: {upgradePointsBonus: 1},
+    position: {x: 8, y: 9},
+    chainId: 'asc_cycle_funding',
+    chainLevel: 10,
+  },
+
 
   // ── Branch 9: Corporate Outreach (buff) ───────────────────────────────────
   {
@@ -513,7 +584,7 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     description: '+1 Generation (permanent buff)',
     type: AscensionNodeType.BUFF,
     cost: 16,
-    prerequisites: ['asc_gen_2'],
+    prerequisites: [],
     effects: {generationBonus: 1},
     position: {x: 1, y: 4},
   },
@@ -521,23 +592,77 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
   // ── Branch 11: Timeline penalties (difficulty forks) ────────────────────────
   {
     id: 'asc_cost_1',
-    name: 'Inflation',
-    description: '+1 Card Cost · +0.3 XP multiplier',
+    name: 'Inflation I',
+    displayName: 'Inflation',
+    description: '+1 Card Cost · +0.2 XP multiplier',
+    type: AscensionNodeType.DIFFICULTY,
+    cost: 2,
+    prerequisites: [],
+    effects: {cardCostIncrease: 1, xpMultiplierBonus: 0.2},
+    position: {x: 0, y: 3},
+    chainId: 'asc_cost',
+    chainLevel: 1,
+  },
+  {
+    id: 'asc_cost_2',
+    name: 'Inflation II',
+    description: '+1 Card Cost · +0.2 XP multiplier',
     type: AscensionNodeType.DIFFICULTY,
     cost: 3,
-    prerequisites: ['asc_gen_1'],
-    effects: {cardCostIncrease: 1, xpMultiplierBonus: 0.3},
-    position: {x: 0, y: 3},
+    prerequisites: ['asc_cost_1'],
+    effects: {cardCostIncrease: 1, xpMultiplierBonus: 0.2},
+    position: {x: 0, y: 4},
+    chainId: 'asc_cost',
+    chainLevel: 2,
+  },
+  {
+    id: 'asc_cost_3',
+    name: 'Inflation III',
+    description: '+1 Card Cost · +0.2 XP multiplier',
+    type: AscensionNodeType.DIFFICULTY,
+    cost: 5,
+    prerequisites: ['asc_cost_2'],
+    effects: {cardCostIncrease: 1, xpMultiplierBonus: 0.2},
+    position: {x: 0, y: 5},
+    chainId: 'asc_cost',
+    chainLevel: 3,
   },
   {
     id: 'asc_draw_penalty',
-    name: 'Data Drought',
-    description: '-1 Starting Project Card · +0.35 XP multiplier',
+    name: 'Data Drought I',
+    displayName: 'Data Drought',
+    description: '-1 Starting Project Card · +0.1 XP multiplier',
+    type: AscensionNodeType.DIFFICULTY,
+    cost: 1,
+    prerequisites: [],
+    effects: {cardDrawBonus: -1, xpMultiplierBonus: 0.11},
+    position: {x: 2, y: 3},
+    chainId: 'asc_draw',
+    chainLevel: 1,
+  },
+  {
+    id: 'asc_draw_2',
+    name: 'Data Drought II',
+    description: '-1 Starting Project Card · +0.1 XP multiplier',
     type: AscensionNodeType.DIFFICULTY,
     cost: 3,
-    prerequisites: ['asc_gen_1'],
-    effects: {cardDrawBonus: -1, xpMultiplierBonus: 0.35},
-    position: {x: 2, y: 3},
+    prerequisites: ['asc_draw_penalty'],
+    effects: {cardDrawBonus: -1, xpMultiplierBonus: 0.1},
+    position: {x: 2, y: 4},
+    chainId: 'asc_draw',
+    chainLevel: 2,
+  },
+  {
+    id: 'asc_draw_3',
+    name: 'Data Drought III',
+    description: '-1 Starting Project Card · +0.1 XP multiplier',
+    type: AscensionNodeType.DIFFICULTY,
+    cost: 5,
+    prerequisites: ['asc_draw_2'],
+    effects: {cardDrawBonus: -1, xpMultiplierBonus: 0.1},
+    position: {x: 2, y: 5},
+    chainId: 'asc_draw',
+    chainLevel: 3,
   },
 
   // ── Capstone: Master Blueprint (requires two deep branches) ───────────────
@@ -632,37 +757,23 @@ export function getAscensionNode(id: AscensionNodeId): AscensionNode | undefined
   return ASCENSION_TREE.find((node) => node.id === id);
 }
 
-/** Tunable constants for ascension upgrade cost scaling. */
-export const ASCENSION_COST_SCALING = {
-  /** Each prior unlock multiplies future costs by this factor (compounding). */
-  PER_UNLOCK_MULTIPLIER: 1.20,
-} as const;
-
-/** Effective ascension-point cost for a node given how many nodes were unlocked before it. */
-export function getEffectiveAscensionCost(baseCost: number, priorUnlockCount: number): number {
-  if (priorUnlockCount <= 0) {
-    return baseCost;
-  }
-  return Math.floor(baseCost * Math.pow(ASCENSION_COST_SCALING.PER_UNLOCK_MULTIPLIER, priorUnlockCount));
-}
-
-/** Cost to unlock a node next, based on current unlock order. */
+/** Ascension-point cost to unlock a node (always the node's base cost). */
 export function getAscensionUnlockCost(
   node: AscensionNode,
-  unlockedNodeIds: ReadonlyArray<AscensionNodeId>,
+  _unlockedNodeIds?: ReadonlyArray<AscensionNodeId>,
 ): number {
-  return getEffectiveAscensionCost(node.cost, unlockedNodeIds.length);
+  return node.cost;
 }
 
-/** Total ascension points spent, using scaled costs at the time each node was bought. */
+/** Total ascension points spent on unlocked nodes. */
 export function getSpentAscensionPointsFromUnlocks(
   unlockedNodeIds: ReadonlyArray<AscensionNodeId>,
 ): number {
   let spent = 0;
-  for (let i = 0; i < unlockedNodeIds.length; i++) {
-    const node = getAscensionNode(unlockedNodeIds[i]);
+  for (const nodeId of unlockedNodeIds) {
+    const node = getAscensionNode(nodeId);
     if (node) {
-      spent += getEffectiveAscensionCost(node.cost, i);
+      spent += node.cost;
     }
   }
   return spent;
@@ -685,6 +796,7 @@ export function emptyAscensionEffects(): AscensionEffects {
     generationBonus: 0,
     cardCostIncrease: 0,
     xpMultiplierBonus: 0,
+    xpMultiplier: 1,
     preludeChoicesBonus: 0,
     cardProgressMultiplierBonus: 0,
     upgradePointsBonus: 0,
@@ -711,6 +823,9 @@ export function computeAscensionEffects(unlockedNodes: ReadonlyArray<AscensionNo
     totals.generationBonus += node.effects.generationBonus ?? 0;
     totals.cardCostIncrease += node.effects.cardCostIncrease ?? 0;
     totals.xpMultiplierBonus += node.effects.xpMultiplierBonus ?? 0;
+    if ((node.effects.xpMultiplierBonus ?? 0) > 0) {
+      totals.xpMultiplier *= 1 + (node.effects.xpMultiplierBonus ?? 0);
+    }
     totals.preludeChoicesBonus += node.effects.preludeChoicesBonus ?? 0;
     totals.cardProgressMultiplierBonus += node.effects.cardProgressMultiplierBonus ?? 0;
     totals.upgradePointsBonus += node.effects.upgradePointsBonus ?? 0;
@@ -736,7 +851,7 @@ export function getAscensionCardProgressMultiplier(unlockedNodes: ReadonlyArray<
 
 /** The run XP multiplier for a given set of unlocked ascension nodes. */
 export function getAscensionXPMultiplier(unlockedNodes: ReadonlyArray<AscensionNodeId>): number {
-  return 1.0 + computeAscensionEffects(unlockedNodes).xpMultiplierBonus;
+  return computeAscensionEffects(unlockedNodes).xpMultiplier;
 }
 
 /** State of a player's ascension tree. */

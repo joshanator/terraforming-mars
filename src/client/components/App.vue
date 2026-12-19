@@ -348,13 +348,21 @@
                 you've accumulated this cycle into permanent points and resets the rest of your profile (XP, upgrade tree,
                 banned cards and per-card progress). Your ascension tree and lifetime stats are kept.
                 Spend points on permanent buffs and difficulty modifiers (difficulty nodes increase your XP multiplier).
+                When you ascend, the ascension points earned that cycle are compared to your record; your best single
+                ascend haul grants a permanent XP multiplier on future runs (pending points this cycle do not count until you ascend).
               </p>
               <div style="display: flex; align-items: center; gap: 20px; margin-bottom: 16px; flex-wrap: wrap;">
                 <div style="color: #c9f; font-weight: bold;">{{ roguelikeAvailableAscensionPoints }} ascension point(s) available</div>
                 <div style="color: #aaa; font-size: 13px;">Ascensions: {{ roguelikeSelectedProfile.ascensionCount || 0 }}</div>
-                <div style="color: #8cf;">Current run XP multiplier: x{{ roguelikeAscensionXPMultiplier().toFixed(1) }}</div>
+                <div style="color: #8cf;">Current run XP multiplier: x{{ roguelikeRunXPMultiplier().toFixed(2) }}</div>
+                <div v-if="roguelikeHighestAscensionPointsRecord() > 0" style="color: #aaa; font-size: 13px;">
+                  Best ascension record: {{ roguelikeHighestAscensionPointsRecord() }} pt(s)
+                  (x{{ roguelikeHighestAscensionRecordXPMultiplier().toFixed(2) }} XP)
+                </div>
+                <div v-if="roguelikePendingAscensionPoints() > roguelikeHighestAscensionPointsRecord()" style="color: #7d7; font-size: 13px;">
+                  This cycle: {{ roguelikePendingAscensionPoints() }} pt(s) pending — new record if you ascend now
+                </div>
               </div>
-
               <!-- Ascend action -->
               <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 20px; padding: 14px 16px; background: rgba(140,200,255,0.08); border: 1px solid #c9f; border-radius: 8px; flex-wrap: wrap;">
                 <button @click="ascendRoguelike" :disabled="!roguelikeCanAscend()" :style="'padding: 10px 22px; border: none; border-radius: 4px; font-weight: bold; ' + (roguelikeCanAscend() ? 'background: #c9f; color: #000; cursor: pointer;' : 'background: #444; color: #888; cursor: not-allowed;')">Ascend</button>
@@ -440,9 +448,10 @@ import {$t, setTranslationContext} from '@/client/directives/i18n';
 import {paths} from '@/common/app/paths';
 import {ROGUELIKE_BASE_TR, ROGUELIKE_BASE_STARTING_CARDS} from '@/common/roguelike/constants';
 import {getUpgradeNode} from '@/common/roguelike/UpgradeNode';
-import {getLevel, getLevelProgress, getTotalUpgradePoints} from '@/common/roguelike/Leveling';
+import {getLevel, getLevelProgress} from '@/common/roguelike/Leveling';
 import {
   computeAscensionEffects,
+  getAscensionXPMultiplier,
 } from '@/common/roguelike/AscensionTree';
 import AscensionTreeView from '@/client/components/roguelike/AscensionTreeView.vue';
 import UpgradeTreeView from '@/client/components/roguelike/UpgradeTreeView.vue';
@@ -454,6 +463,9 @@ import {
   getPendingAscensionPoints,
   getProfileAscensionCycleXP,
   getAvailableAscensionPoints,
+  getAvailableUpgradePoints,
+  getProfileHighestAscensionRecordXPMultiplier,
+  getHighestAscensionPointsRecord,
 } from '@/common/roguelike/Profile';
 import {getCardUpgradesForType, getAvailablePoints, canPurchaseCardUpgrade, getCardUpgradeMaxRank, isProjectCardType} from '@/common/roguelike/CardUpgrade';
 import {calculateCardLevel, playsToNextLevel} from '@/common/roguelike/CardProgress';
@@ -894,14 +906,7 @@ export default defineComponent({
     calculateRoguelikeAvailablePoints() {
       const app = this as unknown as MainAppData;
       if (!app.roguelikeSelectedProfile) return;
-      let spent = 0;
-      for (const nodeId of app.roguelikeUnlockedNodes) {
-        const node = getUpgradeNode(nodeId);
-        if (node) spent += node.cost;
-      }
-      const totalPoints = getTotalUpgradePoints(app.roguelikeSelectedProfile.totalXP || 0);
-      app.roguelikeAvailablePoints = totalPoints - spent;
-
+      app.roguelikeAvailablePoints = getAvailableUpgradePoints(app.roguelikeSelectedProfile);
       app.roguelikeAvailableAscensionPoints = getAvailableAscensionPoints(app.roguelikeSelectedProfile);
     },
     roguelikePendingAscensionPoints(): number {
@@ -988,7 +993,20 @@ export default defineComponent({
     },
     roguelikeAscensionXPMultiplier(): number {
       const app = this as unknown as MainAppData;
-      return 1 + computeAscensionEffects([...app.roguelikeAscensionUnlockedNodes]).xpMultiplierBonus;
+      return getAscensionXPMultiplier([...app.roguelikeAscensionUnlockedNodes]);
+    },
+    roguelikeHighestAscensionPointsRecord(): number {
+      const app = this as unknown as MainAppData;
+      if (!app.roguelikeSelectedProfile) return 0;
+      return getHighestAscensionPointsRecord(app.roguelikeSelectedProfile);
+    },
+    roguelikeHighestAscensionRecordXPMultiplier(): number {
+      const app = this as unknown as MainAppData;
+      if (!app.roguelikeSelectedProfile) return 1;
+      return getProfileHighestAscensionRecordXPMultiplier(app.roguelikeSelectedProfile);
+    },
+    roguelikeRunXPMultiplier(): number {
+      return this.roguelikeAscensionXPMultiplier() * this.roguelikeHighestAscensionRecordXPMultiplier();
     },
     async unlockRoguelikeAscensionNode(nodeId: string) {
       const app = this as unknown as MainAppData;

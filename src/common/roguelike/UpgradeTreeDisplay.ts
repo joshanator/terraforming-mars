@@ -303,6 +303,9 @@ export function canUnlockTileNextLevel(
   availablePoints: number,
   profileLevel: number = Number.MAX_SAFE_INTEGER,
 ): boolean {
+  if (isTileMaxed(tile, unlockedNodes)) {
+    return false;
+  }
   return getTileLockReason(tile, unlockedNodes, availablePoints, profileLevel) === undefined;
 }
 

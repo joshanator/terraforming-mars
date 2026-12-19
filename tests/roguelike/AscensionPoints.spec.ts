@@ -4,16 +4,30 @@ import {
   getAscensionCycleXP,
   getAscensionPointProgress,
   getEarnedAscensionPoints,
+  getHighestAscensionRecordXPMultiplier,
   xpRequiredForAscensionPoint,
 } from '../../src/common/roguelike/AscensionPoints';
 import {
   createProfile,
+  getAvailableUpgradePoints,
   getPendingAscensionPoints,
   getProfileAscensionCycleXP,
 } from '../../src/common/roguelike/Profile';
-import {getXPForUpgradePoints} from '../../src/common/roguelike/Leveling';
 import {ProfileManager} from '../../src/server/roguelike/ProfileManager';
-import {CardName} from '../../src/common/cards/CardName';
+
+describe('Highest ascension record XP multiplier', () => {
+  it('grants no bonus with no record', () => {
+    expect(getHighestAscensionRecordXPMultiplier(0)).eq(1);
+    expect(getHighestAscensionRecordXPMultiplier(1)).eq(1);
+  });
+
+  it('scales as coefficient × points × ln(points) with no cap', () => {
+    expect(getHighestAscensionRecordXPMultiplier(2)).eq(1.14);
+    expect(getHighestAscensionRecordXPMultiplier(4)).eq(1.55);
+    expect(getHighestAscensionRecordXPMultiplier(10)).eq(3.3);
+    expect(getHighestAscensionRecordXPMultiplier(20)).gt(6);
+  });
+});
 
 describe('AscensionPoints', () => {
   it('charges more cycle XP for each successive ascension point', () => {
@@ -50,17 +64,17 @@ describe('AscensionPoints', () => {
     expect(getAscensionPointProgress(cycleXP).xpIntoCurrent).eq(0);
   });
 
-  it('does not count starting-cycle upgrade-point XP toward pending points', () => {
-    const profile = createProfile('cycle-baseline');
-    profile.ascensionCycleStartXP = getXPForUpgradePoints(2);
-    profile.totalXP = profile.ascensionCycleStartXP;
+  it('cycle funding grants free upgrade points without affecting ascension XP', () => {
+    const profile = createProfile('cycle-funding');
+    profile.ascensionTree.unlockedNodes = ['asc_cycle_1', 'asc_cycle_2'];
+    profile.totalXP = 1000;
+    profile.ascensionCycleStartXP = 0;
 
-    expect(getProfileAscensionCycleXP(profile)).eq(0);
-    expect(getPendingAscensionPoints(profile)).eq(0);
-    expect(getAscensionPointProgress(getProfileAscensionCycleXP(profile)).xpToNext).eq(1000);
+    expect(getProfileAscensionCycleXP(profile)).eq(1000);
+    expect(getAvailableUpgradePoints({...profile, totalXP: 0})).eq(2);
   });
 
-  it('resets the cycle baseline when ascending', () => {
+  it('resets XP on ascend and keeps cycle funding as free upgrade points', () => {
     const profile = createProfile('ascend-cycle');
     profile.upgradeTree.unlockedNodes = ['ascension_unlock'];
     profile.totalXP = 1000;
@@ -68,10 +82,32 @@ describe('AscensionPoints', () => {
     profile.ascensionTree.unlockedNodes = ['asc_cycle_1', 'asc_cycle_2'];
     (ProfileManager.getInstance() as unknown as {profiles: Map<string, unknown>}).profiles.set(profile.id, profile);
 
-    const result = ProfileManager.getInstance().ascend(profile.id, CardName.ANTS);
+    const result = ProfileManager.getInstance().ascend(profile.id);
     expect(result.success).eq(true);
-    expect(result.profile!.ascensionCycleStartXP).eq(getXPForUpgradePoints(2));
-    expect(result.profile!.totalXP).eq(getXPForUpgradePoints(2));
+    expect(result.profile!.totalXP).eq(0);
+    expect(result.profile!.ascensionCycleStartXP).eq(0);
+    expect(getAvailableUpgradePoints(result.profile!)).eq(2);
     expect(getPendingAscensionPoints(result.profile!)).eq(0);
+  });
+
+  it('grants cycle funding upgrade points when unlocking mid-cycle', () => {
+    const profile = createProfile('cycle-funding-unlock');
+    profile.ascensionPoints = 5;
+    profile.ascensionCount = 1;
+    profile.totalXP = 100;
+    profile.ascensionCycleStartXP = 0;
+    (ProfileManager.getInstance() as unknown as {profiles: Map<string, unknown>}).profiles.set(profile.id, profile);
+
+    const beforePoints = getAvailableUpgradePoints(profile);
+    const beforeCycleXP = getProfileAscensionCycleXP(profile);
+
+    const result = ProfileManager.getInstance().unlockAscensionNode(profile.id, 'asc_cycle_1');
+    expect(result.success).eq(true);
+
+    const updated = ProfileManager.getInstance().getProfile(profile.id)!;
+    expect(getAvailableUpgradePoints(updated)).eq(beforePoints + 1);
+    expect(getProfileAscensionCycleXP(updated)).eq(beforeCycleXP);
+    expect(updated.totalXP).eq(100);
+    expect(updated.ascensionCycleStartXP).eq(0);
   });
 });

@@ -2,8 +2,12 @@ import {CardName} from '../cards/CardName';
 import {CardProgress, SerializedCardProgress} from './CardProgress';
 import {UpgradeTreeState, calculateUpgradeBonuses} from './UpgradeTreeState';
 import {getLevel, getTotalUpgradePoints} from './Leveling';
-import {AscensionTreeState, getSpentAscensionPointsFromUnlocks} from './AscensionTree';
-import {getEarnedAscensionPoints, getAscensionCycleXP} from './AscensionPoints';
+import {AscensionTreeState, computeAscensionEffects, getSpentAscensionPointsFromUnlocks} from './AscensionTree';
+import {
+  getAscensionCycleXP,
+  getEarnedAscensionPoints,
+  getHighestAscensionRecordXPMultiplier,
+} from './AscensionPoints';
 
 /**
  * Player's persistent roguelike progression profile.
@@ -11,7 +15,7 @@ import {getEarnedAscensionPoints, getAscensionCycleXP} from './AscensionPoints';
  */
 
 /** Current profile schema version for migrations */
-export const PROFILE_VERSION = 7;
+export const PROFILE_VERSION = 10;
 
 /** Lifetime statistics for the profile */
 export interface ProfileStats {
@@ -86,6 +90,11 @@ export interface RoguelikeProfile {
   stats: ProfileStats;
   /** Statistics for the current ascension cycle (reset on each ascend) */
   ascensionStats: ProfileStats;
+  /**
+   * Most ascension points earned in a single ascend. Banked when ascending and
+   * used for a permanent XP multiplier on future runs.
+   */
+  highestAscensionPointsRecord?: number;
   /** Timestamp of profile creation */
   createdAt: number;
   /** Timestamp of last update */
@@ -154,9 +163,16 @@ export function getSpentUpgradePoints(profile: RoguelikeProfile): number {
     .reduce((sum: number, node: {cost: number}) => sum + node.cost, 0);
 }
 
-/** Upgrade points available to spend (earned from leveling minus already spent). */
+/** Free upgrade points from cycle-funding ascension unlocks (not from XP or level). */
+export function getCycleFundingUpgradePoints(profile: RoguelikeProfile): number {
+  return computeAscensionEffects(profile.ascensionTree?.unlockedNodes ?? []).upgradePointsBonus;
+}
+
+/** Upgrade points available to spend (from leveling, cycle funding, minus spent). */
 export function getAvailableUpgradePoints(profile: RoguelikeProfile): number {
-  return getTotalUpgradePoints(profile.totalXP) - getSpentUpgradePoints(profile);
+  return getTotalUpgradePoints(profile.totalXP) +
+    getCycleFundingUpgradePoints(profile) -
+    getSpentUpgradePoints(profile);
 }
 
 /**
@@ -204,6 +220,16 @@ export function getProfileAscensionCycleXP(profile: RoguelikeProfile): number {
  */
 export function getPendingAscensionPoints(profile: RoguelikeProfile): number {
   return getEarnedAscensionPoints(getProfileAscensionCycleXP(profile));
+}
+
+/** Best single-ascend haul of ascension points (0 if never ascended). */
+export function getHighestAscensionPointsRecord(profile: RoguelikeProfile): number {
+  return profile.highestAscensionPointsRecord ?? 0;
+}
+
+/** Permanent XP multiplier from the best ascension-point haul. */
+export function getProfileHighestAscensionRecordXPMultiplier(profile: RoguelikeProfile): number {
+  return getHighestAscensionRecordXPMultiplier(getHighestAscensionPointsRecord(profile));
 }
 
 /**

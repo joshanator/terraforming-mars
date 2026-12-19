@@ -1,5 +1,6 @@
 import {CardName} from '../cards/CardName';
 import {ASCENSION_TREE, AscensionNodeId} from './AscensionTree';
+import {getHighestAscensionRecordXPMultiplier} from './AscensionPoints';
 import {UPGRADE_TREE, UpgradeBonusType, UpgradeNodeId} from './UpgradeNode';
 import {UpgradeXPEffects} from './UpgradeTreeState';
 
@@ -33,6 +34,8 @@ export interface XPMultiplierBreakdown {
 export interface XPMultiplierContext {
   ascensionNodes: ReadonlyArray<AscensionNodeId>;
   upgradeNodes: ReadonlyArray<UpgradeNodeId>;
+  /** Banked best ascension-point haul from a single ascend. */
+  highestAscensionPointsRecord?: number;
 }
 
 /** Breakdown of XP earned from a single run */
@@ -55,6 +58,8 @@ export interface XPReward {
   winStreak: number;
   /** Multiplier from ascension level */
   ascensionMultiplier: number;
+  /** Multiplier from banked best ascension-point haul */
+  ascensionRecordMultiplier: number;
   /** Multiplier from upgrade-tree XP bonuses */
   upgradeMultiplier: number;
   /** Multiplier applied when aborting early (1 = no penalty) */
@@ -243,10 +248,22 @@ export function buildXPMultiplierBreakdown(
 
   const ascensionNodes = getUnlockedAscensionXPMultiplierNodes(multiplierContext.ascensionNodes);
   if (ascensionNodes.length > 0) {
+    const ascensionMultiplier = ascensionNodes.reduce((product, node) => product * (1 + node.value), 1);
     groups.push({
       label: 'Ascension',
-      multiplier: 1 + ascensionNodes.reduce((sum, node) => sum + node.value, 0),
+      multiplier: ascensionMultiplier,
       components: ascensionNodes.map((node) => ({label: node.label, additiveValue: node.value})),
+      appliesToSubtotal: false,
+    });
+  }
+
+  const recordPoints = multiplierContext.highestAscensionPointsRecord ?? 0;
+  const ascensionRecordMultiplier = getHighestAscensionRecordXPMultiplier(recordPoints);
+  if (ascensionRecordMultiplier > 1) {
+    groups.push({
+      label: `Best ascension (${recordPoints} pt${recordPoints === 1 ? '' : 's'})`,
+      multiplier: ascensionRecordMultiplier,
+      components: [{label: 'Ascension record bonus', additiveValue: ascensionRecordMultiplier - 1}],
       appliesToSubtotal: false,
     });
   }
@@ -256,9 +273,10 @@ export function buildXPMultiplierBreakdown(
     UpgradeBonusType.XP_MULTIPLIER,
   );
   if (upgradeMultiplierNodes.length > 0) {
+    const upgradeMultiplier = upgradeMultiplierNodes.reduce((product, node) => product * (1 + node.value), 1);
     groups.push({
       label: 'Mission Debrief',
-      multiplier: 1 + upgradeXP.xpMultiplierBonus,
+      multiplier: upgradeMultiplier,
       components: upgradeMultiplierNodes.map((node) => ({label: node.label, additiveValue: node.value})),
       appliesToSubtotal: false,
     });
@@ -286,7 +304,7 @@ export function calculateXPReward(
   stats: RunStats,
   ascensionMultiplier: number,
   aborted: boolean = false,
-  upgradeXP: UpgradeXPEffects = {xpMultiplierBonus: 0, xpParameterBonus: 0, xpWinBonus: 0, xpStreakBonus: 0},
+  upgradeXP: UpgradeXPEffects = {xpMultiplier: 1, xpParameterBonus: 0, xpWinBonus: 0, xpStreakBonus: 0},
   multiplierContext: XPMultiplierContext = {ascensionNodes: [], upgradeNodes: []},
 ): XPReward {
   const earnedVP = Math.max(0, stats.finalVP - stats.startingVP);
@@ -307,8 +325,13 @@ export function calculateXPReward(
 
   const subtotal = Math.floor(baseXP * winMultiplier * winStreakMultiplier);
   const abortPenaltyMultiplier = aborted ? XP_CONSTANTS.ABORT_XP_MULTIPLIER : 1;
-  const upgradeMultiplier = 1 + upgradeXP.xpMultiplierBonus;
-  const total = Math.floor(subtotal * ascensionMultiplier * upgradeMultiplier * abortPenaltyMultiplier);
+  const upgradeMultiplier = upgradeXP.xpMultiplier;
+  const ascensionRecordMultiplier = getHighestAscensionRecordXPMultiplier(
+    multiplierContext.highestAscensionPointsRecord ?? 0,
+  );
+  const total = Math.floor(
+    subtotal * ascensionMultiplier * ascensionRecordMultiplier * upgradeMultiplier * abortPenaltyMultiplier,
+  );
 
   return {
     vpXP,
@@ -320,6 +343,7 @@ export function calculateXPReward(
     winStreakMultiplier,
     winStreak: stats.won ? stats.winStreak : 0,
     ascensionMultiplier,
+    ascensionRecordMultiplier,
     upgradeMultiplier,
     abortPenaltyMultiplier,
     subtotal,
@@ -338,7 +362,7 @@ export function calculateRunXPSummary(
   stats: RunStats,
   ascensionMultiplier: number,
   aborted: boolean = false,
-  upgradeXP: UpgradeXPEffects = {xpMultiplierBonus: 0, xpParameterBonus: 0, xpWinBonus: 0, xpStreakBonus: 0},
+  upgradeXP: UpgradeXPEffects = {xpMultiplier: 1, xpParameterBonus: 0, xpWinBonus: 0, xpStreakBonus: 0},
   multiplierContext: XPMultiplierContext = {ascensionNodes: [], upgradeNodes: []},
 ): RunXPSummary {
   return {
