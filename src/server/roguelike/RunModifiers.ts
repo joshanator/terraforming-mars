@@ -146,11 +146,20 @@ export function applyRunRelic(player: IPlayer, relic: RunRelicDef): void {
   case 'relic_surveyor_dice':
     player.stock.add(Resource.MEGACREDITS, 6, {log: true});
     break;
+  case 'relic_regolith_smelter':
+    player.production.add(Resource.STEEL, 1, {log: true});
+    player.production.add(Resource.HEAT, 1, {log: true});
+    player.stock.add(Resource.MEGACREDITS, 3, {log: true});
+    break;
 
   // Uncommon
   case 'relic_asteroid_salvage':
     player.production.add(Resource.TITANIUM, 1, {log: true});
     player.stock.add(Resource.TITANIUM, 3, {log: true});
+    break;
+  case 'relic_survey_drone':
+    player.drawCard(2);
+    player.stock.add(Resource.MEGACREDITS, 6, {log: true});
     break;
   case 'relic_syndicate_loan':
     player.stock.add(Resource.MEGACREDITS, 22, {log: true});

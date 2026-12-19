@@ -6,10 +6,14 @@ import {PolderTechDutch} from '@/server/cards/extras/PolderTechDutch';
 import {QuantumResearch} from '@/server/cards/extras/QuantumResearch';
 import {
   AetherOceanEngine,
+  AtmoCondenserArray,
   BioGenesisVault,
+  CryoTerraformingSpire,
+  HeliosDysonRelay,
   MartianSingularityCore,
   OrbitalSolarHarvester,
   QuantumForge,
+  SyndicateReplicator,
   TerraformingOverdrive,
 } from '@/server/cards/roguelike/RoguelikeCustomCards';
 
@@ -27,6 +31,10 @@ export const EXTRAS_CARD_MANIFEST = new ModuleManifest({
     [CardName.AETHER_OCEAN_ENGINE]: {Factory: AetherOceanEngine},
     [CardName.TERRAFORMING_OVERDRIVE]: {Factory: TerraformingOverdrive},
     [CardName.MARTIAN_SINGULARITY_CORE]: {Factory: MartianSingularityCore},
+    [CardName.ATMO_CONDENSER_ARRAY]: {Factory: AtmoCondenserArray},
+    [CardName.CRYO_TERRAFORMING_SPIRE]: {Factory: CryoTerraformingSpire},
+    [CardName.SYNDICATE_REPLICATOR]: {Factory: SyndicateReplicator},
+    [CardName.HELIOS_DYSON_RELAY]: {Factory: HeliosDysonRelay},
   },
   corporationCards: {
     // Dutch Open

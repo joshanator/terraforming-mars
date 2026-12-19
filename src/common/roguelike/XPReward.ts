@@ -104,7 +104,7 @@ export const XP_CONSTANTS = {
   /** XP per completed global parameter (temp, oxygen, ocean) */
   XP_PER_PARAMETER: 50,
   /** XP per individual global parameter step raised (rewards early terraforming progress) */
-  XP_PER_PARAMETER_STEP: 2,
+  XP_PER_PARAMETER_STEP: 4,
   /** Multiplier applied to base XP when the run is a win */
   WIN_XP_MULTIPLIER: 2,
   /** Additional streak multiplier per consecutive win beyond the first */

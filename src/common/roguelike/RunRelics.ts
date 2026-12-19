@@ -37,7 +37,13 @@ export type RunRelicId =
   | 'relic_bp_biovault'
   | 'relic_bp_ocean_engine'
   | 'relic_bp_overdrive'
-  | 'relic_bp_singularity';
+  | 'relic_bp_singularity'
+  | 'relic_regolith_smelter'
+  | 'relic_survey_drone'
+  | 'relic_bp_condenser'
+  | 'relic_bp_spire'
+  | 'relic_bp_replicator'
+  | 'relic_bp_dyson';
 
 export type RelicCategory = 'terraforming' | 'economy' | 'bio_energy' | 'science' | 'luck' | 'blueprint';
 
@@ -176,6 +182,15 @@ export const RUN_RELICS: ReadonlyArray<RunRelicDef> = [
     icon: 'dice',
     luckBonus: 15,
   },
+  {
+    id: 'relic_regolith_smelter',
+    name: 'Regolith Smelter',
+    category: 'economy',
+    rarity: RelicRarity.COMMON,
+    description: '+1 Steel prod, +1 Heat prod & +3 M€',
+    flavor: 'Turns iron-oxide dust into girders and waste warmth in one pass.',
+    icon: 'drill',
+  },
 
   // ── Uncommon ────────────────────────────────────────────────────────────
   {
@@ -186,6 +201,15 @@ export const RUN_RELICS: ReadonlyArray<RunRelicDef> = [
     description: '+1 Titanium production & +3 Titanium',
     flavor: 'Captured metallic fragments refined in low Mars orbit.',
     icon: 'asteroid',
+  },
+  {
+    id: 'relic_survey_drone',
+    name: 'Orbital Survey Drone',
+    category: 'science',
+    rarity: RelicRarity.UNCOMMON,
+    description: 'Draw 2 project cards & +6 M€',
+    flavor: 'Autonomous lidar scouts mapping prime colony corridors.',
+    icon: 'cards',
   },
   {
     id: 'relic_syndicate_loan',
@@ -393,6 +417,46 @@ export const RUN_RELICS: ReadonlyArray<RunRelicDef> = [
     icon: 'blueprint',
     unlockedCardName: CardName.MARTIAN_SINGULARITY_CORE,
   },
+  {
+    id: 'relic_bp_condenser',
+    name: 'Blueprint: Atmo Condenser',
+    category: 'blueprint',
+    rarity: RelicRarity.RARE,
+    description: 'Gain Atmo Condenser Array now & unlock it in your deck for this entire Ascension!',
+    flavor: '11 M€ · +1 Energy/+1 Heat prod · Action: +2 Heat & +1 Plant · 1 VP',
+    icon: 'blueprint',
+    unlockedCardName: CardName.ATMO_CONDENSER_ARRAY,
+  },
+  {
+    id: 'relic_bp_spire',
+    name: 'Blueprint: Cryo Spire',
+    category: 'blueprint',
+    rarity: RelicRarity.RARE,
+    description: 'Gain Cryo-Terraforming Spire now & unlock it in your deck for this entire Ascension!',
+    flavor: '13 M€ · 1 Ocean, +1 Temp, Draw 1 · 1 VP',
+    icon: 'blueprint',
+    unlockedCardName: CardName.CRYO_TERRAFORMING_SPIRE,
+  },
+  {
+    id: 'relic_bp_replicator',
+    name: 'Blueprint: Syndicate Replicator',
+    category: 'blueprint',
+    rarity: RelicRarity.EPIC,
+    description: 'Gain Syndicate Replicator now & unlock it in your deck for this entire Ascension!',
+    flavor: '15 M€ · +2 M€ prod · Action: +4 M€ & +1 Steel · 1 VP',
+    icon: 'blueprint',
+    unlockedCardName: CardName.SYNDICATE_REPLICATOR,
+  },
+  {
+    id: 'relic_bp_dyson',
+    name: 'Blueprint: Helios Dyson Relay',
+    category: 'blueprint',
+    rarity: RelicRarity.LEGENDARY,
+    description: 'Gain Helios Dyson Relay now & unlock it in your deck for this entire Ascension!',
+    flavor: '19 M€ · +3 Energy/+3 Heat prod, +2 Temp, +2 TR · 2 VP',
+    icon: 'blueprint',
+    unlockedCardName: CardName.HELIOS_DYSON_RELAY,
+  },
 ];
 
 const RELIC_MAP = new Map<RunRelicId, RunRelicDef>(RUN_RELICS.map((r) => [r.id, r]));
@@ -414,16 +478,17 @@ export function getCustomCardRarity(cardName: CardName): RelicRarity | undefined
 
 /**
  * Compute rarity roll weights given total Luck (0 = base, 100+ = max shift).
- * Higher luck dramatically boosts Rare, Epic, and Legendary odds.
+ * Base odds heavily favor Common/Uncommon (68% / 24% / 6% / 1.5% / 0.5%) so
+ * investing in Luck produces a dramatic progression into Rare, Epic, and Legendary pulls.
  */
 export function getRelicRarityWeights(luck: number = 0): Record<RelicRarity, number> {
   const t = Math.min(1, Math.max(0, luck) / 100);
   return {
-    common: Math.round((54 - 42 * t) * 10) / 10,
-    uncommon: Math.round((28 - 6 * t) * 10) / 10,
-    rare: Math.round((12 + 18 * t) * 10) / 10,
-    epic: Math.round((4.5 + 17.5 * t) * 10) / 10,
-    legendary: Math.round((1.5 + 12.5 * t) * 10) / 10,
+    common: Math.round((68 - 54 * t) * 10) / 10,
+    uncommon: 24,
+    rare: Math.round((6 + 26 * t) * 10) / 10,
+    epic: Math.round((1.5 + 18.5 * t) * 10) / 10,
+    legendary: Math.round((0.5 + 9.5 * t) * 10) / 10,
   };
 }
 

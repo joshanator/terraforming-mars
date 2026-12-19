@@ -6,7 +6,7 @@ export const ROGUELIKE_BASE_TR = 8;
  * Calibrated via multi-persona playtesting so fresh profiles essentially never win:
  * a victory needs a developed upgrade tree AND ascension-only power (Terraforming Legacy, etc.).
  */
-export const ROGUELIKE_WIN_TR = 49;
+export const ROGUELIKE_WIN_TR = 42;
 
 /** Base starting project cards to choose from before upgrade/ascension bonuses. */
 export const ROGUELIKE_BASE_STARTING_CARDS = 7;

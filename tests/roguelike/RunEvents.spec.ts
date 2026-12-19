@@ -39,7 +39,7 @@ import {calculateXPReward} from '../../src/common/roguelike/XPReward';
 describe('Roguelike Random Events, Relics & Mars Defense', () => {
   it('computes effective event chance with upgrade & ascension bonuses and debug override', () => {
     expect(computeEffectiveEventChance(0, 0, false)).to.equal(BASE_RANDOM_EVENT_CHANCE);
-    expect(computeEffectiveEventChance(0.04, 0.03, false)).to.be.closeTo(0.09, 1e-6);
+    expect(computeEffectiveEventChance(0.04, 0.03, false)).to.be.closeTo(0.085, 1e-6);
     expect(computeEffectiveEventChance(0.90, 0.50, false)).to.equal(MAX_RANDOM_EVENT_CHANCE);
     expect(computeEffectiveEventChance(0, 0, true)).to.equal(1);
   });
@@ -78,7 +78,7 @@ describe('Roguelike Random Events, Relics & Mars Defense', () => {
     expect(getSupplyDropGenerations(4)).to.deep.equal([2, 4, 6, 8]);
 
     // Luck increases per-generation minigame frequency (+1% per 10 Luck)
-    expect(computeEffectiveEventChance(0, 0, false, 50)).to.be.closeTo(0.07, 1e-6);
+    expect(computeEffectiveEventChance(0, 0, false, 50)).to.be.closeTo(0.065, 1e-6);
 
     // Full Terraform Win awards +100 base XP and +0.5x win multiplier over a standard TR win
     const baseStats = {
@@ -101,10 +101,10 @@ describe('Roguelike Random Events, Relics & Mars Defense', () => {
     expect(fullTfWinXP.total).to.be.greaterThan(trWinXP.total);
 
     expect(computeMarsDefenseRelicDropChance(1000, 0)).to.equal(0);
-    expect(computeMarsDefenseRelicDropChance(2000, 0)).to.be.closeTo(0.05, 1e-6);
-    expect(computeMarsDefenseRelicDropChance(2000, 40)).to.be.closeTo(0.15, 1e-6);
-    expect(computeMarsDefenseRelicDropChance(3800, 0)).to.be.closeTo(0.25, 1e-6);
-    expect(computeMarsDefenseRelicDropChance(3800, 100)).to.be.closeTo(0.65, 1e-6);
+    expect(computeMarsDefenseRelicDropChance(2000, 0)).to.be.closeTo(0.03, 1e-6);
+    expect(computeMarsDefenseRelicDropChance(2000, 40)).to.be.closeTo(0.13, 1e-6);
+    expect(computeMarsDefenseRelicDropChance(3800, 0)).to.be.closeTo(0.18, 1e-6);
+    expect(computeMarsDefenseRelicDropChance(3800, 100)).to.be.closeTo(0.58, 1e-6);
   });
 
   it('applies Luck-promoting relics and resolves pendingRelicDraft safely', () => {
@@ -297,9 +297,9 @@ describe('Roguelike Random Events, Relics & Mars Defense', () => {
   });
 
   it('supports Asteroid Sweeper & Solar Flare rewards and server-validated hidden relic discovery', () => {
-    expect(computeHiddenRelicSpawnChance(0)).to.be.closeTo(0.05, 1e-6);
-    expect(computeHiddenRelicSpawnChance(50)).to.be.closeTo(0.225, 1e-6);
-    expect(computeHiddenRelicSpawnChance(200)).to.equal(0.45);
+    expect(computeHiddenRelicSpawnChance(0)).to.be.closeTo(0.03, 1e-6);
+    expect(computeHiddenRelicSpawnChance(50)).to.be.closeTo(0.18, 1e-6);
+    expect(computeHiddenRelicSpawnChance(200)).to.equal(0.40);
 
     const sweeperReward = computeRunEventReward(RunEventType.ASTEROID_SWEEPER, 1600, 1);
     expect(sweeperReward.steel).to.equal(5);

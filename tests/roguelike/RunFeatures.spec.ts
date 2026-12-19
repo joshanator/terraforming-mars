@@ -169,7 +169,7 @@ describe('Phase 4 Roguelike Features', () => {
         metrics,
       );
       expect(progress[0].completed).to.eq(true);
-      expect(progress[0].current).to.eq(8);
+      expect(progress[0].current).to.eq(6);
       expect(progress[0].rarity).to.eq('common');
       expect(progress[1].completed).to.eq(false);
       expect(progress[1].current).to.eq(2);
@@ -196,14 +196,14 @@ describe('Phase 4 Roguelike Features', () => {
         globalParameterSteps: 10,
         contractBonusXP: 65,
       }, 1);
-      expect(reward.parameterStepsXP).to.eq(20);
+      expect(reward.parameterStepsXP).to.eq(40);
       expect(reward.contractBonusXP).to.eq(65);
       expect(reward.baseXP).to.eq(
         reward.vpXP +
         reward.cardsPlayedXP +
         reward.tilesPlacedXP +
         reward.parameterBonusXP +
-        20 +
+        40 +
         65,
       );
     });

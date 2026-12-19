@@ -1091,4 +1091,8 @@ export enum CardName {
   AETHER_OCEAN_ENGINE = 'Aether Ocean Engine',
   TERRAFORMING_OVERDRIVE = 'Terraforming Overdrive',
   MARTIAN_SINGULARITY_CORE = 'Martian Singularity Core',
+  ATMO_CONDENSER_ARRAY = 'Atmo Condenser Array',
+  CRYO_TERRAFORMING_SPIRE = 'Cryo-Terraforming Spire',
+  SYNDICATE_REPLICATOR = 'Syndicate Replicator',
+  HELIOS_DYSON_RELAY = 'Helios Dyson Relay',
 }
