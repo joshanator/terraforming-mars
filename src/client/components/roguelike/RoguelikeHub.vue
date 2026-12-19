@@ -158,7 +158,14 @@
             :class="{'rl-hub__tab--active': activeTab === tab.id}"
             @click="activeTab = tab.id"
           >
-            {{ tab.label }}
+            <span>{{ tab.label }}</span>
+            <span
+              v-if="tabBadge(tab.id)"
+              class="rl-hub__tab-badge"
+              :class="'rl-hub__tab-badge--' + tab.id"
+            >
+              {{ tabBadge(tab.id) }}
+            </span>
           </button>
         </div>
 
@@ -240,6 +247,8 @@ import {getUpgradeableCards} from '@/common/roguelike/CardUpgradeQueue';
 import {
   RoguelikeProfile,
   RoguelikeActiveRun,
+  canAscend,
+  getAvailableAscensionPoints,
   getAvailableUpgradePoints,
   getPendingAscensionPoints,
 } from '@/common/roguelike/Profile';
@@ -350,12 +359,12 @@ export default defineComponent({
       standaloneSignInUrl: getStandaloneSignInUrl(),
       unsubscribeAuth: null as (() => void) | null,
       tabs: [
-        {id: 'play' as RoguelikeTabId, label: 'Play'},
-        {id: 'upgrades' as RoguelikeTabId, label: 'Upgrades'},
-        {id: 'cards' as RoguelikeTabId, label: 'Cards'},
-        {id: 'ascension' as RoguelikeTabId, label: 'Ascension'},
-        {id: 'unlocks' as RoguelikeTabId, label: 'Unlocks'},
-        {id: 'stats' as RoguelikeTabId, label: 'Stats'},
+        {id: 'play' as RoguelikeTabId, label: '▶ Play'},
+        {id: 'upgrades' as RoguelikeTabId, label: '⚡ Upgrades'},
+        {id: 'cards' as RoguelikeTabId, label: '🃏 Cards'},
+        {id: 'ascension' as RoguelikeTabId, label: '✨ Ascension'},
+        {id: 'unlocks' as RoguelikeTabId, label: '🔓 Unlocks'},
+        {id: 'stats' as RoguelikeTabId, label: '📊 Stats'},
       ],
     };
   },
@@ -468,6 +477,27 @@ export default defineComponent({
     },
     cardTypeFor(cardName: string): CardType {
       return getCard(cardName as CardName)?.type ?? CardType.ACTIVE;
+    },
+    tabBadge(tabId: RoguelikeTabId): string {
+      if (!this.selectedProfile) {
+        return '';
+      }
+      if (tabId === 'upgrades' && this.availablePoints > 0) {
+        return String(this.availablePoints);
+      }
+      if (tabId === 'cards' && this.upgradeQueueCards.length > 0) {
+        return String(this.upgradeQueueCards.length);
+      }
+      if (tabId === 'ascension') {
+        const ap = getAvailableAscensionPoints(this.selectedProfile);
+        if (ap > 0) {
+          return `${ap} AP`;
+        }
+        if (canAscend(this.selectedProfile)) {
+          return 'READY';
+        }
+      }
+      return '';
     },
     async loadProfiles(): Promise<void> {
       try {
@@ -1019,18 +1049,51 @@ export default defineComponent({
 }
 
 .rl-hub__tab {
-  padding: 10px 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 18px;
   border: none;
-  border-radius: 4px 4px 0 0;
+  border-radius: 6px 6px 0 0;
   cursor: pointer;
-  background: #333;
-  color: #aaa;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.rl-hub__tab:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
 }
 
 .rl-hub__tab--active {
   background: #f4a460;
-  color: #000;
-  font-weight: bold;
+  color: #0b1120;
+  font-weight: 800;
+}
+
+.rl-hub__tab-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.25);
+  color: #86efac;
+  border: 1px solid rgba(74, 222, 128, 0.55);
+}
+
+.rl-hub__tab--active .rl-hub__tab-badge {
+  background: rgba(0, 0, 0, 0.22);
+  color: #0b1120;
+  border-color: rgba(0, 0, 0, 0.35);
+}
+
+.rl-hub__tab-badge--ascension {
+  background: rgba(168, 85, 247, 0.28);
+  color: #e9d5ff;
+  border-color: rgba(192, 132, 252, 0.6);
 }
 
 .rl-hub__panel {

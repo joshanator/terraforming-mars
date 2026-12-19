@@ -14,8 +14,8 @@ import {
 
 export type {AscensionFlowEdge, AscensionFlowNode};
 
-export const ASCENSION_NODE_WIDTH = 220;
-export const ASCENSION_NODE_HEIGHT = 128;
+export const ASCENSION_NODE_WIDTH = 230;
+export const ASCENSION_NODE_HEIGHT = 140;
 
 const NODE_WIDTH = ASCENSION_NODE_WIDTH;
 const NODE_HEIGHT = ASCENSION_NODE_HEIGHT;
@@ -48,10 +48,10 @@ function getOrComputeLayout(tiles: ReadonlyArray<AscensionDisplayTile>): CachedA
   graph.setDefaultEdgeLabel(() => ({}));
   graph.setGraph({
     rankdir: 'TB',
-    nodesep: 56,
-    ranksep: 88,
-    marginx: 32,
-    marginy: 32,
+    nodesep: 38,
+    ranksep: 86,
+    marginx: 40,
+    marginy: 40,
   });
 
   for (const tile of tiles) {
@@ -84,7 +84,7 @@ function getOrComputeLayout(tiles: ReadonlyArray<AscensionDisplayTile>): CachedA
 }
 
 /** Canvas size for the laid-out ascension tree. */
-export function getAscensionGraphBounds(nodes: ReadonlyArray<AscensionFlowNode>, padding = 48): AscensionGraphBounds {
+export function getAscensionGraphBounds(nodes: ReadonlyArray<AscensionFlowNode>, padding = 56): AscensionGraphBounds {
   let width = padding * 2;
   let height = padding * 2;
   for (const node of nodes) {
@@ -94,7 +94,7 @@ export function getAscensionGraphBounds(nodes: ReadonlyArray<AscensionFlowNode>,
   return {width, height};
 }
 
-/** SVG path connecting two node positions. */
+/** Smooth SVG cubic Bezier path connecting two node positions. */
 export function getAscensionEdgePath(
   from: {x: number; y: number},
   to: {x: number; y: number},
@@ -108,8 +108,8 @@ export function getAscensionEdgePath(
     const bend = y1 + (y2 - y1) * 0.45;
     return `M ${x1} ${y1} C ${x1} ${bend}, ${x2} ${bend}, ${x2} ${y2}`;
   }
-  const midY = y1 + (y2 - y1) / 2;
-  return `M ${x1} ${y1} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${y2}`;
+  const midY = y1 + (y2 - y1) * 0.5;
+  return `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
 }
 
 /** Build a laid-out ascension tree graph for the UI (caching static Dagre positions). */
