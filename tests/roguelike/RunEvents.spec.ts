@@ -7,8 +7,10 @@ import {
   clampMarsDefenseScore,
   computeEffectiveEventChance,
   computeEffectiveEventRewardMultiplier,
+  computeHiddenRelicSpawnChance,
   computeMarsDefenseRelicDropChance,
   computeMarsDefenseReward,
+  computeRunEventReward,
   formatRunEventReward,
 } from '../../src/common/roguelike/RunEvents';
 import {
@@ -166,28 +168,24 @@ describe('Roguelike Random Events, Relics & Mars Defense', () => {
       // Normal mode does not trigger on Gen 1
       expect(maybeTriggerRandomEvent(game)).to.be.undefined;
 
-      // Debug mode triggers on Gen 1 immediately
+      // Debug mode triggers on Gen 1 immediately (any of the 3 event types)
       player.roguelikeData.debugEvents = true;
       const evt = maybeTriggerRandomEvent(game);
       expect(evt).to.not.be.undefined;
-      expect(evt?.type).to.equal(RunEventType.MARS_DEFENSE);
       expect(evt?.triggeredByDebug).to.be.true;
 
       const mcBefore = player.stock.get(Resource.MEGACREDITS);
-      const steelBefore = player.stock.get(Resource.STEEL);
-      const tiBefore = player.stock.get(Resource.TITANIUM);
       const trBefore = player.terraformRating;
 
       // Mismatched eventId is rejected
       expect(resolvePendingRunEvent(game, player, 'wrong_id', 3500)).to.be.undefined;
 
-      // Valid submission grants Hero of Mars tier (score 3500 -> +22 M€, +3 Steel, +3 Ti, +4 Plants, +1 TR)
+      // Valid submission grants top tier (+1 TR and M€ matching that event type)
+      const expected = computeRunEventReward(evt ? evt.type : RunEventType.MARS_DEFENSE, 3500, 1);
       const res = resolvePendingRunEvent(game, player, evt ? evt.id : '', 3500);
       expect(res).to.not.be.undefined;
-      expect(player.stock.get(Resource.MEGACREDITS)).to.equal(mcBefore + 22);
-      expect(player.stock.get(Resource.STEEL)).to.equal(steelBefore + 3);
-      expect(player.stock.get(Resource.TITANIUM)).to.equal(tiBefore + 3);
-      expect(player.terraformRating).to.equal(trBefore + 1);
+      expect(player.stock.get(Resource.MEGACREDITS)).to.equal(mcBefore + expected.megacredits);
+      expect(player.terraformRating).to.equal(trBefore + expected.tr);
       expect(player.roguelikeData.pendingEvent).to.be.undefined;
       expect(player.roguelikeData.completedEvents?.length).to.equal(1);
 
@@ -268,6 +266,63 @@ describe('Roguelike Random Events, Relics & Mars Defense', () => {
       expect(ascRes.success).to.be.true;
       expect(getUnlockedCustomCards(profile.id)).to.include(CardName.ORBITAL_SOLAR_HARVESTER);
       expect(getUnlockedCustomCards(profile.id)).to.not.include(CardName.MARTIAN_SINGULARITY_CORE);
+    } finally {
+      pm.deleteProfile(profile.id);
+    }
+  });
+
+  it('supports Asteroid Sweeper & Solar Flare rewards and server-validated hidden relic discovery', () => {
+    expect(computeHiddenRelicSpawnChance(0)).to.be.closeTo(0.22, 1e-6);
+    expect(computeHiddenRelicSpawnChance(50)).to.be.closeTo(0.52, 1e-6);
+    expect(computeHiddenRelicSpawnChance(200)).to.equal(0.80);
+
+    const sweeperReward = computeRunEventReward(RunEventType.ASTEROID_SWEEPER, 1600, 1);
+    expect(sweeperReward.steel).to.equal(5);
+    expect(sweeperReward.titanium).to.equal(3);
+
+    const flareReward = computeRunEventReward(RunEventType.SOLAR_FLARE, 2100, 1);
+    expect(flareReward.energy).to.equal(5);
+    expect(flareReward.heat).to.equal(9);
+
+    const pm = ProfileManager.getInstance();
+    const profile = pm.createProfile('SweeperTestPilot');
+    try {
+      const [game, player] = testGame(1, {roguelikeProfileId: profile.id, soloTR: true});
+      player.roguelikeData = {
+        startingMCBonus: 0,
+        startingSteelBonus: 0,
+        startingTitaniumBonus: 0,
+        startingPlantsBonus: 0,
+        startingEnergyBonus: 0,
+        startingHeatBonus: 0,
+        productionMegacreditsBonus: 0,
+        productionSteelBonus: 0,
+        productionTitaniumBonus: 0,
+        productionPlantsBonus: 0,
+        productionEnergyBonus: 0,
+        productionHeatBonus: 0,
+        cardCostIncrease: 0,
+      };
+
+      // Trigger Asteroid Sweeper in debug mode -> server seeds hasHiddenRelic: true
+      const evt = triggerRandomEvent(game, {forcedByDebug: true, eventType: RunEventType.ASTEROID_SWEEPER});
+      expect(evt?.type).to.equal(RunEventType.ASTEROID_SWEEPER);
+      expect(evt?.hasHiddenRelic).to.be.true;
+
+      // Resolving with relicFound=true queues a Relic Draft immediately
+      const res = resolvePendingRunEvent(game, player, evt ? evt.id : '', 1000, true);
+      expect(res?.relicDropped).to.be.true;
+      expect(player.roguelikeData.pendingRelicDraft).to.not.be.undefined;
+
+      // Spoofing relicFound=true when hasHiddenRelic is false does NOT drop a relic
+      player.roguelikeData.pendingRelicDraft = undefined;
+      const evt2 = triggerRandomEvent(game, {forcedByDebug: false, eventType: RunEventType.SOLAR_FLARE});
+      if (evt2) {
+        evt2.hasHiddenRelic = false;
+        const res2 = resolvePendingRunEvent(game, player, evt2.id, 1300, true);
+        expect(res2?.relicDropped).to.be.false;
+        expect(player.roguelikeData.pendingRelicDraft).to.be.undefined;
+      }
     } finally {
       pm.deleteProfile(profile.id);
     }

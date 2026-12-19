@@ -50,18 +50,34 @@
         <button
           v-if="game.roguelikeBonuses.debugEvents"
           type="button"
-          @click="triggerDebugEvent"
-          title="Immediately launch the Mars Defense Space Invaders event"
-          style="padding: 4px 9px; font-size: 11px; background: rgba(244,164,96,0.28); color: #ffe2b8; border: 1px solid #f4a460; border-radius: 4px; cursor: pointer; font-weight: 600;">
-          👾 Trigger Mars Defense
+          @click="triggerDebugEvent('mars_defense')"
+          title="Launch Mars Defense (Space Invaders)"
+          style="padding: 4px 8px; font-size: 11px; background: rgba(244,164,96,0.28); color: #ffe2b8; border: 1px solid #f4a460; border-radius: 4px; cursor: pointer; font-weight: 600;">
+          👾 Defense
+        </button>
+        <button
+          v-if="game.roguelikeBonuses.debugEvents"
+          type="button"
+          @click="triggerDebugEvent('asteroid_sweeper')"
+          title="Launch Asteroid Sweeper (Space Minesweeper + hidden Relic)"
+          style="padding: 4px 8px; font-size: 11px; background: rgba(56,189,248,0.24); color: #e0f2fe; border: 1px solid #38bdf8; border-radius: 4px; cursor: pointer; font-weight: 600;">
+          ☄️ Sweeper
+        </button>
+        <button
+          v-if="game.roguelikeBonuses.debugEvents"
+          type="button"
+          @click="triggerDebugEvent('solar_flare')"
+          title="Launch Solar Flare Runner (Pod Dodger + Relic Pod)"
+          style="padding: 4px 8px; font-size: 11px; background: rgba(251,146,60,0.28); color: #ffedd5; border: 1px solid #fb923c; border-radius: 4px; cursor: pointer; font-weight: 600;">
+          ☀️ Solar Flare
         </button>
         <button
           v-if="game.roguelikeBonuses.debugEvents"
           type="button"
           @click="triggerDebugRelic"
           title="Immediately open a 1-of-3 Relic Draft"
-          style="padding: 4px 9px; font-size: 11px; background: rgba(192,132,252,0.28); color: #f3e8ff; border: 1px solid #c084fc; border-radius: 4px; cursor: pointer; font-weight: 600;">
-          🎁 Trigger Relic
+          style="padding: 4px 8px; font-size: 11px; background: rgba(192,132,252,0.28); color: #f3e8ff; border: 1px solid #c084fc; border-radius: 4px; cursor: pointer; font-weight: 600;">
+          🎁 Relic
         </button>
         <button
           @click="abortRoguelikeRun"
@@ -97,10 +113,24 @@
     </div>
 
     <MarsDefenseGame
-      v-if="game.roguelikeBonuses && game.roguelikeBonuses.pendingEvent && game.phase !== 'end'"
+      v-if="game.roguelikeBonuses && game.roguelikeBonuses.pendingEvent && game.roguelikeBonuses.pendingEvent.type === 'mars_defense' && game.phase !== 'end'"
       :event="game.roguelikeBonuses.pendingEvent"
       :player-id="playerView.id"
       :luck="game.roguelikeBonuses.totalLuck || 0"
+      @resolved="onRandomEventResolved"
+    />
+
+    <AsteroidSweeperGame
+      v-if="game.roguelikeBonuses && game.roguelikeBonuses.pendingEvent && game.roguelikeBonuses.pendingEvent.type === 'asteroid_sweeper' && game.phase !== 'end'"
+      :event="game.roguelikeBonuses.pendingEvent"
+      :player-id="playerView.id"
+      @resolved="onRandomEventResolved"
+    />
+
+    <SolarFlareGame
+      v-if="game.roguelikeBonuses && game.roguelikeBonuses.pendingEvent && game.roguelikeBonuses.pendingEvent.type === 'solar_flare' && game.phase !== 'end'"
+      :event="game.roguelikeBonuses.pendingEvent"
+      :player-id="playerView.id"
       @resolved="onRandomEventResolved"
     />
 
@@ -295,6 +325,8 @@ import {setDocumentTitle} from '@/client/utils/documentTitle';
 import {vueRoot} from '@/client/components/vueRoot';
 import {paths} from '@/common/app/paths';
 import MarsDefenseGame from '@/client/components/roguelike/MarsDefenseGame.vue';
+import AsteroidSweeperGame from '@/client/components/roguelike/AsteroidSweeperGame.vue';
+import SolarFlareGame from '@/client/components/roguelike/SolarFlareGame.vue';
 import RelicDraftModal from '@/client/components/roguelike/RelicDraftModal.vue';
 
 type PlayerHomeModel = {
@@ -428,6 +460,8 @@ export default defineComponent({
     UndergroundTokens,
     KeyboardShortcuts,
     MarsDefenseGame,
+    AsteroidSweeperGame,
+    SolarFlareGame,
     RelicDraftModal,
   },
   methods: {
@@ -497,12 +531,12 @@ export default defineComponent({
         console.error('Error toggling debug events:', e);
       }
     },
-    async triggerDebugEvent() {
+    async triggerDebugEvent(eventType?: string) {
       try {
         const res = await roguelikeFetch(`/${paths.API_ROGUELIKE_DEBUG_EVENT}`, {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({playerId: this.playerView.id, action: 'trigger'}),
+          body: JSON.stringify({playerId: this.playerView.id, action: 'trigger', eventType}),
         });
         if (res.ok) {
           vueRoot(this).updatePlayer();

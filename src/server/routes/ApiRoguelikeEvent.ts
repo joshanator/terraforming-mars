@@ -6,6 +6,7 @@ import {Response} from '../Response';
 import {readBody} from './readBody';
 import {isPlayerId} from '../../common/Types';
 import {RunRelicId} from '../../common/roguelike/RunRelics';
+import {ALL_RUN_EVENT_TYPES, RunEventType} from '../../common/roguelike/RunEvents';
 import {
   queueRelicDraft,
   resolvePendingRelicDraft,
@@ -27,9 +28,9 @@ export class ApiRoguelikeEventResult extends Handler {
   public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
     try {
       const rawBody = await readBody(req);
-      let parsed: {playerId?: unknown; eventId?: unknown; score?: unknown};
+      let parsed: {playerId?: unknown; eventId?: unknown; score?: unknown; relicFound?: unknown};
       try {
-        parsed = JSON.parse(rawBody) as {playerId?: unknown; eventId?: unknown; score?: unknown};
+        parsed = JSON.parse(rawBody) as {playerId?: unknown; eventId?: unknown; score?: unknown; relicFound?: unknown};
       } catch {
         responses.badRequest(req, res, 'Invalid JSON body');
         return;
@@ -44,6 +45,7 @@ export class ApiRoguelikeEventResult extends Handler {
         return;
       }
       const rawScore = typeof parsed.score === 'number' ? parsed.score : 0;
+      const relicFound = parsed.relicFound === true;
 
       const game = await ctx.gameLoader.getGame(parsed.playerId);
       if (!game) {
@@ -52,7 +54,7 @@ export class ApiRoguelikeEventResult extends Handler {
       }
 
       const player = game.getPlayerById(parsed.playerId);
-      const result = resolvePendingRunEvent(game, player, parsed.eventId, rawScore);
+      const result = resolvePendingRunEvent(game, player, parsed.eventId, rawScore, relicFound);
       if (!result) {
         responses.badRequest(req, res, 'No matching pending event');
         return;
@@ -151,9 +153,9 @@ export class ApiRoguelikeDebugEvent extends Handler {
   public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
     try {
       const rawBody = await readBody(req);
-      let parsed: {playerId?: unknown; action?: unknown; enabled?: unknown};
+      let parsed: {playerId?: unknown; action?: unknown; enabled?: unknown; eventType?: unknown};
       try {
-        parsed = JSON.parse(rawBody) as {playerId?: unknown; action?: unknown; enabled?: unknown};
+        parsed = JSON.parse(rawBody) as {playerId?: unknown; action?: unknown; enabled?: unknown; eventType?: unknown};
       } catch {
         responses.badRequest(req, res, 'Invalid JSON body');
         return;
@@ -187,7 +189,11 @@ export class ApiRoguelikeDebugEvent extends Handler {
         queueRelicDraft(game, 'debug');
       } else {
         player.roguelikeData.debugEvents = true;
-        triggerRandomEvent(game, {forcedByDebug: true});
+        const requested = typeof parsed.eventType === 'string' &&
+          (ALL_RUN_EVENT_TYPES as ReadonlyArray<string>).includes(parsed.eventType) ?
+          parsed.eventType as RunEventType :
+          undefined;
+        triggerRandomEvent(game, {forcedByDebug: true, eventType: requested});
       }
 
       game.save();

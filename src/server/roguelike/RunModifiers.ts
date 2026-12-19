@@ -22,15 +22,18 @@ import {
   evaluateAllContracts,
 } from '../../common/roguelike/RunContracts';
 import {
+  ALL_RUN_EVENT_TYPES,
   CompletedRunEvent,
   PendingRunEvent,
+  RUN_EVENT_LABELS,
   RunEventReward,
   RunEventType,
   clampMarsDefenseScore,
   computeEffectiveEventChance,
   computeEffectiveEventRewardMultiplier,
+  computeHiddenRelicSpawnChance,
   computeMarsDefenseRelicDropChance,
-  computeMarsDefenseReward,
+  computeRunEventReward,
   formatRunEventReward,
 } from '../../common/roguelike/RunEvents';
 import {getRoguelikeSettings, getUnlockedCustomCards} from './RoguelikeGameSetup';
@@ -330,12 +333,13 @@ export function getLiveContractProgress(game: IGame, player: IPlayer): RunContra
 }
 
 /**
- * Trigger a Mars Defense random event immediately on a solo roguelike game.
- * Returns the newly created PendingRunEvent, or undefined if not applicable.
+ * Trigger a random minigame event immediately on a solo roguelike game.
+ * Picks randomly across Mars Defense, Asteroid Sweeper, and Solar Flare Runner
+ * unless a specific `eventType` is requested (e.g. from Debug Mode).
  */
 export function triggerRandomEvent(
   game: IGame,
-  options?: {forcedByDebug?: boolean},
+  options?: {forcedByDebug?: boolean; eventType?: RunEventType},
 ): PendingRunEvent | undefined {
   if (!game.isSoloMode() || !game.gameOptions.roguelikeProfileId) {
     return undefined;
@@ -356,17 +360,27 @@ export function triggerRandomEvent(
     ) :
     1;
 
+  const eventType = options?.eventType ?? ALL_RUN_EVENT_TYPES[game.rng.nextInt(ALL_RUN_EVENT_TYPES.length)];
+  const totalLuck = getPlayerTotalLuck(game, player);
+  const canHaveHiddenRelic = eventType === RunEventType.ASTEROID_SWEEPER || eventType === RunEventType.SOLAR_FLARE;
+  const hasHiddenRelic = canHaveHiddenRelic && (
+    options?.forcedByDebug ? true : game.rng.next() < computeHiddenRelicSpawnChance(totalLuck)
+  );
+
   const eventId = `evt_${game.id}_g${game.generation}_${Date.now().toString(36)}_${game.rng.nextInt(10000)}`;
   const pending: PendingRunEvent = {
     id: eventId,
-    type: RunEventType.MARS_DEFENSE,
+    type: eventType,
     generation: game.generation,
     rewardMultiplier,
     ...(options?.forcedByDebug ? {triggeredByDebug: true} : {}),
+    ...(hasHiddenRelic ? {hasHiddenRelic: true} : {}),
   };
 
   player.roguelikeData.pendingEvent = pending;
-  game.log('👾 Incoming Orbital Threat (Gen ${0}): Mars Defense initiated!', (b) => b.number(game.generation));
+  game.log('👾 Random Event (Gen ${0}): ${1} initiated!', (b) =>
+    b.number(game.generation).string(RUN_EVENT_LABELS[eventType]),
+  );
   return pending;
 }
 
@@ -431,6 +445,7 @@ export function resolvePendingRunEvent(
   player: IPlayer,
   eventId: string,
   rawScore: number,
+  relicFound: boolean = false,
 ): {
   score: number;
   reward: RunEventReward;
@@ -444,7 +459,7 @@ export function resolvePendingRunEvent(
   }
 
   const score = clampMarsDefenseScore(rawScore);
-  const reward = computeMarsDefenseReward(score, pending.rewardMultiplier);
+  const reward = computeRunEventReward(pending.type, score, pending.rewardMultiplier);
   const rewardSummary = formatRunEventReward(reward);
 
   if (reward.megacredits > 0) {
@@ -458,6 +473,9 @@ export function resolvePendingRunEvent(
   }
   if (reward.plants > 0) {
     player.stock.add(Resource.PLANTS, reward.plants, {log: true});
+  }
+  if (reward.energy > 0) {
+    player.stock.add(Resource.ENERGY, reward.energy, {log: true});
   }
   if (reward.heat > 0) {
     player.stock.add(Resource.HEAT, reward.heat, {log: true});
@@ -480,15 +498,20 @@ export function resolvePendingRunEvent(
   player.roguelikeData.completedEvents = history;
   player.roguelikeData.pendingEvent = undefined;
 
-  game.log('🛡️ Mars Defense complete — Score ${0} (${1}): ${2}', (b) =>
-    b.number(score).string(reward.tierLabel).string(rewardSummary),
+  game.log('🛡️ ${0} complete — Score ${1} (${2}): ${3}', (b) =>
+    b.string(RUN_EVENT_LABELS[pending.type]).number(score).string(reward.tierLabel).string(rewardSummary),
   );
 
-  // Roll for bonus Relic Cache on high Mars Defense scores (boosted by Luck)
+  // Grant bonus Relic Draft if the player uncovered a server-seeded hidden relic
+  // OR rolled a high-score relic drop in Mars Defense.
   let relicDropped = false;
+  const uncoveredHiddenRelic = Boolean(pending.hasHiddenRelic && relicFound);
   const totalLuck = getPlayerTotalLuck(game, player);
-  const relicChance = computeMarsDefenseRelicDropChance(score, totalLuck);
-  if (relicChance > 0 && !player.roguelikeData.pendingRelicDraft && game.rng.next() < relicChance) {
+  const scoreDropChance = pending.type === RunEventType.MARS_DEFENSE ?
+    computeMarsDefenseRelicDropChance(score, totalLuck) :
+    0;
+
+  if (!player.roguelikeData.pendingRelicDraft && (uncoveredHiddenRelic || (scoreDropChance > 0 && game.rng.next() < scoreDropChance))) {
     const draft = queueRelicDraft(game, 'mars_defense');
     relicDropped = draft !== undefined;
   }
