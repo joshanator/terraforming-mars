@@ -8,6 +8,7 @@ import {isPlayerId} from '../../common/Types';
 import {XPCalculator} from '../roguelike/XPCalculator';
 import {Phase} from '../../common/Phase';
 import {authorizeProfileAccess} from './ApiRoguelike';
+import {ProfileManager} from '../roguelike/ProfileManager';
 
 export class ApiRoguelikeAbort extends Handler {
   public static readonly INSTANCE = new ApiRoguelikeAbort();
@@ -61,6 +62,7 @@ export class ApiRoguelikeAbort extends Handler {
       }
 
       await ctx.gameLoader.saveGame(game);
+      await ProfileManager.getInstance().flush();
 
       responses.writeJson(res, {
         success: true,

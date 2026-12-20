@@ -102,6 +102,7 @@ export class ApiRoguelikeProfiles extends Handler {
 
     const user = await extractRequestFirebaseUser(req);
     const profile = ProfileManager.getInstance().createProfile(validName, user?.uid);
+    await ProfileManager.getInstance().flush();
     responses.writeJson(res, profile);
   }
 }
@@ -156,6 +157,7 @@ export class ApiRoguelikeProfile extends Handler {
         responses.notFound(req, res);
         return;
       }
+      await ProfileManager.getInstance().flush();
       responses.writeJson(res, profile);
     } else {
       responses.badRequest(req, res, `name must be 1-${MAX_PROFILE_NAME_LENGTH} characters`);
@@ -182,6 +184,7 @@ export class ApiRoguelikeProfile extends Handler {
         responses.forbidden(req, res, 'Profile not found or already claimed');
         return;
       }
+      await ProfileManager.getInstance().flush();
       responses.writeJson(res, claimed);
       return;
     }
@@ -197,6 +200,7 @@ export class ApiRoguelikeProfile extends Handler {
         responses.notFound(req, res);
         return;
       }
+      await ProfileManager.getInstance().flush();
       responses.writeJson(res, {success: true});
     } else {
       responses.badRequest(req, res, 'unknown action');
@@ -237,6 +241,7 @@ export class ApiRoguelikeUpgrade extends Handler {
       responses.notFound(req, res);
       return;
     }
+    await ProfileManager.getInstance().flush();
     responses.writeJson(res, profile);
   }
 }
@@ -283,6 +288,7 @@ export class ApiRoguelikeBan extends Handler {
       responses.notFound(req, res);
       return;
     }
+    await ProfileManager.getInstance().flush();
     responses.writeJson(res, profile);
   }
 }
@@ -320,6 +326,7 @@ export class ApiRoguelikeAscension extends Handler {
       responses.notFound(req, res);
       return;
     }
+    await ProfileManager.getInstance().flush();
     responses.writeJson(res, profile);
   }
 }
@@ -369,6 +376,7 @@ export class ApiRoguelikeCardUpgrade extends Handler {
         responses.notFound(req, res);
         return;
       }
+      await ProfileManager.getInstance().flush();
       responses.writeJson(res, {
         profile,
         cardsUpgraded: bulkResult.cardsUpgraded,
@@ -393,6 +401,7 @@ export class ApiRoguelikeCardUpgrade extends Handler {
       responses.notFound(req, res);
       return;
     }
+    await ProfileManager.getInstance().flush();
     responses.writeJson(res, profile);
   }
 }
@@ -426,6 +435,7 @@ export class ApiRoguelikeAscend extends Handler {
       return;
     }
 
+    await ProfileManager.getInstance().flush();
     responses.writeJson(res, {profile: result.profile, pointsEarned: result.pointsEarned});
   }
 }

@@ -94,6 +94,7 @@ export class ApiRoguelikeStart extends Handler {
         playerId: player.id,
         startedAt: Date.now(),
       });
+      await ProfileManager.getInstance().flush();
 
       responses.writeJson(res, {
         id: game.id,

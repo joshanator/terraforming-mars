@@ -19,11 +19,15 @@ export interface IProfileStore {
 export class FirestoreProfileStore implements IProfileStore {
   private readonly db: Firestore;
   private readonly writeQueues: Map<string, Promise<void>> = new Map();
+  private readonly latestPayloads: Map<string, Record<string, unknown>> = new Map();
 
   constructor(options: {projectId?: string; databaseId: string; firestore?: Firestore}) {
     this.db = options.firestore ?? new Firestore({
       projectId: options.projectId,
       databaseId: options.databaseId,
+      // Use stateless HTTP/1.1 REST instead of long-lived gRPC sockets that can stall
+      // when Cloud Run throttles CPU between requests.
+      preferRest: true,
     });
   }
 
@@ -71,19 +75,43 @@ export class FirestoreProfileStore implements IProfileStore {
       updatedAt: profile.updatedAt,
       profileJson: JSON.stringify(profile),
     };
+    this.latestPayloads.set(profile.id, payload);
     this.enqueue(profile.id, async () => {
-      await this.db.collection(PROFILES_COLLECTION).doc(profile.id).set(payload);
+      const latest = this.latestPayloads.get(profile.id);
+      if (!latest) {
+        return;
+      }
+      this.latestPayloads.delete(profile.id);
+      await this.writeWithRetry(profile.id, latest);
     });
   }
 
   public delete(profileId: string): void {
+    this.latestPayloads.delete(profileId);
     this.enqueue(profileId, async () => {
       await this.db.collection(PROFILES_COLLECTION).doc(profileId).delete();
     });
   }
 
   public async flush(): Promise<void> {
-    await Promise.all(Array.from(this.writeQueues.values()));
+    while (this.writeQueues.size > 0) {
+      await Promise.all(Array.from(this.writeQueues.values()));
+    }
+  }
+
+  private async writeWithRetry(profileId: string, payload: Record<string, unknown>): Promise<void> {
+    const maxAttempts = 2;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        await this.db.collection(PROFILES_COLLECTION).doc(profileId).set(payload);
+        return;
+      } catch (err) {
+        if (attempt === maxAttempts) {
+          throw err;
+        }
+        console.warn(`FirestoreProfileStore write attempt ${attempt} failed for ${profileId}, retrying...`, err);
+      }
+    }
   }
 
   private enqueue(profileId: string, op: () => Promise<void>): void {

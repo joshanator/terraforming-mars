@@ -18,6 +18,7 @@ import {
   triggerRandomEvent,
 } from '../roguelike/RunModifiers';
 import {isCardAutoActEligible} from '../roguelike/AutoActionCards';
+import {ProfileManager} from '../roguelike/ProfileManager';
 import {Server} from '../models/ServerModel';
 
 /**
@@ -66,6 +67,7 @@ export class ApiRoguelikeEventResult extends Handler {
       }
 
       game.save();
+      await ProfileManager.getInstance().flush();
       responses.writeJson(res, {
         ok: true,
         score: result.score,
@@ -135,6 +137,7 @@ export class ApiRoguelikeRelicChoice extends Handler {
         });
       }
       game.save();
+      await ProfileManager.getInstance().flush();
       responses.writeJson(res, {
         ok: true,
         relic: claimed,
@@ -251,6 +254,7 @@ export class ApiRoguelikeContractChoice extends Handler {
       }
 
       game.save();
+      await ProfileManager.getInstance().flush();
       responses.writeJson(res, {
         ok: true,
         contract: accepted,
