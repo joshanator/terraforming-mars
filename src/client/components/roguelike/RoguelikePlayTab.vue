@@ -32,7 +32,7 @@
       <button
         type="button"
         class="roguelike-play__start"
-        @click="$emit('start', {seed: runSeed.trim() || undefined, debugEvents, protocols: selectedProtocols})">
+        @click="$emit('start', {seed: runSeed.trim() || undefined, debugEvents, protocols: effectiveSelectedProtocols})">
         {{ protocolEffects.totalHeat > 0 ? `Start Run (🔥 Heat ${protocolEffects.totalHeat})` : 'Start Roguelike Run' }}
       </button>
     </div>
@@ -277,6 +277,7 @@ import {
   ComputedProtocolEffects,
   RunProtocolId,
   computeProtocolEffects,
+  sanitizeProtocolIds,
 } from '@/common/roguelike/RunProtocols';
 import LuckTooltip from '@/client/components/roguelike/LuckTooltip.vue';
 
@@ -353,28 +354,37 @@ export default defineComponent({
   emits: ['start'],
   data() {
     let savedDebug = false;
+    let savedProtocols: RunProtocolId[] = [];
     try {
       savedDebug = localStorage.getItem('tm_roguelike_debug_events') === '1';
+      const rawProtocols = localStorage.getItem('tm_roguelike_selected_protocols');
+      if (rawProtocols) {
+        savedProtocols = sanitizeProtocolIds(JSON.parse(rawProtocols));
+      }
     } catch {
       savedDebug = false;
+      savedProtocols = [];
     }
     return {
       runSeed: '',
       debugEvents: savedDebug,
       winTRTarget: ROGUELIKE_WIN_TR,
       allProtocols: ALL_RUN_PROTOCOLS,
-      selectedProtocols: [] as RunProtocolId[],
+      selectedProtocols: savedProtocols,
     };
   },
   computed: {
     unlockedProtocolSet(): Set<RunProtocolId> {
       return new Set(this.unlockedProtocols);
     },
+    effectiveSelectedProtocols(): RunProtocolId[] {
+      return this.selectedProtocols.filter((id) => this.debugEvents || this.unlockedProtocolSet.has(id));
+    },
     discoveredProtocolsCount(): number {
       return this.allProtocols.filter((p) => this.unlockedProtocolSet.has(p.id)).length;
     },
     protocolEffects(): ComputedProtocolEffects {
-      return computeProtocolEffects(this.selectedProtocols);
+      return computeProtocolEffects(this.effectiveSelectedProtocols);
     },
     effectiveGenerations(): number {
       const base = this.settings?.totalGenerations ?? 8;
@@ -525,7 +535,7 @@ export default defineComponent({
       return this.unlockedProtocolSet.has(id);
     },
     isProtocolActive(id: RunProtocolId): boolean {
-      return this.selectedProtocols.includes(id);
+      return this.effectiveSelectedProtocols.includes(id);
     },
     toggleProtocol(id: RunProtocolId): void {
       if (!this.isProtocolUnlocked(id) && !this.debugEvents) {
@@ -536,6 +546,14 @@ export default defineComponent({
         this.selectedProtocols.splice(idx, 1);
       } else {
         this.selectedProtocols.push(id);
+      }
+      this.persistSelectedProtocols();
+    },
+    persistSelectedProtocols(): void {
+      try {
+        localStorage.setItem('tm_roguelike_selected_protocols', JSON.stringify(this.selectedProtocols));
+      } catch {
+        // ignore storage errors
       }
     },
     persistDebugEvents(): void {
