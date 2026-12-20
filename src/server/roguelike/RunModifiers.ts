@@ -411,6 +411,31 @@ export function onRoguelikeTilePlaced(player: IPlayer): void {
 }
 
 /**
+ * Immediately stock/refresh the Orbital Black Market for the current generation.
+ * Used automatically on Gen 2+ and on-demand via the Debug Market button.
+ */
+export function openBlackMarketNow(game: IGame): BlackMarketState | undefined {
+  if (!game.isSoloMode() || !game.gameOptions.roguelikeProfileId) {
+    return undefined;
+  }
+  const player = game.players[0];
+  if (!player?.roguelikeData) {
+    return undefined;
+  }
+  const luck = getPlayerTotalLuck(game, player);
+  const market = createBlackMarketState(
+    (max) => game.rng.nextInt(max),
+    game.generation,
+    luck,
+  );
+  player.roguelikeData.blackMarket = market;
+  game.log('🏪 Orbital Black Market docked for Gen ${0} — open Market in the top bar to browse!', (b) =>
+    b.number(game.generation),
+  );
+  return market;
+}
+
+/**
  * Trigger start-of-generation Synergy Relics, refresh the Orbital Black Market (Gen 2+),
  * and reset per-generation counters.
  */
@@ -425,12 +450,7 @@ export function onRoguelikeGenerationStart(game: IGame): void {
   player.roguelikeData.cardsPlayedThisGen = 0;
 
   if (game.generation >= 2 && player.roguelikeData.blackMarket?.generation !== game.generation) {
-    const luck = getPlayerTotalLuck(game, player);
-    player.roguelikeData.blackMarket = createBlackMarketState(
-      (max) => game.rng.nextInt(max),
-      game.generation,
-      luck,
-    );
+    openBlackMarketNow(game);
   }
 
   const relics = player.roguelikeData.chosenRelics ?? [];

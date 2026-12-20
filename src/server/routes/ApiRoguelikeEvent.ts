@@ -11,6 +11,7 @@ import {RunContractId} from '../../common/roguelike/RunContracts';
 import {ALL_RUN_EVENT_TYPES, RunEventType} from '../../common/roguelike/RunEvents';
 import {
   buyBlackMarketOffer,
+  openBlackMarketNow,
   queueRelicDraft,
   rerollBlackMarket,
   rerollPendingRelicDraft,
@@ -385,6 +386,9 @@ export class ApiRoguelikeDebugEvent extends Handler {
       } else if (parsed.action === 'toggle_max_luck') {
         player.roguelikeData.debugEvents = true;
         player.roguelikeData.debugMaxLuck = Boolean(parsed.enabled);
+      } else if (parsed.action === 'trigger_market') {
+        player.roguelikeData.debugEvents = true;
+        openBlackMarketNow(game);
       } else if (parsed.action === 'trigger_relic') {
         player.roguelikeData.debugEvents = true;
         queueRelicDraft(game, 'debug');
@@ -404,6 +408,7 @@ export class ApiRoguelikeDebugEvent extends Handler {
         debugMaxLuck: Boolean(player.roguelikeData.debugMaxLuck),
         pendingEvent: player.roguelikeData.pendingEvent ?? null,
         pendingRelicDraft: player.roguelikeData.pendingRelicDraft ?? null,
+        blackMarket: player.roguelikeData.blackMarket ?? null,
         playerModel: Server.getPlayerModel(player),
       });
     } catch (error) {

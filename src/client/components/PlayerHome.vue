@@ -51,6 +51,12 @@
           style="padding: 4px 10px; font-size: 12px; font-weight: 700; background: linear-gradient(90deg, rgba(168,85,247,0.35), rgba(56,189,248,0.32)); color: #f5d0fe; border: 1px solid #c084fc; border-radius: 5px; cursor: pointer; box-shadow: 0 0 10px rgba(192,132,252,0.35);">
           🏪 Market ({{ blackMarketRemainingCount }})
         </button>
+        <span
+          v-else
+          title="The Orbital Black Market docks automatically starting at Generation 2 (no unlock required)"
+          style="padding: 4px 8px; font-size: 11px; color: #94a3b8; background: rgba(15,23,42,0.45); border: 1px dashed rgba(148,163,184,0.35); border-radius: 5px;">
+          🏪 Market (Gen 2)
+        </span>
         <button
           type="button"
           @click="toggleDebugEvents"
@@ -65,6 +71,14 @@
           title="Debug Max Luck: override Luck to 200 to max out Mythic relic, Card Edition, and event drop odds"
           :style="game.roguelikeBonuses.debugMaxLuck ? 'padding: 4px 8px; font-size: 11px; background: rgba(34,197,94,0.38); color: #dcfce7; border: 1px solid #4ade80; border-radius: 4px; cursor: pointer; font-weight: 700;' : 'padding: 4px 8px; font-size: 11px; background: rgba(34,197,94,0.14); color: #86efac; border: 1px solid rgba(74,222,128,0.45); border-radius: 4px; cursor: pointer; font-weight: 600;'">
           🍀 Max Luck: {{ game.roguelikeBonuses.debugMaxLuck ? 'ON' : 'OFF' }}
+        </button>
+        <button
+          v-if="game.roguelikeBonuses.debugEvents"
+          type="button"
+          @click="triggerDebugMarket"
+          title="Immediately stock/refresh and open the Orbital Black Market (works even on Gen 1)"
+          style="padding: 4px 8px; font-size: 11px; background: rgba(168,85,247,0.32); color: #f5d0fe; border: 1px solid #c084fc; border-radius: 4px; cursor: pointer; font-weight: 600;">
+          🏪 Open Market
         </button>
         <button
           v-if="game.roguelikeBonuses.debugEvents"
@@ -643,6 +657,21 @@ export default defineComponent({
         }
       } catch (e) {
         console.error('Error triggering debug relic:', e);
+      }
+    },
+    async triggerDebugMarket() {
+      try {
+        const res = await roguelikeFetch(`/${paths.API_ROGUELIKE_DEBUG_EVENT}`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({playerId: this.playerView.id, action: 'trigger_market'}),
+        });
+        if (res.ok) {
+          vueRoot(this).updatePlayer();
+          this.showBlackMarket = true;
+        }
+      } catch (e) {
+        console.error('Error triggering debug market:', e);
       }
     },
     relicChipStyle(rarity: string): string {
