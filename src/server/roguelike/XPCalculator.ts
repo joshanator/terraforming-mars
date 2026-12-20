@@ -145,6 +145,7 @@ export class XPCalculator {
       boardName: game.gameOptions.boardName,
       corporationName,
       seed: player.roguelikeData?.seed,
+      activeProtocols: [...(game.gameOptions.roguelikeProtocols ?? player.roguelikeData?.activeProtocols ?? [])],
     };
   }
 

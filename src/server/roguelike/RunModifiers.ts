@@ -833,7 +833,19 @@ export function resolvePendingRunEvent(
 
   const profileId = game.gameOptions.roguelikeProfileId;
   if (profileId) {
-    ProfileManager.getInstance().recordDiscoveredEvent(profileId, pending.type);
+    const pm = ProfileManager.getInstance();
+    pm.recordDiscoveredEvent(profileId, pending.type);
+    pm.recordDiscoveredProtocol(profileId, 'protocol_overclocked_hazards');
+    pm.recordDiscoveredProtocol(profileId, 'protocol_austerity');
+    if (score >= 1400) {
+      pm.recordDiscoveredProtocol(profileId, 'protocol_thin_atmosphere');
+    }
+    if (score >= 2200 && game.rng.next() < 0.15) {
+      const discovered = pm.discoverRandomLockedProtocol(profileId, (max) => game.rng.nextInt(max));
+      if (discovered) {
+        game.log('📡 Intercepted encrypted Mission Protocol signal: ${0} unlocked!', (b) => b.string(discovered));
+      }
+    }
   }
 
   game.log('🛡️ ${0} complete — Score ${1} (${2}): ${3}', (b) =>

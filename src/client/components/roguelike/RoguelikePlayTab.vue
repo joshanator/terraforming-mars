@@ -45,14 +45,14 @@
       <section class="roguelike-play__section">
         <div class="roguelike-play__protocols-header">
           <h4 class="roguelike-play__section-title">
-            🔥 Mission Protocols (Optional Risk / Reward)
+            🔥 Mission Protocols ({{ discoveredProtocolsCount }} / {{ allProtocols.length }} Discovered)
           </h4>
           <div class="roguelike-play__protocols-summary">
             <span v-if="protocolEffects.totalHeat > 0" class="roguelike-play__heat-badge">
               🔥 Heat {{ protocolEffects.totalHeat }} · ×{{ protocolEffects.xpMultiplier.toFixed(2) }} XP · +{{ protocolEffects.luckBonus }} 🍀 Luck
             </span>
             <span v-else class="roguelike-play__heat-hint">
-              Toggle challenges to boost XP &amp; Luck for rarer drops
+              Discover protocols through runs, minigames &amp; ascensions — toggle to boost XP &amp; Luck
             </span>
           </div>
         </div>
@@ -62,17 +62,35 @@
             :key="p.id"
             type="button"
             class="roguelike-play__protocol-card"
-            :class="{'roguelike-play__protocol-card--active': isProtocolActive(p.id)}"
+            :class="{
+              'roguelike-play__protocol-card--active': isProtocolActive(p.id),
+              'roguelike-play__protocol-card--locked': !isProtocolUnlocked(p.id) && !debugEvents,
+            }"
+            :disabled="!isProtocolUnlocked(p.id) && !debugEvents"
             @click="toggleProtocol(p.id)"
           >
-            <div class="roguelike-play__protocol-top">
-              <span class="roguelike-play__protocol-name">{{ p.icon }} {{ p.name }}</span>
-              <span class="roguelike-play__protocol-heat">Heat {{ p.heat }}</span>
-            </div>
-            <div class="roguelike-play__protocol-constraint">{{ p.constraint }}</div>
-            <div class="roguelike-play__protocol-reward">
-              +{{ Math.round(p.xpBonus * 100) }}% XP · +{{ p.luckBonus }} 🍀 Luck
-            </div>
+            <template v-if="isProtocolUnlocked(p.id) || debugEvents">
+              <div class="roguelike-play__protocol-top">
+                <span class="roguelike-play__protocol-name">{{ p.icon }} {{ p.name }}</span>
+                <span class="roguelike-play__protocol-heat">
+                  {{ isProtocolUnlocked(p.id) ? `Heat ${p.heat}` : `DEBUG · Heat ${p.heat}` }}
+                </span>
+              </div>
+              <div class="roguelike-play__protocol-constraint">{{ p.constraint }}</div>
+              <div class="roguelike-play__protocol-reward">
+                +{{ Math.round(p.xpBonus * 100) }}% XP · +{{ p.luckBonus }} 🍀 Luck
+              </div>
+            </template>
+            <template v-else>
+              <div class="roguelike-play__protocol-top">
+                <span class="roguelike-play__protocol-name roguelike-play__protocol-name--locked">🔒 ??? Protocol</span>
+                <span class="roguelike-play__protocol-heat">Heat {{ p.heat }}</span>
+              </div>
+              <div class="roguelike-play__protocol-hint">{{ p.unlockHint }}</div>
+              <div class="roguelike-play__protocol-reward roguelike-play__protocol-reward--locked">
+                Undiscovered — complete milestone to unlock
+              </div>
+            </template>
           </button>
         </div>
       </section>
@@ -327,6 +345,10 @@ export default defineComponent({
       type: Number,
       required: true,
     },
+    unlockedProtocols: {
+      type: Array as PropType<ReadonlyArray<RunProtocolId>>,
+      default: () => [],
+    },
   },
   emits: ['start'],
   data() {
@@ -345,6 +367,12 @@ export default defineComponent({
     };
   },
   computed: {
+    unlockedProtocolSet(): Set<RunProtocolId> {
+      return new Set(this.unlockedProtocols);
+    },
+    discoveredProtocolsCount(): number {
+      return this.allProtocols.filter((p) => this.unlockedProtocolSet.has(p.id)).length;
+    },
     protocolEffects(): ComputedProtocolEffects {
       return computeProtocolEffects(this.selectedProtocols);
     },
@@ -493,10 +521,16 @@ export default defineComponent({
     },
   },
   methods: {
+    isProtocolUnlocked(id: RunProtocolId): boolean {
+      return this.unlockedProtocolSet.has(id);
+    },
     isProtocolActive(id: RunProtocolId): boolean {
       return this.selectedProtocols.includes(id);
     },
     toggleProtocol(id: RunProtocolId): void {
+      if (!this.isProtocolUnlocked(id) && !this.debugEvents) {
+        return;
+      }
       const idx = this.selectedProtocols.indexOf(id);
       if (idx >= 0) {
         this.selectedProtocols.splice(idx, 1);
@@ -801,6 +835,19 @@ export default defineComponent({
   box-shadow: 0 6px 20px rgba(249, 115, 22, 0.25);
 }
 
+.roguelike-play__protocol-card--locked {
+  background: rgba(8, 12, 22, 0.72);
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.25);
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.roguelike-play__protocol-card--locked:hover {
+  transform: none;
+  border-color: rgba(148, 163, 184, 0.32);
+}
+
 .roguelike-play__protocol-top {
   display: flex;
   align-items: center;
@@ -812,6 +859,10 @@ export default defineComponent({
   font-size: 13px;
   font-weight: 800;
   color: #f8fafc;
+}
+
+.roguelike-play__protocol-name--locked {
+  color: #94a3b8;
 }
 
 .roguelike-play__protocol-heat {
@@ -830,10 +881,21 @@ export default defineComponent({
   line-height: 1.3;
 }
 
+.roguelike-play__protocol-hint {
+  font-size: 11px;
+  color: #94a3b8;
+  font-style: italic;
+  line-height: 1.35;
+}
+
 .roguelike-play__protocol-reward {
   font-size: 11px;
   font-weight: 700;
   color: #86efac;
   margin-top: auto;
+}
+
+.roguelike-play__protocol-reward--locked {
+  color: #64748b;
 }
 </style>

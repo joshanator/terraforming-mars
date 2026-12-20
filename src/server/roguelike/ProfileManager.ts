@@ -22,6 +22,13 @@ import {
 import {RunRelicId} from '../../common/roguelike/RunRelics';
 import {RunContractId} from '../../common/roguelike/RunContracts';
 import {RunEventType} from '../../common/roguelike/RunEvents';
+import {
+  ALL_RUN_PROTOCOLS,
+  RunProtocolId,
+  computeProtocolEffects,
+  evaluateRunProtocolUnlocks,
+  getRunProtocol,
+} from '../../common/roguelike/RunProtocols';
 import {getEarnedAscensionPoints} from '../../common/roguelike/AscensionPoints';
 import {createUpgradeTreeState} from '../../common/roguelike/UpgradeTreeState';
 import {RunStats} from '../../common/roguelike/XPReward';
@@ -573,6 +580,24 @@ export class ProfileManager {
     const history = [historyEntry, ...(profile.runHistory ?? [])];
     profile.runHistory = history.slice(0, MAX_RUN_HISTORY);
 
+    const activeProtocols = rewards.runStats.activeProtocols ?? [];
+    const activeProtocolEffects = computeProtocolEffects(activeProtocols);
+    const newlyUnlockedProtocols = evaluateRunProtocolUnlocks({
+      alreadyUnlocked: profile.discoveredProtocols ?? [],
+      totalRuns: profile.stats.totalRuns,
+      totalWins: profile.stats.totalWins,
+      ascensionCount: profile.ascensionCount ?? 0,
+      profileLevel: getLevel(profile.totalXP),
+      runWon: rewards.runStats.won,
+      fullTerraformWin: Boolean(rewards.runStats.fullTerraformWin),
+      anyGlobalMaxed: rewards.runStats.temperatureMaxed || rewards.runStats.oxygenMaxed || rewards.runStats.oceansMaxed || rewards.runStats.venusMaxed,
+      activeProtocolCount: activeProtocolEffects.activeProtocols.length,
+      activeProtocolHeat: activeProtocolEffects.totalHeat,
+    });
+    if (newlyUnlockedProtocols.length > 0) {
+      profile.discoveredProtocols = [...(profile.discoveredProtocols ?? []), ...newlyUnlockedProtocols];
+    }
+
     this.saveProfile(profile);
     return profile;
   }
@@ -904,6 +929,11 @@ export class ProfileManager {
     profile.cardProgress = [];
     profile.ascensionStats = createProfileStats();
     profile.ascensionUnlockedCards = [];
+    const discoveredProtocols = profile.discoveredProtocols ?? [];
+    if (!discoveredProtocols.includes('protocol_ironman_draft')) {
+      discoveredProtocols.push('protocol_ironman_draft');
+      profile.discoveredProtocols = discoveredProtocols;
+    }
 
     this.saveProfile(profile);
     return {success: true, pointsEarned, profile};
@@ -974,6 +1004,38 @@ export class ProfileManager {
     profile.discoveredEvents = list;
     this.saveProfile(profile);
     return true;
+  }
+
+  /** Record a lifetime Mission Protocol discovery on the profile. */
+  public recordDiscoveredProtocol(profileId: string, protocolId: RunProtocolId): boolean {
+    const profile = this.profiles.get(profileId);
+    if (!profile) {
+      return false;
+    }
+    const list = profile.discoveredProtocols ?? [];
+    if (list.includes(protocolId)) {
+      return false;
+    }
+    list.push(protocolId);
+    profile.discoveredProtocols = list;
+    this.saveProfile(profile);
+    return true;
+  }
+
+  /** Discover one random still-locked Mission Protocol (rare minigame signal drop). */
+  public discoverRandomLockedProtocol(profileId: string, nextInt: (max: number) => number): string | undefined {
+    const profile = this.profiles.get(profileId);
+    if (!profile) {
+      return undefined;
+    }
+    const owned = new Set(profile.discoveredProtocols ?? []);
+    const locked = ALL_RUN_PROTOCOLS.filter((p) => !owned.has(p.id));
+    if (locked.length === 0) {
+      return undefined;
+    }
+    const picked = locked[nextInt(locked.length)];
+    this.recordDiscoveredProtocol(profileId, picked.id);
+    return getRunProtocol(picked.id)?.name ?? picked.id;
   }
 
   /** Get computed bonuses for a profile */

@@ -178,6 +178,7 @@
             :mastered-count="masteredCount"
             :upgrades-unlocked="unlockedNodes.size"
             :ascension-nodes-unlocked="ascensionUnlockedNodes.size"
+            :unlocked-protocols="selectedProfile.discoveredProtocols ?? []"
             @start="startRun"
           />
 

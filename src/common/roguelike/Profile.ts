@@ -186,6 +186,7 @@ export interface RoguelikeProfile {
   discoveredRelics?: RunRelicId[];
   discoveredContracts?: RunContractId[];
   discoveredEvents?: RunEventType[];
+  discoveredProtocols?: import('./RunProtocols').RunProtocolId[];
   /** Timestamp of profile creation */
   createdAt: number;
   /** Timestamp of last update */

@@ -19,6 +19,8 @@ export interface RunProtocolDef {
   icon: string;
   /** Short tactical constraint description */
   constraint: string;
+  /** Hint explaining how to find & unlock this protocol */
+  unlockHint: string;
   /** Fractional XP multiplier bonus (e.g. 0.25 = +25% XP) */
   xpBonus: number;
   /** Flat Luck bonus for this run */
@@ -41,6 +43,7 @@ export const ALL_RUN_PROTOCOLS: ReadonlyArray<RunProtocolDef> = [
     name: 'Austerity Mandate',
     icon: '💸',
     constraint: 'Start with -6 M€',
+    unlockHint: 'Complete your first run or any Random Event minigame',
     xpBonus: 0.20,
     luckBonus: 5,
     heat: 1,
@@ -51,6 +54,7 @@ export const ALL_RUN_PROTOCOLS: ReadonlyArray<RunProtocolDef> = [
     name: 'Thin Atmosphere',
     icon: '🌫️',
     constraint: 'Start with -2 TR',
+    unlockHint: 'Max any global parameter in a run or score 1,400+ in a minigame',
     xpBonus: 0.25,
     luckBonus: 6,
     heat: 1,
@@ -61,6 +65,7 @@ export const ALL_RUN_PROTOCOLS: ReadonlyArray<RunProtocolDef> = [
     name: 'Overclocked Hazards',
     icon: '⚡',
     constraint: '+8% minigame frequency/gen & +25% minigame rewards',
+    unlockHint: 'Complete any Random Event minigame',
     xpBonus: 0.20,
     luckBonus: 10,
     heat: 1,
@@ -72,6 +77,7 @@ export const ALL_RUN_PROTOCOLS: ReadonlyArray<RunProtocolDef> = [
     name: 'Solar Storm Front',
     icon: '☀️',
     constraint: 'All project cards cost +1 M€',
+    unlockHint: 'Win a roguelike run or reach Profile Level 4',
     xpBonus: 0.25,
     luckBonus: 8,
     heat: 2,
@@ -82,6 +88,7 @@ export const ALL_RUN_PROTOCOLS: ReadonlyArray<RunProtocolDef> = [
     name: 'Compressed Orbit',
     icon: '⏱️',
     constraint: '-1 Generation run length',
+    unlockHint: 'Win a run with any Mission Protocol active or achieve a Full Terraform Victory',
     xpBonus: 0.30,
     luckBonus: 10,
     heat: 2,
@@ -92,6 +99,7 @@ export const ALL_RUN_PROTOCOLS: ReadonlyArray<RunProtocolDef> = [
     name: 'Ironman Directive',
     icon: '🛡️',
     constraint: '-1 Corp choice (min 1) & -1 Relic choice (min 2)',
+    unlockHint: 'Ascend at least once or win a run at Heat 3+',
     xpBonus: 0.35,
     luckBonus: 12,
     heat: 3,
@@ -99,6 +107,49 @@ export const ALL_RUN_PROTOCOLS: ReadonlyArray<RunProtocolDef> = [
     relicChoiceDelta: -1,
   },
 ];
+
+export interface ProtocolUnlockCheckInput {
+  alreadyUnlocked: ReadonlyArray<RunProtocolId>;
+  totalRuns: number;
+  totalWins: number;
+  ascensionCount: number;
+  profileLevel: number;
+  runWon: boolean;
+  fullTerraformWin: boolean;
+  anyGlobalMaxed: boolean;
+  activeProtocolCount: number;
+  activeProtocolHeat: number;
+}
+
+/** Return any Mission Protocols newly earned from a completed run or profile milestone. */
+export function evaluateRunProtocolUnlocks(input: ProtocolUnlockCheckInput): RunProtocolId[] {
+  const owned = new Set<RunProtocolId>(input.alreadyUnlocked);
+  const newlyUnlocked: RunProtocolId[] = [];
+  const grant = (id: RunProtocolId) => {
+    if (!owned.has(id)) {
+      owned.add(id);
+      newlyUnlocked.push(id);
+    }
+  };
+
+  if (input.totalRuns >= 1) {
+    grant('protocol_austerity');
+  }
+  if (input.anyGlobalMaxed) {
+    grant('protocol_thin_atmosphere');
+  }
+  if (input.totalWins >= 1 || input.runWon || input.profileLevel >= 4) {
+    grant('protocol_solar_storm');
+  }
+  if ((input.runWon && input.activeProtocolCount >= 1) || (input.runWon && input.fullTerraformWin)) {
+    grant('protocol_compressed_orbit');
+  }
+  if (input.ascensionCount >= 1 || (input.runWon && input.activeProtocolHeat >= 3)) {
+    grant('protocol_ironman_draft');
+  }
+
+  return newlyUnlocked;
+}
 
 const PROTOCOL_BY_ID = new Map<RunProtocolId, RunProtocolDef>(
   ALL_RUN_PROTOCOLS.map((p) => [p.id, p]),

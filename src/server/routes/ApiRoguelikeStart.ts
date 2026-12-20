@@ -43,12 +43,17 @@ export class ApiRoguelikeStart extends Handler {
       const rawSeed = typeof parsed.seed === 'string' ? parsed.seed.trim().slice(0, MAX_SEED_LENGTH) : '';
       const seed = rawSeed.length > 0 ? rawSeed : undefined;
       const debugEvents = parsed.debugEvents === true;
-      const protocols = sanitizeProtocolIds(parsed.protocols);
+      const requestedProtocols = sanitizeProtocolIds(parsed.protocols);
 
       const profile = await authorizeProfileAccess(req, res, profileId);
       if (!profile) {
         return;
       }
+
+      const unlockedSet = new Set(profile.discoveredProtocols ?? []);
+      const protocols = debugEvents ?
+        requestedProtocols :
+        requestedProtocols.filter((id) => unlockedSet.has(id));
 
       const gameId = safeCast(generateRandomId('g'), isGameId);
       const spectatorId = safeCast(generateRandomId('s'), isSpectatorId);

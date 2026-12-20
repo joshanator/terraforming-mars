@@ -151,6 +151,7 @@ export interface RunStats {
   boardName?: string;
   corporationName?: string;
   seed?: string;
+  activeProtocols?: RunProtocolId[];
 }
 
 /** Streak multiplier on base XP (2+ consecutive wins in the current ascension cycle). */

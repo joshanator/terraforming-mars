@@ -236,4 +236,50 @@ describe('Roguelike Depth Mechanics: Mission Protocols, Synergy & Pact Relics, a
       pm.deleteProfile(profile.id);
     }
   });
+
+  it('requires discovering Mission Protocols via runs, milestones, and ascension', () => {
+    const pm = ProfileManager.getInstance();
+    const profile = pm.createProfile('DiscoveryPilot');
+    try {
+      // Fresh profile starts with zero discovered protocols
+      expect(profile.discoveredProtocols ?? []).to.deep.equal([]);
+
+      // Completing a run that maxes temperature and wins unlocks austerity, thin_atmosphere, and solar_storm
+      const runStats = {
+        finalVP: 65,
+        startingVP: 8,
+        cardsPlayed: 16,
+        tilesPlaced: 6,
+        temperatureMaxed: true,
+        oxygenMaxed: false,
+        oceansMaxed: false,
+        venusMaxed: false,
+        won: true,
+        winStreak: 1,
+        cardsPlayedList: [],
+        activeProtocols: [],
+      };
+      const xp = calculateXPReward(runStats, 1);
+      pm.applyRunRewards(profile.id, {profileXP: xp, cardsProgressed: [], runStats});
+      expect(profile.discoveredProtocols).to.include('protocol_austerity');
+      expect(profile.discoveredProtocols).to.include('protocol_thin_atmosphere');
+      expect(profile.discoveredProtocols).to.include('protocol_solar_storm');
+      expect(profile.discoveredProtocols).to.not.include('protocol_compressed_orbit');
+      expect(profile.discoveredProtocols).to.not.include('protocol_ironman_draft');
+
+      // Winning with a protocol active unlocks Compressed Orbit
+      const protoStats = {...runStats, activeProtocols: ['protocol_austerity' as const]};
+      pm.applyRunRewards(profile.id, {profileXP: xp, cardsProgressed: [], runStats: protoStats});
+      expect(profile.discoveredProtocols).to.include('protocol_compressed_orbit');
+
+      // Ascending unlocks Ironman Directive
+      profile.upgradeTree.unlockedNodes.push('ascension_unlock');
+      profile.totalXP = 5000;
+      const asc = pm.ascend(profile.id);
+      expect(asc.success).to.be.true;
+      expect(profile.discoveredProtocols).to.include('protocol_ironman_draft');
+    } finally {
+      pm.deleteProfile(profile.id);
+    }
+  });
 });

@@ -257,6 +257,52 @@
         </div>
       </div>
     </section>
+
+    <!-- 6. Mission Protocols -->
+    <section class="rl-unlocks__section">
+      <div class="rl-unlocks__section-head">
+        <h4 class="rl-unlocks__section-title">
+          🔥 Mission Protocols ({{ unlockedProtocolsCount }} / {{ protocolEntries.length }})
+        </h4>
+        <span class="rl-unlocks__section-note">
+          Opt-in risk/reward run modifiers discovered through runs, minigame events, and ascensions.
+        </span>
+      </div>
+      <div class="rl-unlocks__tiles-grid">
+        <div
+          v-for="proto in protocolEntries"
+          :key="proto.id"
+          class="rl-unlocks__tile"
+          :class="{'rl-unlocks__tile--locked': !proto.revealed}"
+        >
+          <template v-if="proto.revealed">
+            <div class="rl-unlocks__tile-top">
+              <span class="rl-unlocks__tile-icon">{{ proto.icon }}</span>
+              <span class="rl-unlocks__tile-name">{{ proto.name }}</span>
+              <span
+                class="rl-unlocks__status-pill"
+                :class="proto.unlocked ? 'rl-unlocks__status-pill--permanent' : 'rl-unlocks__status-pill--debug'"
+              >
+                {{ proto.unlocked ? `HEAT ${proto.heat}` : 'DEBUG' }}
+              </span>
+            </div>
+            <p class="rl-unlocks__tile-desc">
+              {{ proto.constraint }} → +{{ Math.round(proto.xpBonus * 100) }}% XP, +{{ proto.luckBonus }} 🍀 Luck
+            </p>
+            <p class="rl-unlocks__tile-flavor">Unlock: {{ proto.unlockHint }}</p>
+          </template>
+          <template v-else>
+            <div class="rl-unlocks__tile-top">
+              <span class="rl-unlocks__tile-icon rl-unlocks__tile-icon--locked">🔒</span>
+              <span class="rl-unlocks__tile-name rl-unlocks__tile-name--locked">??? Protocol (Heat {{ proto.heat }})</span>
+            </div>
+            <p class="rl-unlocks__tile-desc rl-unlocks__tile-desc--locked">
+              {{ proto.unlockHint }}
+            </p>
+          </template>
+        </div>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -277,6 +323,7 @@ import {
 } from '@/common/roguelike/RunRelics';
 import {RUN_CONTRACTS, RunContractId} from '@/common/roguelike/RunContracts';
 import {RUN_EVENT_LABELS, RunEventType} from '@/common/roguelike/RunEvents';
+import {ALL_RUN_PROTOCOLS, RunProtocolId} from '@/common/roguelike/RunProtocols';
 
 const DEBUG_STORAGE_KEY = 'tm_roguelike_debug_events';
 
@@ -433,6 +480,19 @@ export default defineComponent({
         revealed: exp.unlocked || this.debugRevealAll,
       }));
     },
+    discoveredProtocolSet(): Set<RunProtocolId> {
+      return new Set<RunProtocolId>(this.profile.discoveredProtocols ?? []);
+    },
+    protocolEntries() {
+      return ALL_RUN_PROTOCOLS.map((p) => {
+        const unlocked = this.discoveredProtocolSet.has(p.id);
+        return {
+          ...p,
+          unlocked,
+          revealed: unlocked || this.debugRevealAll,
+        };
+      });
+    },
     unlockedCustomCardsCount(): number {
       return this.customBlueprintCards.filter((c) => c.unlocked).length;
     },
@@ -448,19 +508,24 @@ export default defineComponent({
     unlockedExpansionsCount(): number {
       return this.expansionEntries.filter((e) => e.unlocked).length;
     },
+    unlockedProtocolsCount(): number {
+      return this.protocolEntries.filter((p) => p.unlocked).length;
+    },
     unlockedTotalCount(): number {
       return this.unlockedCustomCardsCount +
         this.unlockedRelicsCount +
         this.unlockedEventsCount +
         this.unlockedContractsCount +
-        this.unlockedExpansionsCount;
+        this.unlockedExpansionsCount +
+        this.unlockedProtocolsCount;
     },
     totalUnlockablesCount(): number {
       return this.customBlueprintCards.length +
         this.relicEntries.length +
         this.eventEntries.length +
         this.contractEntries.length +
-        this.expansionEntries.length;
+        this.expansionEntries.length +
+        this.protocolEntries.length;
     },
     completionPercent(): number {
       if (this.totalUnlockablesCount === 0) {
