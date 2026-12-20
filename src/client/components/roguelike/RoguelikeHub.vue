@@ -358,6 +358,7 @@ export default defineComponent({
       showExternalBrowserSignIn: isEmbeddedWebview(),
       standaloneSignInUrl: getStandaloneSignInUrl(),
       unsubscribeAuth: null as (() => void) | null,
+      previousViewport: null as string | null,
       tabs: [
         {id: 'play' as RoguelikeTabId, label: '▶ Play'},
         {id: 'upgrades' as RoguelikeTabId, label: '⚡ Upgrades'},
@@ -414,6 +415,12 @@ export default defineComponent({
     },
   },
   async mounted() {
+    const viewport = document.querySelector('meta[name="viewport"]');
+    if (viewport !== null) {
+      this.previousViewport = viewport.getAttribute('content') ?? '';
+      viewport.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover');
+    }
+
     this.authUser = await waitForAuthReady();
     let lastUid = this.authUser?.uid ?? null;
     this.unsubscribeAuth = subscribeAuthState((user) => {
@@ -441,6 +448,10 @@ export default defineComponent({
   beforeUnmount() {
     this.unsubscribeAuth?.();
     this.unsubscribeAuth = null;
+    if (this.previousViewport !== null) {
+      document.querySelector('meta[name="viewport"]')?.setAttribute('content', this.previousViewport);
+      this.previousViewport = null;
+    }
   },
   methods: {
     showNotice(message: string): void {
@@ -823,6 +834,8 @@ export default defineComponent({
   background: #1a1a2e;
   padding: clamp(16px, 4vw, 40px);
   min-height: 100vh;
+  width: 100%;
+  overflow-x: hidden;
   color: white;
   box-sizing: border-box;
 }
