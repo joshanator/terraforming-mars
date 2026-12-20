@@ -17,9 +17,10 @@
       <!-- Briefing screen -->
       <div v-if="phase === 'briefing'" class="mars-defense-briefing">
         <p class="mars-defense-intro">
-          Hostile orbital raiders are descending toward your Martian domes! Survive <strong>45 seconds</strong>,
-          chain hits for up to <strong>×4 Combo</strong>, and catch glowing <strong>Power-Up Capsules</strong>
-          (Rapid Fire, Triple Shot, Shield Repair, EMP Nova).
+          Hostile orbital raiders (including <strong>Armored Heavy Cruisers</strong> on Wave 2+) are descending!
+          Survive <strong>45 seconds</strong>, chain hits for up to <strong>×4 Combo</strong>,
+          charge your <strong>⚡ Orbital Railgun Beam (X / Shift)</strong>, dodge with <strong>🚀 Thruster Dash (E / Z)</strong>,
+          and catch glowing <strong>Power-Up Capsules</strong>!
           <span v-if="event.rewardMultiplier > 1" class="mars-defense-mult-tag">
             Salvage ×{{ event.rewardMultiplier.toFixed(2) }}
           </span>
@@ -27,7 +28,7 @@
 
         <div class="mars-defense-relic-hint">
           🎁 <strong>Bonus Relic Cache:</strong> Score <strong>1,500+</strong> for a chance to unlock an Orbital Relic Draft
-          (<strong>3,800+</strong> guaranteed · boosted by your <strong>🍀 {{ luck }} Luck</strong>!).
+          (boosted by your <strong>🍀 {{ luck }} Luck</strong>!).
         </div>
 
         <div class="mars-defense-tiers">
@@ -42,7 +43,7 @@
         </div>
 
         <p class="mars-defense-controls-hint">
-          Controls: <strong>← / →</strong> or <strong>A / D</strong> to move · <strong>Space</strong> to fire · Touch buttons supported
+          Controls: <strong>← / →</strong> or <strong>A / D</strong> move · <strong>Space</strong> fire · <strong>X / Shift</strong> Railgun Beam · <strong>E / Z</strong> Dash
         </p>
 
         <div class="mars-defense-actions">
@@ -61,6 +62,7 @@
           <span>SCORE: <strong>{{ score }}</strong></span>
           <span>WAVE: <strong>{{ wave }}</strong></span>
           <span>COMBO: <strong>×{{ comboMultiplier }}</strong></span>
+          <span>BEAM: <strong>{{ Math.floor(overdriveCharge) }}%</strong></span>
           <span>TIME: <strong>{{ timeLeft }}s</strong></span>
           <span>LIVES: <strong>{{ '♥'.repeat(Math.max(0, lives)) }}</strong></span>
           <span class="mars-defense-live-tier">
@@ -95,6 +97,20 @@
             @pointerleave.prevent="touchFire = false"
             @pointercancel.prevent="touchFire = false">
             ● FIRE
+          </button>
+          <button
+            type="button"
+            class="mars-defense-beam-btn"
+            :disabled="overdriveCharge < 100"
+            @pointerdown.prevent="triggerOverdriveBeam">
+            ⚡ BEAM {{ overdriveCharge >= 100 ? 'READY' : Math.floor(overdriveCharge) + '%' }}
+          </button>
+          <button
+            type="button"
+            class="mars-defense-dash-btn"
+            :disabled="dashCooldown > 0"
+            @pointerdown.prevent="triggerDash">
+            🚀 {{ dashCooldown > 0 ? dashCooldown.toFixed(1) + 's' : 'DASH' }}
           </button>
           <button
             type="button"
@@ -164,6 +180,8 @@ interface Invader {
   y: number;
   row: number;
   alive: boolean;
+  hp: number;
+  maxHp: number;
   points: number;
   color: string;
 }
@@ -329,6 +347,10 @@ export default defineComponent({
       maxComboReached: 1,
       rapidTimer: 0,
       tripleTimer: 0,
+      overdriveCharge: 0,
+      beamTimer: 0,
+      dashCooldown: 0,
+      dashInvulnTimer: 0,
       endReason: '',
       muted: false,
       submitting: false,
@@ -373,6 +395,9 @@ export default defineComponent({
     },
     activePowerupLabel(): string {
       const parts: string[] = [];
+      if (this.beamTimer > 0) {
+        parts.push(`RAILGUN ${this.beamTimer.toFixed(1)}s`);
+      }
       if (this.tripleTimer > 0) {
         parts.push(`TRIPLE ${Math.ceil(this.tripleTimer)}s`);
       }
@@ -461,15 +486,44 @@ export default defineComponent({
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'Space', 'KeyA', 'KeyD', 'KeyW'].includes(e.code)) {
         e.preventDefault();
         this.keys[e.code] = true;
+      } else if (['KeyX', 'ShiftLeft', 'ShiftRight'].includes(e.code)) {
+        e.preventDefault();
+        this.triggerOverdriveBeam();
+      } else if (['KeyE', 'KeyZ'].includes(e.code)) {
+        e.preventDefault();
+        this.triggerDash();
       }
     },
     onKeyUp(e: KeyboardEvent) {
       this.keys[e.code] = false;
     },
+    triggerOverdriveBeam() {
+      if (this.phase !== 'playing' || this.overdriveCharge < 100 || this.beamTimer > 0) {
+        return;
+      }
+      this.overdriveCharge = 0;
+      this.beamTimer = 1.8;
+      this.playTone(1120, 0.28, 'sawtooth', 0.07);
+      this.addFloatingText(this.playerX - 18, CANVAS_H - 68, '⚡ ORBITAL RAILGUN!', '#38bdf8');
+    },
+    triggerDash() {
+      if (this.phase !== 'playing' || this.dashCooldown > 0) {
+        return;
+      }
+      const moveLeft = this.keys.ArrowLeft || this.keys.KeyA || this.touchLeft;
+      const moveRight = this.keys.ArrowRight || this.keys.KeyD || this.touchRight;
+      const dir = moveLeft ? -1 : moveRight ? 1 : (this.playerX > CANVAS_W / 2 ? -1 : 1);
+      this.playerX = Math.max(12, Math.min(CANVAS_W - 40, this.playerX + dir * 78));
+      this.dashCooldown = 2.8;
+      this.dashInvulnTimer = 0.45;
+      this.playTone(620, 0.09, 'triangle', 0.05);
+      this.spawnExplosion(this.playerX + 13, CANVAS_H - 42, '#7dd3fc');
+      this.addFloatingText(this.playerX, CANVAS_H - 64, 'DASH!', '#7dd3fc');
+    },
     addFloatingText(x: number, y: number, text: string, color: string) {
       this.floatingTexts.push({x, y, text, color, life: 0.85});
     },
-    registerHit(basePoints: number, x: number, y: number, color: string) {
+    registerHit(basePoints: number, x: number, y: number, color: string, chargeAmount: number = 8) {
       this.comboStreak += 1;
       const mult = this.comboMultiplier;
       if (mult > this.maxComboReached) {
@@ -477,6 +531,9 @@ export default defineComponent({
       }
       const gained = basePoints * mult;
       this.score += gained;
+      if (this.beamTimer <= 0) {
+        this.overdriveCharge = Math.min(100, this.overdriveCharge + chargeAmount);
+      }
       this.addFloatingText(x, y, mult > 1 ? `+${gained} ×${mult}` : `+${gained}`, color);
     },
     maybeSpawnPowerup(x: number, y: number, guaranteed: boolean = false) {
@@ -541,14 +598,18 @@ export default defineComponent({
       const colGap = 44;
       const rowGap = 30;
       for (let r = 0; r < rows; r++) {
-        const points = r === 0 ? 80 : r === 1 ? 50 : 30;
-        const color = r === 0 ? '#ff6ad5' : r === 1 ? '#ffae42' : '#7ef98a';
+        const armored = waveNum >= 2 && r === 0;
+        const points = armored ? 120 : r === 0 ? 80 : r === 1 ? 50 : 30;
+        const color = armored ? '#e879f9' : r === 0 ? '#ff6ad5' : r === 1 ? '#ffae42' : '#7ef98a';
+        const maxHp = armored ? 2 : 1;
         for (let c = 0; c < cols; c++) {
           invaders.push({
             x: startX + c * colGap,
             y: startY + r * rowGap,
             row: r,
             alive: true,
+            hp: maxHp,
+            maxHp,
             points,
             color,
           });
@@ -566,6 +627,10 @@ export default defineComponent({
       this.maxComboReached = 1;
       this.rapidTimer = 0;
       this.tripleTimer = 0;
+      this.overdriveCharge = 25;
+      this.beamTimer = 0;
+      this.dashCooldown = 0;
+      this.dashInvulnTimer = 0;
       this.timeLeft = ROUND_SECONDS;
       this.elapsedSeconds = 0;
       this.playerX = CANVAS_W / 2 - 14;
@@ -638,6 +703,9 @@ export default defineComponent({
 
       this.rapidTimer = Math.max(0, this.rapidTimer - dt);
       this.tripleTimer = Math.max(0, this.tripleTimer - dt);
+      this.beamTimer = Math.max(0, this.beamTimer - dt);
+      this.dashCooldown = Math.max(0, this.dashCooldown - dt);
+      this.dashInvulnTimer = Math.max(0, this.dashInvulnTimer - dt);
 
       // Player movement
       const moveLeft = this.keys.ArrowLeft || this.keys.KeyA || this.touchLeft;
@@ -649,6 +717,27 @@ export default defineComponent({
       }
       if (moveRight) {
         this.playerX = Math.min(CANVAS_W - 40, this.playerX + speed * dt);
+      }
+
+      // Active Orbital Railgun Beam sweeps upward from player turret, piercing invaders & UFO
+      if (this.beamTimer > 0) {
+        const beamX = this.playerX + 13;
+        if (this.ufo.active && beamX >= this.ufo.x - 10 && beamX <= this.ufo.x + 42) {
+          this.ufo.hp = 0;
+          this.ufo.active = false;
+          const pts = this.ufo.boss ? 500 : 250;
+          this.registerHit(pts, this.ufo.x, this.ufo.y + 10, '#ffd580', 0);
+          this.spawnExplosion(this.ufo.x + 15, this.ufo.y + 8, '#38bdf8');
+          this.maybeSpawnPowerup(this.ufo.x + 15, this.ufo.y + 12, true);
+        }
+        for (const inv of this.invaders) {
+          if (inv.alive && beamX >= inv.x - 10 && beamX <= inv.x + 34) {
+            inv.alive = false;
+            this.registerHit(inv.points, inv.x, inv.y, '#38bdf8', 0);
+            this.spawnExplosion(inv.x + 12, inv.y + 9, '#38bdf8');
+            this.maybeSpawnPowerup(inv.x + 12, inv.y + 9, inv.maxHp > 1 && Math.random() < 0.35);
+          }
+        }
       }
 
       // Player fire (supports Rapid Fire & Triple Shot)
@@ -800,7 +889,7 @@ export default defineComponent({
             if (this.ufo.hp <= 0) {
               this.ufo.active = false;
               const pts = this.ufo.boss ? 500 : 250;
-              this.registerHit(pts, this.ufo.x, this.ufo.y + 10, '#ffd580');
+              this.registerHit(pts, this.ufo.x, this.ufo.y + 10, '#ffd580', 22);
               this.spawnExplosion(this.ufo.x + 15, this.ufo.y + 8, '#ffd580');
               this.maybeSpawnPowerup(this.ufo.x + 15, this.ufo.y + 12, true);
               this.playTone(960, 0.16, 'sawtooth', 0.06);
@@ -814,11 +903,19 @@ export default defineComponent({
           let hitInvader = false;
           for (const inv of aliveInvaders) {
             if (b.x >= inv.x && b.x <= inv.x + 24 && b.y >= inv.y && b.y <= inv.y + 18) {
-              inv.alive = false;
-              this.registerHit(inv.points, inv.x, inv.y, inv.color);
-              this.spawnExplosion(inv.x + 12, inv.y + 9, inv.color);
-              this.maybeSpawnPowerup(inv.x + 12, inv.y + 9, false);
-              this.playTone(300, 0.07, 'sawtooth', 0.05);
+              inv.hp -= 1;
+              if (inv.hp <= 0) {
+                inv.alive = false;
+                this.registerHit(inv.points, inv.x, inv.y, inv.color, inv.maxHp > 1 ? 12 : 8);
+                this.spawnExplosion(inv.x + 12, inv.y + 9, inv.color);
+                this.maybeSpawnPowerup(inv.x + 12, inv.y + 9, inv.maxHp > 1 && Math.random() < 0.35);
+                this.playTone(300, 0.07, 'sawtooth', 0.05);
+              } else {
+                inv.color = '#fb7185';
+                this.spawnExplosion(b.x, b.y, '#e879f9');
+                this.addFloatingText(inv.x, inv.y, 'ARMOR CRACK!', '#f0abfc');
+                this.playTone(540, 0.05, 'square', 0.04);
+              }
               hitInvader = true;
               break;
             }
@@ -828,6 +925,10 @@ export default defineComponent({
           }
         } else {
           if (b.x >= this.playerX && b.x <= this.playerX + 27 && b.y >= CANVAS_H - 50 && b.y <= CANVAS_H - 32) {
+            if (this.dashInvulnTimer > 0) {
+              this.addFloatingText(this.playerX, CANVAS_H - 60, 'DODGED!', '#7dd3fc');
+              continue;
+            }
             this.lives -= 1;
             this.comboStreak = 0;
             this.spawnExplosion(this.playerX + 13, CANVAS_H - 42, '#ff5555');
@@ -915,6 +1016,15 @@ export default defineComponent({
         ctx.fillRect(s.x, s.y, 5, 5);
       }
 
+      // Active Orbital Railgun Beam
+      if (this.beamTimer > 0) {
+        const beamX = Math.round(this.playerX + 13);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+        ctx.fillRect(beamX - 11, 0, 22, CANVAS_H - 48);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(beamX - 4, 0, 8, CANVAS_H - 48);
+      }
+
       // UFO / Boss
       if (this.ufo.active) {
         this.drawSprite(ctx, SPRITE_UFO, this.ufo.x, this.ufo.y, this.ufo.boss ? '#ff6a6a' : '#ffd580', 3);
@@ -940,6 +1050,10 @@ export default defineComponent({
           sprite = this.invaderAnimFrame === 0 ? SPRITE_DRONE_A : SPRITE_DRONE_B;
         }
         this.drawSprite(ctx, sprite, inv.x, inv.y, inv.color, PIXEL);
+        if (inv.maxHp > 1 && inv.hp > 1) {
+          ctx.fillStyle = '#f0abfc';
+          ctx.fillRect(Math.round(inv.x + 2), Math.round(inv.y - 4), 20, 2);
+        }
       }
 
       // Power-up capsules
@@ -952,8 +1066,14 @@ export default defineComponent({
         ctx.fillText(POWERUP_LETTERS[cap.kind], Math.round(cap.x - 3), Math.round(cap.y + 4));
       }
 
-      // Player turret (glows cyan during Triple Shot / gold during Rapid Fire)
-      const turretColor = this.tripleTimer > 0 ? '#59e0ff' : this.rapidTimer > 0 ? '#ffe066' : '#f4a460';
+      // Player turret (glows cyan during Railgun/Triple/Dash, gold during Rapid Fire)
+      const turretColor = this.beamTimer > 0 || this.dashInvulnTimer > 0
+        ? '#e0f2fe'
+        : this.tripleTimer > 0
+          ? '#59e0ff'
+          : this.rapidTimer > 0
+            ? '#ffe066'
+            : '#f4a460';
       this.drawSprite(ctx, SPRITE_TURRET, this.playerX, CANVAS_H - 48, turretColor, PIXEL);
 
       // Bullets
@@ -1321,5 +1441,34 @@ export default defineComponent({
   color: #ff8a8a;
   font-size: 12px;
   margin-bottom: 10px;
+}
+.mars-defense-beam-btn {
+  padding: 10px 10px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  color: #06131f;
+  border: 1px solid #bae6fd;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.mars-defense-dash-btn {
+  padding: 10px 10px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(168, 85, 247, 0.32);
+  color: #f3e8ff;
+  border: 1px solid #c084fc;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.mars-defense-beam-btn:disabled,
+.mars-defense-dash-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 </style>

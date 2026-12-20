@@ -16,9 +16,9 @@
       <div v-if="phase === 'briefing'" class="flare-briefing">
         <p class="flare-intro">
           A runaway coronal storm is accelerating across Mars! Pilot your momentum-driven Solar Skimmer
-          for as long as you can as storm speed climbs relentlessly toward impossible velocity.
-          Scoop up <strong>⚡ Energy Cells (+100)</strong>, <strong>💎 Titanium Shards (+150)</strong>,
-          and tactical <strong>Power-Ups</strong>:
+          as storm speed climbs toward impossible velocity. Skim past flares for <strong>🔥 Graze Combos (up to ×3.0)</strong>,
+          trigger <strong>🚀 Phase Boost (Space)</strong> to dash safely through plasma, and thread periodic
+          <strong>⚡ Coronal Wave Walls (+250)</strong>!
           <span v-if="event.rewardMultiplier > 1" class="flare-mult">
             Salvage ×{{ event.rewardMultiplier.toFixed(2) }}
           </span>
@@ -44,7 +44,7 @@
         </div>
 
         <p class="flare-controls-hint">
-          Controls: <strong>← / →</strong> or <strong>A / D</strong> (momentum drift steering — tap opposite to whip!) · Touch supported
+          Controls: <strong>← / →</strong> or <strong>A / D</strong> (momentum drift) · <strong>Space / Shift</strong> for invulnerable Phase Boost · Touch supported
         </p>
 
         <div class="flare-actions">
@@ -62,7 +62,8 @@
         <div class="flare-hud">
           <span>SCORE: <strong>{{ score }}</strong></span>
           <span>SPEED: <strong class="flare-speed-val">{{ speedMultDisplay }}×</strong></span>
-          <span>TIME: <strong>{{ elapsedDisplay }}s</strong></span>
+          <span>GRAZE: <strong class="flare-graze-val">×{{ grazeMultiplier.toFixed(1) }}</strong></span>
+          <span>BOOST: <strong>{{ Math.floor(boostCharge) }}%</strong></span>
           <span>SHIELDS: <strong>{{ '🛡️'.repeat(Math.max(0, shields)) }}</strong></span>
           <span v-if="magnetTimer > 0" class="flare-buff-pill flare-buff-pill--magnet">🧲 {{ magnetTimer.toFixed(1) }}s</span>
           <span v-if="slowTimer > 0" class="flare-buff-pill flare-buff-pill--slow">⏱️ {{ slowTimer.toFixed(1) }}s</span>
@@ -87,6 +88,13 @@
             @pointerleave.prevent="touchLeft = false"
             @pointercancel.prevent="touchLeft = false">
             ◄ THRUST LEFT
+          </button>
+          <button
+            type="button"
+            class="flare-boost-btn"
+            :disabled="boostCharge < 100"
+            @pointerdown.prevent="triggerBoost">
+            🚀 BOOST {{ boostCharge >= 100 ? 'READY' : Math.floor(boostCharge) + '%' }}
           </button>
           <button
             type="button"
@@ -155,6 +163,15 @@ interface FallingObj {
   vy: number;
   r: number;
   kind: FallingKind;
+  grazed?: boolean;
+}
+
+interface SolarWaveWall {
+  y: number;
+  vy: number;
+  gapX: number;
+  gapWidth: number;
+  cleared: boolean;
 }
 
 interface FloatingPopup {
@@ -203,6 +220,10 @@ export default defineComponent({
       shields: 3,
       elapsed: 0,
       speedMult: 1,
+      grazeStreak: 0,
+      boostCharge: 100,
+      boostTimer: 0,
+      waveTimer: 12,
       relicCaught: false,
       relicSpawned: false,
       endReason: '',
@@ -220,6 +241,7 @@ export default defineComponent({
       touchRight: false,
       keys: {} as Record<string, boolean>,
       objects: [] as FallingObj[],
+      waves: [] as SolarWaveWall[],
       popups: [] as FloatingPopup[],
       stars: [] as StarStreak[],
       rafId: 0,
@@ -251,6 +273,9 @@ export default defineComponent({
     elapsedDisplay(): number {
       return Math.floor(this.elapsed);
     },
+    grazeMultiplier(): number {
+      return Math.min(3.0, 1 + Math.floor(this.grazeStreak / 2) * 0.25);
+    },
   },
   mounted() {
     window.addEventListener('keydown', this.onKeyDown);
@@ -269,10 +294,28 @@ export default defineComponent({
       if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) {
         e.preventDefault();
         this.keys[e.code] = true;
+      } else if (['Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) {
+        e.preventDefault();
+        this.triggerBoost();
       }
     },
     onKeyUp(e: KeyboardEvent) {
       this.keys[e.code] = false;
+    },
+    triggerBoost() {
+      if (this.phase !== 'playing' || this.boostCharge < 100) {
+        return;
+      }
+      this.boostCharge = 0;
+      this.boostTimer = 0.65;
+      this.invulnTimer = Math.max(this.invulnTimer, 0.72);
+      const dir = (this.keys.ArrowRight || this.keys.KeyD || this.touchRight ? 1 : 0) -
+        (this.keys.ArrowLeft || this.keys.KeyA || this.touchLeft ? 1 : 0);
+      if (dir !== 0) {
+        this.shipVx = dir * SHIP_MAX_VX * 1.45;
+      }
+      this.score += 60;
+      this.addPopup(this.shipX, CANVAS_H - 64, 'PHASE BOOST! +60', '#38bdf8');
     },
     addPopup(x: number, y: number, text: string, color: string) {
       this.popups.push({x, y, text, color, ttl: 0.9});
@@ -283,6 +326,10 @@ export default defineComponent({
       this.shields = 3;
       this.elapsed = 0;
       this.speedMult = 1;
+      this.grazeStreak = 0;
+      this.boostCharge = 100;
+      this.boostTimer = 0;
+      this.waveTimer = 12;
       this.relicCaught = false;
       this.relicSpawned = false;
       this.shipX = CANVAS_W / 2;
@@ -294,6 +341,7 @@ export default defineComponent({
       this.spawnTimer = 0.28;
       this.powerUpTimer = 5.0;
       this.objects = [];
+      this.waves = [];
       this.popups = [];
       this.stars = Array.from({length: 34}, () => ({
         x: Math.random() * CANVAS_W,
@@ -338,8 +386,8 @@ export default defineComponent({
       // Endless speed curve: smoothly ramps from 1.0x -> 2.1x (~15s) -> 3.9x (~30s) -> impossible!
       this.speedMult = 1 + this.elapsed * 0.055 + this.elapsed * this.elapsed * 0.0014;
 
-      const scoreMult = this.doubleTimer > 0 ? 2 : 1;
-      this.scoreFrac += dt * (26 + this.speedMult * 12) * scoreMult;
+      const scoreMult = (this.doubleTimer > 0 ? 2 : 1) * this.grazeMultiplier;
+      this.scoreFrac += dt * (24 + this.speedMult * 11) * scoreMult;
       if (this.scoreFrac >= 1) {
         const whole = Math.floor(this.scoreFrac);
         this.score += whole;
@@ -347,6 +395,8 @@ export default defineComponent({
       }
 
       this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+      this.boostTimer = Math.max(0, this.boostTimer - dt);
+      this.boostCharge = Math.min(100, this.boostCharge + dt * 11);
       this.magnetTimer = Math.max(0, this.magnetTimer - dt);
       this.slowTimer = Math.max(0, this.slowTimer - dt);
       this.doubleTimer = Math.max(0, this.doubleTimer - dt);
@@ -367,7 +417,7 @@ export default defineComponent({
         }
       }
 
-      const maxVx = SHIP_MAX_VX * Math.min(1.35, 1 + (this.speedMult - 1) * 0.08);
+      const maxVx = SHIP_MAX_VX * Math.min(1.45, 1 + (this.speedMult - 1) * 0.08 + (this.boostTimer > 0 ? 0.35 : 0));
       this.shipVx = Math.max(-maxVx, Math.min(maxVx, this.shipVx));
       this.shipX += this.shipVx * dt;
 
@@ -387,6 +437,21 @@ export default defineComponent({
           s.y = -14;
           s.x = Math.random() * CANVAS_W;
         }
+      }
+
+      // Periodic Coronal Sweeper Wave Wall with a safe gap to thread (+250 pts)
+      this.waveTimer -= dt;
+      if (this.waveTimer <= 0) {
+        const gapWidth = Math.max(76, 118 - this.speedMult * 12);
+        const gapX = 36 + Math.random() * (CANVAS_W - 72 - gapWidth);
+        this.waves.push({
+          y: -16,
+          vy: 112 * this.speedMult,
+          gapX,
+          gapWidth,
+          cleared: false,
+        });
+        this.waveTimer = Math.max(8.5, 14 - this.speedMult * 1.1);
       }
 
       // Spawn Relic Pod around 13s if server rolled hasHiddenRelic
@@ -455,6 +520,37 @@ export default defineComponent({
 
       const shipY = CANVAS_H - 42;
       const flareSlow = this.slowTimer > 0 ? 0.5 : 1;
+
+      // Update Coronal Sweeper Wave Walls
+      const nextWaves: SolarWaveWall[] = [];
+      for (const w of this.waves) {
+        w.y += w.vy * flareSlow * dt;
+        if (Math.abs(w.y - shipY) < 13) {
+          const inGap = this.shipX >= w.gapX + 8 && this.shipX <= w.gapX + w.gapWidth - 8;
+          if (!inGap && this.invulnTimer <= 0) {
+            this.shields -= 1;
+            this.grazeStreak = 0;
+            this.invulnTimer = 0.85;
+            this.addPopup(this.shipX, shipY - 22, 'CORONAL HIT!', '#f87171');
+            if (this.shields <= 0) {
+              this.finishGame(`Shields overwhelmed at ${this.speedMult.toFixed(1)}× storm speed (${Math.floor(this.elapsed)}s survived)!`);
+              return;
+            }
+          }
+        }
+        if (!w.cleared && w.y > shipY + 14) {
+          w.cleared = true;
+          const pts = Math.round(250 * scoreMult);
+          this.score += pts;
+          this.boostCharge = Math.min(100, this.boostCharge + 25);
+          this.addPopup(this.shipX, shipY - 26, `WAVE CLEARED! +${pts}`, '#fde047');
+        }
+        if (w.y < CANVAS_H + 24) {
+          nextWaves.push(w);
+        }
+      }
+      this.waves = nextWaves;
+
       const next: FallingObj[] = [];
 
       for (const obj of this.objects) {
@@ -485,11 +581,13 @@ export default defineComponent({
 
         const dx = obj.x - this.shipX;
         const dy = obj.y - shipY;
+        const distSq = dx * dx + dy * dy;
         const hitDist = obj.r + 14;
-        if (dx * dx + dy * dy <= hitDist * hitDist) {
+        if (distSq <= hitDist * hitDist) {
           if (obj.kind === 'flare') {
             if (this.invulnTimer <= 0) {
               this.shields -= 1;
+              this.grazeStreak = 0;
               this.invulnTimer = 0.85;
               this.addPopup(this.shipX, shipY - 22, 'SHIELD HIT!', '#f87171');
               if (this.shields <= 0) {
@@ -498,15 +596,15 @@ export default defineComponent({
               }
             }
           } else if (obj.kind === 'energy') {
-            const pts = 100 * scoreMult;
+            const pts = Math.round(100 * scoreMult);
             this.score += pts;
             this.addPopup(obj.x, obj.y, `+${pts}`, '#fde047');
           } else if (obj.kind === 'titanium') {
-            const pts = 150 * scoreMult;
+            const pts = Math.round(150 * scoreMult);
             this.score += pts;
             this.addPopup(obj.x, obj.y, `+${pts}`, '#38bdf8');
           } else if (obj.kind === 'relic') {
-            const pts = 350 * scoreMult;
+            const pts = Math.round(350 * scoreMult);
             this.score += pts;
             this.relicCaught = true;
             this.addPopup(obj.x, obj.y, 'RELIC POD!', '#f0abfc');
@@ -515,7 +613,7 @@ export default defineComponent({
               this.shields += 1;
               this.addPopup(obj.x, obj.y, '+1 SHIELD!', '#4ade80');
             } else {
-              const pts = 200 * scoreMult;
+              const pts = Math.round(200 * scoreMult);
               this.score += pts;
               this.addPopup(obj.x, obj.y, `MAX SHIELD +${pts}`, '#4ade80');
             }
@@ -530,6 +628,17 @@ export default defineComponent({
             this.addPopup(obj.x, obj.y, '2× SCORE!', '#fbbf24');
           }
           continue;
+        }
+
+        // Graze / Near-Miss check for Solar Flares (builds Graze multiplier + Boost charge!)
+        const grazeDist = obj.r + 36;
+        if (obj.kind === 'flare' && !obj.grazed && distSq <= grazeDist * grazeDist) {
+          obj.grazed = true;
+          this.grazeStreak += 1;
+          this.boostCharge = Math.min(100, this.boostCharge + 14);
+          const pts = Math.round(45 * this.grazeMultiplier);
+          this.score += pts;
+          this.addPopup(this.shipX, shipY - 24, `GRAZE! +${pts}`, '#fb923c');
         }
 
         next.push(obj);
@@ -580,6 +689,20 @@ export default defineComponent({
         ctx.moveTo(s.x, s.y);
         ctx.lineTo(s.x, s.y - stretch);
         ctx.stroke();
+      }
+
+      // Coronal Sweeper Wave Walls
+      for (const w of this.waves) {
+        ctx.fillStyle = 'rgba(255, 87, 34, 0.85)';
+        ctx.fillRect(0, w.y - 5, w.gapX, 10);
+        ctx.fillRect(w.gapX + w.gapWidth, w.y - 5, CANVAS_W - (w.gapX + w.gapWidth), 10);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(0, w.y - 2, w.gapX, 4);
+        ctx.fillRect(w.gapX + w.gapWidth, w.y - 2, CANVAS_W - (w.gapX + w.gapWidth), 4);
+        // Safe gap guide markers
+        ctx.strokeStyle = 'rgba(74, 222, 128, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(w.gapX + 2, w.y - 6, w.gapWidth - 4, 12);
       }
 
       // Falling objects
@@ -648,12 +771,19 @@ export default defineComponent({
         ctx.arc(this.shipX, shipY, 34 + Math.sin(this.elapsed * 8) * 4, 0, Math.PI * 2);
         ctx.stroke();
       }
-      if (this.invulnTimer <= 0 || Math.floor(this.elapsed * 16) % 2 === 0) {
+      if (this.boostTimer > 0) {
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(this.shipX, shipY, 22, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (this.invulnTimer <= 0 || this.boostTimer > 0 || Math.floor(this.elapsed * 16) % 2 === 0) {
         ctx.save();
         ctx.translate(this.shipX, shipY);
         ctx.rotate(this.shipVx * 0.00095);
 
-        ctx.fillStyle = this.doubleTimer > 0 ? '#fde047' : '#7dd3fc';
+        ctx.fillStyle = this.boostTimer > 0 ? '#e0f2fe' : this.doubleTimer > 0 ? '#fde047' : '#7dd3fc';
         ctx.beginPath();
         ctx.moveTo(0, -15);
         ctx.lineTo(16, 11);
@@ -663,8 +793,8 @@ export default defineComponent({
         ctx.fill();
 
         // Dynamic thruster flame
-        const flameLen = 7 + Math.min(12, Math.abs(this.shipVx) * 0.025 + this.speedMult * 1.4);
-        ctx.fillStyle = '#fb923c';
+        const flameLen = 7 + Math.min(18, Math.abs(this.shipVx) * 0.025 + this.speedMult * 1.4 + (this.boostTimer > 0 ? 10 : 0));
+        ctx.fillStyle = this.boostTimer > 0 ? '#38bdf8' : '#fb923c';
         ctx.beginPath();
         ctx.moveTo(-4, 7);
         ctx.lineTo(4, 7);
@@ -1044,5 +1174,25 @@ export default defineComponent({
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 6px;
   cursor: pointer;
+}
+.flare-graze-val {
+  color: #fb923c;
+}
+
+.flare-boost-btn {
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  color: #06131f;
+  border: 1px solid #bae6fd;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.flare-boost-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 </style>

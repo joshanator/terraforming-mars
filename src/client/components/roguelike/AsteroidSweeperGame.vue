@@ -18,8 +18,9 @@
       <div v-if="phase === 'briefing'" class="sweeper-briefing">
         <p class="sweeper-intro">
           Scan the <strong>8×8 asteroid belt</strong> to harvest Steel &amp; Titanium while avoiding
-          <strong>9 unstable antimatter mines</strong>. Your first scan is always safe — and you can
-          <strong>Extract</strong> your salvage at any time!
+          <strong>9 antimatter mines</strong>. Uncover <strong>💎 Rich Veins (+120)</strong> and
+          <strong>⚡ Energy Pockets (+1 Sonar)</strong>, build a <strong>Scan Streak (up to ×2.5)</strong>,
+          and use your <strong>📡 Deep Sonar</strong> &amp; <strong>🛡️ Ablative Hull</strong> (absorbs 1 mine hit)!
           <span v-if="event.rewardMultiplier > 1" class="sweeper-mult">
             Salvage ×{{ event.rewardMultiplier.toFixed(2) }}
           </span>
@@ -51,20 +52,34 @@
       <div v-else-if="phase === 'playing'" class="sweeper-play">
         <div class="sweeper-hud">
           <span>SCORE: <strong>{{ score }}</strong></span>
+          <span>STREAK: <strong class="sweeper-streak-val">×{{ streakMultiplier.toFixed(1) }}</strong></span>
+          <span>HULL: <strong>{{ hullArmor > 0 ? '🛡️ INTACT' : '⚠️ EXPOSED' }}</strong></span>
           <span>SAFE: <strong>{{ revealedSafe }}/{{ totalSafe }}</strong></span>
-          <span>MINES: <strong>{{ mineCount - flaggedCount }}</strong></span>
+          <span>MINES: <strong>{{ mineCount - flaggedCount - defusedCount }}</strong></span>
           <span v-if="relicFound" class="sweeper-relic-found-pill">🎁 RELIC FOUND!</span>
           <span class="sweeper-live-tier">{{ currentTierReward.tierLabel }} ({{ currentTierText }})</span>
         </div>
+
+        <div v-if="statusBanner" class="sweeper-status-banner">{{ statusBanner }}</div>
 
         <div class="sweeper-toolbar">
           <button
             type="button"
             class="sweeper-mode-btn"
-            :class="{'sweeper-mode-btn--active': flagMode}"
-            @click="flagMode = !flagMode"
+            :class="{'sweeper-mode-btn--active': flagMode && !sonarMode}"
+            @click="toggleFlagMode"
           >
-            {{ flagMode ? '🚩 Flag Mode: ON' : '🔍 Scan Mode (Right-click to flag)' }}
+            {{ flagMode ? '🚩 Flag: ON' : '🔍 Scan (R-Click Flag)' }}
+          </button>
+          <button
+            type="button"
+            class="sweeper-sonar-btn"
+            :class="{'sweeper-sonar-btn--active': sonarMode}"
+            :disabled="sonarCharges <= 0 || !boardSeeded"
+            title="Safely scan a 3×3 sector: auto-flags 1 mine or reveals 1 safe tile"
+            @click="toggleSonarMode"
+          >
+            📡 Sonar ({{ sonarCharges }})
           </button>
           <button
             type="button"
@@ -72,7 +87,7 @@
             :disabled="revealedSafe === 0"
             @click="extractNow"
           >
-            🚀 Extract Salvage ({{ score }} pts)
+            🚀 Extract ({{ score }})
           </button>
         </div>
 
@@ -87,13 +102,19 @@
             @contextmenu.prevent="toggleFlag(idx)"
           >
             <template v-if="cell.revealed">
-              <span v-if="cell.isMine">💥</span>
+              <span v-if="cell.defused">🛡️</span>
+              <span v-else-if="cell.isMine">💥</span>
               <span v-else-if="cell.isRelic">🎁</span>
-              <span v-else-if="cell.adjacent > 0" :class="'sweeper-num-' + cell.adjacent">{{ cell.adjacent }}</span>
+              <span v-else-if="cell.bonus === 'ore' && cell.adjacent === 0">💎</span>
+              <span v-else-if="cell.bonus === 'energy' && cell.adjacent === 0">⚡</span>
+              <span v-else-if="cell.adjacent > 0" :class="'sweeper-num-' + cell.adjacent">
+                {{ cell.adjacent }}<sup v-if="cell.bonus === 'ore'" class="sweeper-cell-tag">💎</sup><sup v-else-if="cell.bonus === 'energy'" class="sweeper-cell-tag">⚡</sup>
+              </span>
             </template>
             <template v-else-if="cell.flagged">🚩</template>
           </button>
         </div>
+        <div class="sweeper-tip">Tip: Click a revealed number once its adjacent mines are flagged to quick-clear neighbors!</div>
       </div>
 
       <!-- Debrief -->
@@ -134,9 +155,13 @@ import {
 } from '@/common/roguelike/RunEvents';
 import {paths} from '@/common/app/paths';
 
+type CellBonus = 'none' | 'ore' | 'energy';
+
 interface SweeperCell {
   isMine: boolean;
   isRelic: boolean;
+  defused: boolean;
+  bonus: CellBonus;
   revealed: boolean;
   flagged: boolean;
   adjacent: number;
@@ -164,6 +189,11 @@ export default defineComponent({
       cells: [] as SweeperCell[],
       boardSeeded: false,
       flagMode: false,
+      sonarMode: false,
+      sonarCharges: 1,
+      hullArmor: 1,
+      safeStreak: 0,
+      statusBanner: '',
       score: 0,
       relicFound: false,
       endReason: '',
@@ -181,6 +211,12 @@ export default defineComponent({
     },
     flaggedCount(): number {
       return this.cells.filter((c) => c.flagged && !c.revealed).length;
+    },
+    defusedCount(): number {
+      return this.cells.filter((c) => c.defused).length;
+    },
+    streakMultiplier(): number {
+      return Math.min(2.5, 1 + Math.floor(this.safeStreak / 4) * 0.25);
     },
     displayTiers(): Array<{tier: number; minScore: number; label: string; rewardText: string}> {
       return ASTEROID_SWEEPER_TIERS
@@ -205,14 +241,30 @@ export default defineComponent({
     startBoard() {
       const list: SweeperCell[] = [];
       for (let i = 0; i < GRID_SIZE * GRID_SIZE; i++) {
-        list.push({isMine: false, isRelic: false, revealed: false, flagged: false, adjacent: 0});
+        list.push({isMine: false, isRelic: false, defused: false, bonus: 'none', revealed: false, flagged: false, adjacent: 0});
       }
       this.cells = list;
       this.boardSeeded = false;
       this.flagMode = false;
+      this.sonarMode = false;
+      this.sonarCharges = 1;
+      this.hullArmor = 1;
+      this.safeStreak = 0;
+      this.statusBanner = '';
       this.score = 0;
       this.relicFound = false;
       this.phase = 'playing';
+    },
+    toggleFlagMode() {
+      this.sonarMode = false;
+      this.flagMode = !this.flagMode;
+    },
+    toggleSonarMode() {
+      if (this.sonarCharges <= 0 || !this.boardSeeded) {
+        return;
+      }
+      this.flagMode = false;
+      this.sonarMode = !this.sonarMode;
     },
     neighbors(idx: number): number[] {
       const r = Math.floor(idx / GRID_SIZE);
@@ -240,7 +292,6 @@ export default defineComponent({
           candidates.push(i);
         }
       }
-      // Shuffle candidates
       for (let i = candidates.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         const tmp = candidates[i];
@@ -251,7 +302,6 @@ export default defineComponent({
         this.cells[candidates[m]].isMine = true;
       }
 
-      // Compute adjacency counts
       for (let i = 0; i < this.cells.length; i++) {
         if (this.cells[i].isMine) {
           continue;
@@ -265,15 +315,26 @@ export default defineComponent({
         this.cells[i].adjacent = count;
       }
 
-      // Bury hidden Relic Cache on one non-mine, non-first-click cell
-      if (this.event.hasHiddenRelic) {
-        const relicPool = this.cells
-          .map((c, i) => ({c, i}))
-          .filter((x) => !x.c.isMine && x.i !== safeIdx);
-        if (relicPool.length > 0) {
-          const pick = relicPool[Math.floor(Math.random() * relicPool.length)];
-          this.cells[pick.i].isRelic = true;
-        }
+      const safePool = this.cells
+        .map((c, i) => ({c, i}))
+        .filter((x) => !x.c.isMine && x.i !== safeIdx);
+      for (let i = safePool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = safePool[i];
+        safePool[i] = safePool[j];
+        safePool[j] = tmp;
+      }
+
+      let cursor = 0;
+      if (this.event.hasHiddenRelic && safePool.length > cursor) {
+        this.cells[safePool[cursor++].i].isRelic = true;
+      }
+      // Bury 4 Rich Titanium Veins (+120 pts) and 2 Energy Pockets (+1 Sonar Charge)
+      for (let k = 0; k < 4 && safePool.length > cursor; k++) {
+        this.cells[safePool[cursor++].i].bonus = 'ore';
+      }
+      for (let k = 0; k < 2 && safePool.length > cursor; k++) {
+        this.cells[safePool[cursor++].i].bonus = 'energy';
       }
 
       this.boardSeeded = true;
@@ -288,12 +349,88 @@ export default defineComponent({
       }
       cell.flagged = !cell.flagged;
     },
+    useSonarAt(centerIdx: number) {
+      this.sonarCharges -= 1;
+      this.sonarMode = false;
+      const area = [centerIdx, ...this.neighbors(centerIdx)];
+      const hiddenMines = area.filter((i) => this.cells[i].isMine && !this.cells[i].revealed && !this.cells[i].flagged);
+      if (hiddenMines.length > 0) {
+        const target = hiddenMines[0];
+        this.cells[target].flagged = true;
+        this.statusBanner = `📡 Sonar locked onto ${hiddenMines.length} mine${hiddenMines.length === 1 ? '' : 's'} in 3×3 zone — auto-flagged 1!`;
+        return;
+      }
+      const hiddenSafe = area.filter((i) => !this.cells[i].isMine && !this.cells[i].revealed && !this.cells[i].flagged);
+      if (hiddenSafe.length > 0) {
+        this.revealFlood(hiddenSafe[0]);
+        this.statusBanner = '📡 Sonar pulse cleared a safe sector!';
+        this.checkVictory();
+      } else {
+        this.statusBanner = '📡 Sonar pulse found no new threats in that sector.';
+      }
+    },
+    hitMine(cell: SweeperCell) {
+      if (this.hullArmor > 0) {
+        this.hullArmor -= 1;
+        cell.revealed = true;
+        cell.defused = true;
+        cell.flagged = false;
+        this.safeStreak = 0;
+        this.score = Math.max(0, this.score - 150);
+        this.statusBanner = '🛡️ Ablative Hull absorbed the mine blast! (-150 pts · Hull now EXPOSED)';
+        return;
+      }
+      cell.revealed = true;
+      for (const c of this.cells) {
+        if (c.isMine || c.isRelic) {
+          c.revealed = true;
+        }
+      }
+      this.score = Math.floor(this.score * 0.6);
+      this.endReason = 'Antimatter mine breached exposed hull! Emergency extraction kept 60% of scanned salvage.';
+      this.phase = 'debrief';
+    },
+    checkVictory() {
+      if (this.revealedSafe >= this.totalSafe) {
+        this.score += 500;
+        this.endReason = 'Entire asteroid sector cleared safely! (+500 Clear Bonus)';
+        this.phase = 'debrief';
+      }
+    },
     onCellClick(idx: number) {
       if (this.phase !== 'playing') {
         return;
       }
       const cell = this.cells[idx];
-      if (!cell || cell.revealed) {
+      if (!cell) {
+        return;
+      }
+      if (this.sonarMode && this.sonarCharges > 0 && this.boardSeeded) {
+        this.useSonarAt(idx);
+        return;
+      }
+      // Chord-click on a revealed number: if adjacent flags + defused mines === adjacent count, clear neighbors
+      if (cell.revealed) {
+        if (!cell.isMine && cell.adjacent > 0) {
+          const adj = this.neighbors(idx);
+          const marked = adj.filter((n) => this.cells[n].flagged || this.cells[n].defused).length;
+          if (marked === cell.adjacent) {
+            for (const n of adj) {
+              const nc = this.cells[n];
+              if (!nc.revealed && !nc.flagged) {
+                if (nc.isMine) {
+                  this.hitMine(nc);
+                  if (this.phase !== 'playing') {
+                    return;
+                  }
+                } else {
+                  this.revealFlood(n);
+                }
+              }
+            }
+            this.checkVictory();
+          }
+        }
         return;
       }
       if (this.flagMode) {
@@ -308,26 +445,12 @@ export default defineComponent({
       }
 
       if (cell.isMine) {
-        cell.revealed = true;
-        for (const c of this.cells) {
-          if (c.isMine || c.isRelic) {
-            c.revealed = true;
-          }
-        }
-        // Keep 60% of already-scanned salvage points
-        this.score = Math.floor(this.score * 0.6);
-        this.endReason = 'Antimatter mine detonated! Emergency extraction kept 60% of scanned salvage.';
-        this.phase = 'debrief';
+        this.hitMine(cell);
         return;
       }
 
       this.revealFlood(idx);
-
-      if (this.revealedSafe >= this.totalSafe) {
-        this.score += 500;
-        this.endReason = 'Entire asteroid sector cleared safely! (+500 Clear Bonus)';
-        this.phase = 'debrief';
-      }
+      this.checkVictory();
     },
     revealFlood(startIdx: number) {
       const queue: number[] = [startIdx];
@@ -342,10 +465,19 @@ export default defineComponent({
         }
         cell.revealed = true;
         cell.flagged = false;
-        this.score += 35;
+        this.safeStreak += 1;
+        this.score += Math.round(30 * this.streakMultiplier);
         if (cell.isRelic && !this.relicFound) {
           this.relicFound = true;
           this.score += 300;
+          this.statusBanner = '🎁 BURIED RELIC CACHE UNCOVERED! (+300 pts)';
+        } else if (cell.bonus === 'ore') {
+          this.score += 120;
+          this.statusBanner = '💎 Rich Titanium Vein harvested! (+120 pts)';
+        } else if (cell.bonus === 'energy') {
+          this.sonarCharges += 1;
+          this.score += 60;
+          this.statusBanner = '⚡ Energy Pocket tapped! (+1 Deep Sonar Charge · +60 pts)';
         }
         if (cell.adjacent === 0) {
           for (const n of this.neighbors(idx)) {
@@ -364,11 +496,20 @@ export default defineComponent({
       if (!cell.revealed) {
         return cell.flagged ? 'sweeper-cell--flagged' : 'sweeper-cell--hidden';
       }
+      if (cell.defused) {
+        return 'sweeper-cell--defused';
+      }
       if (cell.isMine) {
         return 'sweeper-cell--mine';
       }
       if (cell.isRelic) {
         return 'sweeper-cell--relic';
+      }
+      if (cell.bonus === 'ore') {
+        return 'sweeper-cell--ore';
+      }
+      if (cell.bonus === 'energy') {
+        return 'sweeper-cell--energy';
       }
       return 'sweeper-cell--revealed';
     },
@@ -790,5 +931,70 @@ export default defineComponent({
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 6px;
   cursor: pointer;
+}
+
+.sweeper-streak-val {
+  color: #fde047;
+}
+
+.sweeper-status-banner {
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #e0f2fe;
+  font-size: 12px;
+  text-align: center;
+}
+
+.sweeper-sonar-btn {
+  padding: 7px 11px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(168, 85, 247, 0.2);
+  color: #e9d5ff;
+  border: 1px solid rgba(192, 132, 252, 0.55);
+  cursor: pointer;
+}
+
+.sweeper-sonar-btn--active {
+  background: rgba(168, 85, 247, 0.52);
+  color: #fff;
+  box-shadow: 0 0 10px rgba(192, 132, 252, 0.6);
+}
+
+.sweeper-sonar-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sweeper-cell--defused {
+  background: rgba(34, 197, 94, 0.25);
+  border-color: #4ade80;
+}
+
+.sweeper-cell--ore {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: #38bdf8;
+}
+
+.sweeper-cell--energy {
+  background: rgba(250, 204, 21, 0.2);
+  border-color: #facc15;
+}
+
+.sweeper-cell-tag {
+  font-size: 9px;
+  margin-left: 1px;
+}
+
+.sweeper-tip {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #94a3b8;
+  text-align: center;
 }
 </style>
