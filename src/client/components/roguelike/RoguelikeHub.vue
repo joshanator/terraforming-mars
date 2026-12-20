@@ -790,17 +790,18 @@ export default defineComponent({
         this.showNotice(`Failed to ${action} card.`);
       }
     },
-    async startRun(payload?: string | {seed?: string; debugEvents?: boolean}): Promise<void> {
+    async startRun(payload?: string | {seed?: string; debugEvents?: boolean; protocols?: string[]}): Promise<void> {
       if (!this.selectedProfile) {
         return;
       }
       const seed = typeof payload === 'string' ? payload : payload?.seed;
       const debugEvents = typeof payload === 'object' && payload !== null ? Boolean(payload.debugEvents) : false;
+      const protocols = typeof payload === 'object' && payload !== null && Array.isArray(payload.protocols) ? payload.protocols : [];
       try {
         const res = await roguelikeFetch('/api/roguelike/start', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({profileId: this.selectedProfile.id, seed, debugEvents}),
+          body: JSON.stringify({profileId: this.selectedProfile.id, seed, debugEvents, protocols}),
         });
         if (res.ok) {
           const {url} = await res.json();

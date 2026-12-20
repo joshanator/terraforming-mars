@@ -65,6 +65,10 @@ export interface RoguelikePlayerData {
   runLuckBonus?: number;
   /** Played free/single-choice ActionCards toggled to auto-trigger at turn start */
   autoActionCards?: CardName[];
+  /** Active opt-in Mission Protocols for this run */
+  activeProtocols?: import('./RunProtocols').RunProtocolId[];
+  /** Number of project cards played during the current generation (used by Mythic Singularity Prism) */
+  cardsPlayedThisGen?: number;
 }
 
 /** Summary record of a completed roguelike run stored in profile.runHistory */

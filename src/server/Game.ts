@@ -94,7 +94,13 @@ import {newProjectCard} from './createCard';
 import {generateGameName} from './GameName';
 import {XPCalculator} from './roguelike/XPCalculator';
 import {applyRoguelikeStartingBonuses, drawRoguelikeInitialCards, getRoguelikeCardDealCount, getRoguelikeCorporationCount, getRoguelikePreludeConfig, getRoguelikeLastGeneration, getBannedCards, getUnlockedCustomCards} from './roguelike/RoguelikeGameSetup';
-import {maybeQueueSupplyDrop, maybeTriggerRandomEvent, queueInitialContractDraft} from './roguelike/RunModifiers';
+import {
+  maybeQueueSupplyDrop,
+  maybeTriggerRandomEvent,
+  onRoguelikeGenerationStart,
+  onRoguelikeTilePlaced,
+  queueInitialContractDraft,
+} from './roguelike/RunModifiers';
 import {runAutoActionCardsAtTurnStart} from './roguelike/AutoActionCards';
 import {ROGUELIKE_WIN_TR} from '../common/roguelike/constants';
 import {RunXPSummary} from '../common/roguelike/XPReward';
@@ -1146,6 +1152,7 @@ export class Game implements IGame, Logger {
   }
 
   public playerIsFinishedWithResearchPhase(player: IPlayer): void {
+    onRoguelikeGenerationStart(this);
     maybeQueueSupplyDrop(this);
     maybeTriggerRandomEvent(this);
     this.deferredActions.runAllFor(player, () => {
@@ -1482,6 +1489,7 @@ export class Game implements IGame, Logger {
     if (this.phase !== Phase.SOLAR) {
       this.grantPlacementBonuses(player, space, coveringExistingTile);
       this.grantTilePlacementBonuses(player, space, arcadianCommunityBonus);
+      onRoguelikeTilePlaced(player);
 
       AresHandler.ifAres(this, (aresData) => {
         AresHandler.maybeIncrementMilestones(aresData, player, space, hazardSeverity(initialTileType));

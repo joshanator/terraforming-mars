@@ -8,6 +8,7 @@ export * from './constants';
 export * from './Leveling';
 export * from './Profile';
 export * from './RunEvents';
+export * from './RunProtocols';
 export * from './UpgradeNode';
 export * from './UpgradeTreeDisplay';
 export * from './UpgradeTreeState';

@@ -64,6 +64,8 @@ export type RoguelikeBonusesModel = {
   contractChoicesPerPick?: number;
   autoActionEligibleCards?: CardName[];
   autoActionCards?: CardName[];
+  activeProtocols?: ReadonlyArray<import('../roguelike/RunProtocols').RunProtocolId>;
+  protocolHeat?: number;
 };
 
 // Per-card roguelike progression info, keyed by card name. Used to render

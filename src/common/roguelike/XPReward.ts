@@ -3,6 +3,7 @@ import {ASCENSION_TREE, AscensionNodeId} from './AscensionTree';
 import {getHighestAscensionRecordXPMultiplier} from './AscensionPoints';
 import {UPGRADE_TREE, UpgradeBonusType, UpgradeNodeId} from './UpgradeNode';
 import {UpgradeXPEffects} from './UpgradeTreeState';
+import {computeProtocolEffects, getRunProtocol, RunProtocolId} from './RunProtocols';
 
 /**
  * XP reward calculation for post-game progression.
@@ -36,6 +37,8 @@ export interface XPMultiplierContext {
   upgradeNodes: ReadonlyArray<UpgradeNodeId>;
   /** Banked best ascension-point haul from a single ascend. */
   highestAscensionPointsRecord?: number;
+  /** Active opt-in Mission Protocols for this run. */
+  activeProtocols?: ReadonlyArray<RunProtocolId>;
 }
 
 /** Breakdown of XP earned from a single run */
@@ -315,6 +318,23 @@ export function buildXPMultiplierBreakdown(
     });
   }
 
+  const protocolEffects = computeProtocolEffects(multiplierContext.activeProtocols);
+  if (protocolEffects.activeProtocols.length > 0 && protocolEffects.xpMultiplier > 1) {
+    const components: XPMultiplierComponent[] = [];
+    for (const id of protocolEffects.activeProtocols) {
+      const def = getRunProtocol(id);
+      if (def) {
+        components.push({label: `${def.icon} ${def.name}`, additiveValue: def.xpBonus});
+      }
+    }
+    groups.push({
+      label: `Mission Protocols (Heat ${protocolEffects.totalHeat})`,
+      multiplier: protocolEffects.xpMultiplier,
+      components,
+      appliesToSubtotal: false,
+    });
+  }
+
   if (aborted) {
     groups.push({
       label: 'Abort penalty',
@@ -371,11 +391,12 @@ export function calculateXPReward(
   const subtotal = Math.floor(baseXP * winMultiplier * winStreakMultiplier);
   const abortPenaltyMultiplier = aborted ? XP_CONSTANTS.ABORT_XP_MULTIPLIER : 1;
   const upgradeMultiplier = upgradeXP.xpMultiplier;
+  const protocolMultiplier = computeProtocolEffects(multiplierContext.activeProtocols).xpMultiplier;
   const ascensionRecordMultiplier = getHighestAscensionRecordXPMultiplier(
     multiplierContext.highestAscensionPointsRecord ?? 0,
   );
   const total = Math.floor(
-    subtotal * ascensionMultiplier * ascensionRecordMultiplier * upgradeMultiplier * abortPenaltyMultiplier,
+    subtotal * ascensionMultiplier * ascensionRecordMultiplier * upgradeMultiplier * protocolMultiplier * abortPenaltyMultiplier,
   );
 
   return {

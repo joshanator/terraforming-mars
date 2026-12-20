@@ -1,0 +1,239 @@
+import {expect} from 'chai';
+import {
+  computeProtocolEffects,
+  sanitizeProtocolIds,
+} from '../../src/common/roguelike/RunProtocols';
+import {calculateXPReward} from '../../src/common/roguelike/XPReward';
+import {getRelicRerollCost, getRunRelic} from '../../src/common/roguelike/RunRelics';
+import {
+  applyRunRelic,
+  getPlayerTotalLuck,
+  onRoguelikeCardPlayed,
+  onRoguelikeGenerationStart,
+  onRoguelikeTilePlaced,
+  queueRelicDraft,
+  rerollPendingRelicDraft,
+} from '../../src/server/roguelike/RunModifiers';
+import {
+  buildRoguelikeGameOptions,
+  getRoguelikeCorporationCount,
+  getRoguelikeLastGeneration,
+} from '../../src/server/roguelike/RoguelikeGameSetup';
+import {ProfileManager} from '../../src/server/roguelike/ProfileManager';
+import {testGame} from '../TestGame';
+import {Resource} from '../../src/common/Resource';
+import {CardName} from '../../src/common/cards/CardName';
+import {newProjectCard} from '../../src/server/createCard';
+import {BoardName} from '../../src/common/boards/BoardName';
+
+describe('Roguelike Depth Mechanics: Mission Protocols, Synergy & Pact Relics, and Draft Rerolls', () => {
+  it('computes Mission Protocol Heat, Luck, and XP multiplier and applies them to game setup & XP rewards', () => {
+    expect(sanitizeProtocolIds(['protocol_austerity', 'invalid_id', 'protocol_austerity'])).to.deep.equal([
+      'protocol_austerity',
+    ]);
+
+    const fx = computeProtocolEffects([
+      'protocol_austerity',
+      'protocol_compressed_orbit',
+      'protocol_solar_storm',
+    ]);
+    expect(fx.totalHeat).to.equal(5);
+    expect(fx.xpMultiplier).to.be.closeTo(1.75, 1e-6);
+    expect(fx.luckBonus).to.equal(23);
+    expect(fx.startingMCDelta).to.equal(-6);
+    expect(fx.generationDelta).to.equal(-1);
+    expect(fx.cardCostIncrease).to.equal(1);
+
+    const pm = ProfileManager.getInstance();
+    const profile = pm.createProfile('ProtocolPilot');
+    try {
+      const baseOpts = buildRoguelikeGameOptions(profile.id, BoardName.THARSIS);
+      const hotOpts = buildRoguelikeGameOptions(profile.id, BoardName.THARSIS, [
+        'protocol_compressed_orbit',
+        'protocol_ironman_draft',
+        'protocol_thin_atmosphere',
+      ]);
+      expect(baseOpts).to.not.be.undefined;
+      expect(hotOpts).to.not.be.undefined;
+      if (baseOpts && hotOpts) {
+        expect(getRoguelikeLastGeneration(hotOpts)).to.equal(getRoguelikeLastGeneration(baseOpts) - 1);
+        expect(getRoguelikeCorporationCount(hotOpts)).to.equal(Math.max(1, getRoguelikeCorporationCount(baseOpts) - 1));
+      }
+
+      const [game, player] = testGame(1, {
+        roguelikeProfileId: profile.id,
+        roguelikeProtocols: ['protocol_austerity', 'protocol_compressed_orbit'],
+        soloTR: true,
+      });
+      // Protocol Luck (+5 + +10 = +15) is reflected in getPlayerTotalLuck
+      expect(getPlayerTotalLuck(game, player)).to.be.at.least(15);
+
+      const baseStats = {
+        finalVP: 50,
+        startingVP: 8,
+        cardsPlayed: 14,
+        tilesPlaced: 5,
+        temperatureMaxed: false,
+        oxygenMaxed: false,
+        oceansMaxed: false,
+        venusMaxed: false,
+        won: true,
+        winStreak: 1,
+        cardsPlayedList: [],
+      };
+      const normalXP = calculateXPReward(baseStats, 1);
+      const protocolXP = calculateXPReward(baseStats, 1, false, undefined, {
+        ascensionNodes: [],
+        upgradeNodes: [],
+        activeProtocols: ['protocol_austerity', 'protocol_compressed_orbit'],
+      });
+      expect(protocolXP.total).to.equal(Math.floor(normalXP.subtotal * 1.5));
+      expect(protocolXP.multiplierBreakdown.groups.some((g) => g.label.includes('Mission Protocols'))).to.be.true;
+    } finally {
+      pm.deleteProfile(profile.id);
+    }
+  });
+
+  it('triggers passive Synergy Relics on card play, tile placement, and generation start', () => {
+    const pm = ProfileManager.getInstance();
+    const profile = pm.createProfile('SynergyPilot');
+    try {
+      const [game, player] = testGame(1, {roguelikeProfileId: profile.id, soloTR: true});
+      if (!player.roguelikeData) {
+        throw new Error('Expected roguelikeData');
+      }
+
+      const synIds = [
+        'relic_syn_orbital_reclaimer',
+        'relic_syn_quantum_compiler',
+        'relic_syn_kinetic_capacitor',
+        'relic_syn_geothermal_dynamo',
+        'relic_syn_prismatic_conduit',
+        'relic_syn_chronos_overdrive',
+        'relic_syn_singularity_prism',
+      ] as const;
+      for (const id of synIds) {
+        const def = getRunRelic(id);
+        expect(def?.isTriggered).to.be.true;
+        if (def) {
+          applyRunRelic(player, def);
+        }
+      }
+
+      // Generation start: Chronos Overdrive grants +1 TR & +5 M€
+      const tr0 = player.terraformRating;
+      const mc0 = player.megaCredits;
+      onRoguelikeGenerationStart(game);
+      expect(player.terraformRating).to.equal(tr0 + 1);
+      expect(player.megaCredits).to.equal(mc0 + 5);
+
+      // Tile placement: Geothermal Dynamo grants +4 M€
+      const mcBeforeTile = player.megaCredits;
+      onRoguelikeTilePlaced(player);
+      expect(player.megaCredits).to.equal(mcBeforeTile + 4);
+
+      // Space + Science + Event card triggers Orbital Reclaimer (+1 Ti), Quantum Compiler (+4 M€),
+      // Kinetic Capacitor (+3 M€, +2 Heat), Prismatic Conduit (Draw 1), and Singularity Prism (+3 M€, +1 Heat)
+      const spaceEvent = newProjectCard(CardName.INTERSTELLAR_COLONY_SHIP); // Event, Space, Earth (2+ tags)
+      expect(spaceEvent).to.not.be.undefined;
+      if (spaceEvent) {
+        const tiBefore = player.titanium;
+        const mcBefore = player.megaCredits;
+        const heatBefore = player.heat;
+        const handBefore = player.cardsInHand.length;
+        onRoguelikeCardPlayed(player, spaceEvent);
+        expect(player.titanium).to.equal(tiBefore + 1);
+        expect(player.megaCredits).to.equal(mcBefore + 6); // +3 Kinetic +3 Singularity
+        expect(player.heat).to.equal(heatBefore + 3); // +2 Kinetic +1 Singularity
+        expect(player.cardsInHand.length).to.equal(handBefore + 1); // Prismatic Conduit draw
+      }
+
+      // Singularity Prism triggers +1 TR on the 4th card played in the generation
+      const filler = newProjectCard(CardName.MICRO_MILLS);
+      expect(filler).to.not.be.undefined;
+      if (filler) {
+        const trBeforeBurst = player.terraformRating;
+        onRoguelikeCardPlayed(player, filler); // 2nd
+        onRoguelikeCardPlayed(player, filler); // 3rd
+        expect(player.terraformRating).to.equal(trBeforeBurst);
+        onRoguelikeCardPlayed(player, filler); // 4th -> +1 TR!
+        expect(player.terraformRating).to.equal(trBeforeBurst + 1);
+      }
+    } finally {
+      pm.deleteProfile(profile.id);
+    }
+  });
+
+  it('applies High-Stakes Pact Relics with both upsides and real trade-offs', () => {
+    const pm = ProfileManager.getInstance();
+    const profile = pm.createProfile('PactPilot');
+    try {
+      const [, player] = testGame(1, {roguelikeProfileId: profile.id, soloTR: true});
+      player.stock.add(Resource.MEGACREDITS, 20);
+      const mcBefore = player.megaCredits;
+      const mcProdBefore = player.production.megacredits;
+      const obsidian = getRunRelic('relic_pact_obsidian_core');
+      expect(obsidian?.isPact).to.be.true;
+      if (obsidian) {
+        applyRunRelic(player, obsidian);
+      }
+      expect(player.production.megacredits).to.equal(mcProdBefore + 4);
+      expect(player.megaCredits).to.equal(mcBefore - 10);
+
+      const trBefore = player.terraformRating;
+      const blood = getRunRelic('relic_pact_blood_reactor');
+      if (blood) {
+        applyRunRelic(player, blood);
+      }
+      expect(player.terraformRating).to.equal(trBefore - 2);
+      expect(player.production.heat).to.be.at.least(5);
+
+      const costBefore = player.roguelikeData?.cardCostIncrease ?? 0;
+      const voidEngine = getRunRelic('relic_pact_void_engine');
+      if (voidEngine) {
+        applyRunRelic(player, voidEngine);
+      }
+      expect(player.roguelikeData?.cardCostIncrease).to.equal(costBefore + 1);
+    } finally {
+      pm.deleteProfile(profile.id);
+    }
+  });
+
+  it('supports Balatro-style M€ Relic Draft rerolls with escalating cost', () => {
+    expect(getRelicRerollCost(0)).to.equal(6);
+    expect(getRelicRerollCost(1)).to.equal(10);
+    expect(getRelicRerollCost(2)).to.equal(14);
+
+    const pm = ProfileManager.getInstance();
+    const profile = pm.createProfile('RerollPilot');
+    try {
+      const [game, player] = testGame(1, {roguelikeProfileId: profile.id, soloTR: true});
+      const draft = queueRelicDraft(game, 'supply_drop');
+      expect(draft).to.not.be.undefined;
+      if (!draft) {
+        return;
+      }
+      expect(draft.rerollCost).to.equal(6);
+
+      // Fails with insufficient M€
+      player.stock.deduct(Resource.MEGACREDITS, player.megaCredits);
+      const brokeRes = rerollPendingRelicDraft(game, player, draft.id);
+      expect('error' in brokeRes).to.be.true;
+
+      // Succeeds with M€, deducts 6 M€, escalates next reroll to 10 M€, and refreshes choices
+      player.stock.add(Resource.MEGACREDITS, 20);
+      const firstChoices = [...draft.choices];
+      const okRes = rerollPendingRelicDraft(game, player, draft.id);
+      expect('error' in okRes).to.be.false;
+      if (!('error' in okRes)) {
+        expect(okRes.costPaid).to.equal(6);
+        expect(player.megaCredits).to.equal(14);
+        expect(okRes.draft.rerollCount).to.equal(1);
+        expect(okRes.draft.rerollCost).to.equal(10);
+        expect(okRes.draft.choices.every((c) => !firstChoices.includes(c))).to.be.true;
+      }
+    } finally {
+      pm.deleteProfile(profile.id);
+    }
+  });
+});

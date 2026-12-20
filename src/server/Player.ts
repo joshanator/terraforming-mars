@@ -81,6 +81,7 @@ import {PlayedCards} from './cards/PlayedCards';
 import {From} from './logs/From';
 import {SelectStandardProjectToPlay} from './inputs/SelectStandardProjectToPlay';
 import {ProfileManager} from './roguelike/ProfileManager';
+import {onRoguelikeCardPlayed} from './roguelike/RunModifiers';
 import {RoguelikePlayerData} from '../common/roguelike/Profile';
 import {Turmoil} from './turmoil/Turmoil';
 import {stringToBoolean} from './database/utils';
@@ -1003,6 +1004,7 @@ export class Player implements IPlayer {
     }
 
     PathfindersExpansion.onCardPlayed(this, card);
+    onRoguelikeCardPlayed(this, card);
   }
 
   private getPlayCeoOPGAction(): PlayerInput | undefined {

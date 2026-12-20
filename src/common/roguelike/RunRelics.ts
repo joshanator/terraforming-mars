@@ -47,9 +47,20 @@ export type RunRelicId =
   | 'relic_akashic_archive'
   | 'relic_bp_chrono_erasure'
   | 'relic_bp_world_engine'
-  | 'relic_bp_omega_core';
+  | 'relic_bp_omega_core'
+  | 'relic_syn_orbital_reclaimer'
+  | 'relic_syn_mycelial_symbiont'
+  | 'relic_syn_quantum_compiler'
+  | 'relic_syn_kinetic_capacitor'
+  | 'relic_syn_geothermal_dynamo'
+  | 'relic_syn_prismatic_conduit'
+  | 'relic_syn_chronos_overdrive'
+  | 'relic_syn_singularity_prism'
+  | 'relic_pact_obsidian_core'
+  | 'relic_pact_blood_reactor'
+  | 'relic_pact_void_engine';
 
-export type RelicCategory = 'terraforming' | 'economy' | 'bio_energy' | 'science' | 'luck' | 'blueprint';
+export type RelicCategory = 'terraforming' | 'economy' | 'bio_energy' | 'science' | 'luck' | 'blueprint' | 'synergy' | 'pact';
 
 export const RelicRarity = {
   COMMON: 'common',
@@ -92,15 +103,28 @@ export interface RunRelicDef {
   luckBonus?: number;
   /** Optional custom card added immediately to hand & unlocked in deck for the entire Ascension */
   unlockedCardName?: CardName;
+  /** True for ongoing passive/triggered relics (Balatro Joker / StS Relic style) */
+  isTriggered?: boolean;
+  /** True for high-risk/high-reward Pact relics with a real trade-off */
+  isPact?: boolean;
 }
 
-/** Pending 1-of-3 relic draft presented in the visual RelicDraftModal. */
+/** Pending relic draft presented in the visual RelicDraftModal. */
 export interface PendingRelicDraft {
   id: string;
   source: 'supply_drop' | 'mars_defense' | 'debug';
   generation: number;
   luck: number;
   choices: RunRelicId[];
+  /** Number of Balatro-style M€ rerolls already used on this draft */
+  rerollCount?: number;
+  /** Current M€ cost to reroll this draft */
+  rerollCost?: number;
+}
+
+/** Compute M€ cost for the next Balatro-style Relic Draft reroll (6, 10, 14, ...). */
+export function getRelicRerollCost(rerollCount: number = 0): number {
+  return 6 + Math.max(0, Math.floor(rerollCount)) * 4;
 }
 
 /** Base number of Orbital Supply Drops per run before upgrades/ascensions. */
@@ -504,6 +528,118 @@ export const RUN_RELICS: ReadonlyArray<RunRelicDef> = [
     flavor: '16 M€ · +3 M€/+1 Ti prod, Draw 2 · Free Action: Draw 1, +5 M€, +1 TR · 2 VP',
     icon: 'blueprint',
     unlockedCardName: CardName.OMEGA_RECURSION_CORE,
+  },
+  // ── TRIGGERED SYNERGY RELICS (Ongoing Build-Around Engines) ──
+  {
+    id: 'relic_syn_orbital_reclaimer',
+    name: 'Orbital Reclaimer',
+    category: 'synergy',
+    rarity: RelicRarity.UNCOMMON,
+    description: 'PASSIVE: Whenever you play a Space tag, gain +1 Titanium.',
+    flavor: 'Every launch stage is recovered, smelted, and forged back into deep-space hulls.',
+    icon: 'asteroid',
+    isTriggered: true,
+  },
+  {
+    id: 'relic_syn_mycelial_symbiont',
+    name: 'Mycelial Symbiont',
+    category: 'synergy',
+    rarity: RelicRarity.UNCOMMON,
+    description: 'PASSIVE: Whenever you play a Plant or Microbe tag, gain +2 Plants.',
+    flavor: 'Underground fungal networks link every dome into one self-multiplying biosphere.',
+    icon: 'bio',
+    isTriggered: true,
+  },
+  {
+    id: 'relic_syn_quantum_compiler',
+    name: 'Quantum Compiler',
+    category: 'synergy',
+    rarity: RelicRarity.RARE,
+    description: 'PASSIVE: Whenever you play a Science tag, gain +4 M€.',
+    flavor: 'Patent royalties stream back to Mars before the ink dries on each discovery.',
+    icon: 'science',
+    isTriggered: true,
+  },
+  {
+    id: 'relic_syn_kinetic_capacitor',
+    name: 'Kinetic Capacitor',
+    category: 'synergy',
+    rarity: RelicRarity.RARE,
+    description: 'PASSIVE: Whenever you play an Event card, gain +3 M€ & +2 Heat.',
+    flavor: 'Captures the thermal and financial shockwaves of every one-shot operation.',
+    icon: 'energy',
+    isTriggered: true,
+  },
+  {
+    id: 'relic_syn_geothermal_dynamo',
+    name: 'Geothermal Dynamo',
+    category: 'synergy',
+    rarity: RelicRarity.RARE,
+    description: 'PASSIVE: Whenever you place any tile on Mars, gain +4 M€.',
+    flavor: 'Every foundation drilled into Martian bedrock taps pressurized thermal pockets.',
+    icon: 'drill',
+    isTriggered: true,
+  },
+  {
+    id: 'relic_syn_prismatic_conduit',
+    name: 'Prismatic Conduit',
+    category: 'synergy',
+    rarity: RelicRarity.EPIC,
+    description: 'PASSIVE: Whenever you play a card with 2+ tags, draw 1 card.',
+    flavor: 'Cross-disciplinary breakthroughs cascade directly into the next prototype.',
+    icon: 'science',
+    isTriggered: true,
+  },
+  {
+    id: 'relic_syn_chronos_overdrive',
+    name: 'Chronos Overdrive',
+    category: 'synergy',
+    rarity: RelicRarity.LEGENDARY,
+    description: 'PASSIVE: At the start of every Generation, gain +1 TR & +5 M€.',
+    flavor: 'Relativistic time-dilation chambers compress decades of terraforming into seasons.',
+    icon: 'monolith',
+    isTriggered: true,
+  },
+  {
+    id: 'relic_syn_singularity_prism',
+    name: 'Singularity Prism',
+    category: 'synergy',
+    rarity: RelicRarity.MYTHIC,
+    description: 'PASSIVE: Every project card gives +3 M€ & +1 Heat; every 4th card per gen grants +1 TR!',
+    flavor: 'Bends causality so every single card you play accelerates the entire planet.',
+    icon: 'monolith',
+    isTriggered: true,
+  },
+  // ── HIGH-STAKES PACT RELICS (Power at a Real Cost) ──
+  {
+    id: 'relic_pact_obsidian_core',
+    name: 'Obsidian Core Pact',
+    category: 'pact',
+    rarity: RelicRarity.RARE,
+    description: '+4 M€ prod, +2 Titanium prod & +1 TR — PACT: Lose 10 M€ now.',
+    flavor: 'Drain your treasury today to own the Martian supply chain tomorrow.',
+    icon: 'drill',
+    isPact: true,
+  },
+  {
+    id: 'relic_pact_blood_reactor',
+    name: 'Blood-Heat Pact',
+    category: 'pact',
+    rarity: RelicRarity.EPIC,
+    description: '+5 Heat prod & +3 Plant prod — PACT: Lose 2 TR immediately.',
+    flavor: 'Unregulated terraforming reactors anger the World Government, but Mars will bloom.',
+    icon: 'energy',
+    isPact: true,
+  },
+  {
+    id: 'relic_pact_void_engine',
+    name: 'Void Engine Pact',
+    category: 'pact',
+    rarity: RelicRarity.LEGENDARY,
+    description: 'Draw 5 cards & +18 M€ — PACT: All cards cost +1 M€ for this run.',
+    flavor: 'Flood your hand with dark-matter blueprints, if you can afford the toll.',
+    icon: 'monolith',
+    isPact: true,
   },
 ];
 

@@ -55,6 +55,7 @@ export class XPCalculator {
       ascensionNodes: profile.ascensionTree?.unlockedNodes ?? [],
       upgradeNodes: profile.upgradeTree.unlockedNodes,
       highestAscensionPointsRecord: profile.highestAscensionPointsRecord ?? 0,
+      activeProtocols: game.gameOptions.roguelikeProtocols ?? player.roguelikeData?.activeProtocols ?? [],
     };
     const summary = calculateRunXPSummary(stats, ascensionMultiplier, aborted, upgradeXP, multiplierContext);
 

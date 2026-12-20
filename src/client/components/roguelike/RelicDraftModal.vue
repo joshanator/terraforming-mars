@@ -193,6 +193,19 @@
         </button>
       </div>
 
+      <div class="relic-draft-footer">
+        <button
+          type="button"
+          class="relic-reroll-btn"
+          :disabled="submitting || rerolling || playerMc < rerollCost"
+          :title="playerMc < rerollCost ? `Need ${rerollCost} M€ to reroll (you have ${playerMc} M€)` : `Spend ${rerollCost} M€ to roll fresh relics`"
+          @click="rerollDraft"
+        >
+          🎲 {{ rerolling ? 'REROLLING...' : `REROLL RELICS (${rerollCost} M€)` }}
+        </button>
+        <span class="relic-reroll-bank">Your Treasury: <strong>{{ playerMc }} M€</strong></span>
+      </div>
+
       <div v-if="errorMessage" class="relic-draft-error">{{ errorMessage }}</div>
     </div>
   </div>
@@ -208,6 +221,7 @@ import {
   RunRelicDef,
   RunRelicId,
   getRelicRarityWeights,
+  getRelicRerollCost,
   getRunRelic,
 } from '@/common/roguelike/RunRelics';
 import {paths} from '@/common/app/paths';
@@ -223,11 +237,16 @@ export default defineComponent({
       type: String,
       required: true,
     },
+    playerMc: {
+      type: Number,
+      default: 0,
+    },
   },
-  emits: ['claimed'],
+  emits: ['claimed', 'rerolled'],
   data() {
     return {
       submitting: false,
+      rerolling: false,
       claimingId: '' as string,
       errorMessage: '',
     };
@@ -240,6 +259,9 @@ export default defineComponent({
     },
     rarityOdds(): Record<RelicRarity, number> {
       return getRelicRarityWeights(this.draft.luck);
+    },
+    rerollCost(): number {
+      return this.draft.rerollCost ?? getRelicRerollCost(this.draft.rerollCount ?? 0);
     },
     sourceBanner(): string {
       if (this.draft.source === 'mars_defense') {
@@ -269,10 +291,41 @@ export default defineComponent({
         return 'Luck';
       case 'blueprint':
         return 'Ascension Card';
+      case 'synergy':
+        return '⚡ Passive Synergy';
+      case 'pact':
+        return '🔥 Pact Deal';
+      }
+    },
+    async rerollDraft() {
+      if (this.submitting || this.rerolling || this.playerMc < this.rerollCost) {
+        return;
+      }
+      this.rerolling = true;
+      this.errorMessage = '';
+      try {
+        const res = await fetch(`/${paths.API_ROGUELIKE_RELIC_REROLL}`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            playerId: this.playerId,
+            draftId: this.draft.id,
+          }),
+        });
+        const data = await res.json() as {ok?: boolean; error?: string};
+        if (!res.ok || !data.ok) {
+          this.errorMessage = data.error ?? 'Failed to reroll relics.';
+          return;
+        }
+        this.$emit('rerolled');
+      } catch {
+        this.errorMessage = 'Network error rerolling relics. Please retry.';
+      } finally {
+        this.rerolling = false;
       }
     },
     async claimRelic(relicId: RunRelicId) {
-      if (this.submitting) {
+      if (this.submitting || this.rerolling) {
         return;
       }
       this.submitting = true;
@@ -646,6 +699,47 @@ export default defineComponent({
   letter-spacing: 0.08em;
   background: linear-gradient(180deg, #f4a460 0%, #d46a2c 100%);
   color: #160c05;
+}
+
+.relic-draft-footer {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.relic-reroll-btn {
+  padding: 10px 20px;
+  border-radius: 10px;
+  border: 1.5px solid #38bdf8;
+  background: linear-gradient(180deg, rgba(14, 116, 144, 0.45) 0%, rgba(15, 23, 42, 0.9) 100%);
+  color: #e0f2fe;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
+}
+
+.relic-reroll-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(56, 189, 248, 0.35);
+}
+
+.relic-reroll-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.relic-reroll-bank {
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.relic-reroll-bank strong {
+  color: #fde68a;
 }
 
 .relic-draft-error {

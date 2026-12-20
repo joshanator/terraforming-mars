@@ -31,6 +31,7 @@ import {RoguelikeBonusesModel, RoguelikeCardInfoModel} from '../../common/models
 import {getRoguelikeSettings, getMasteredCards, getRoguelikeLastGeneration} from '../roguelike/RoguelikeGameSetup';
 import {ProfileManager} from '../roguelike/ProfileManager';
 import {getRunRelic} from '../../common/roguelike/RunRelics';
+import {computeProtocolEffects} from '../../common/roguelike/RunProtocols';
 import {ROGUELIKE_WIN_TR} from '../../common/roguelike/constants';
 import {computeEffectiveEventChance, computeEffectiveEventRewardMultiplier} from '../../common/roguelike/RunEvents';
 import {
@@ -162,11 +163,13 @@ export class Server {
     if (!profileId) {
       return undefined;
     }
-    const settings = getRoguelikeSettings(profileId);
+    const player = game.players[0];
+    const activeProtocols = game.gameOptions.roguelikeProtocols ?? player?.roguelikeData?.activeProtocols;
+    const settings = getRoguelikeSettings(profileId, activeProtocols);
     if (!settings) {
       return undefined;
     }
-    const player = game.players[0];
+    const protocolEffects = computeProtocolEffects(activeProtocols);
     const chosenRelics = (player?.roguelikeData?.chosenRelics ?? [])
       .map((id) => getRunRelic(id))
       .filter((r): r is NonNullable<typeof r> => r !== undefined)
@@ -194,11 +197,12 @@ export class Server {
       netCardDrawBonus: settings.netCardDrawBonus,
       preludeSlots: settings.preludeSlots,
       corporationChoices: settings.corporationChoices,
-      cardCostIncrease: settings.cardCostIncrease,
+      cardCostIncrease: player?.roguelikeData?.cardCostIncrease ?? settings.cardCostIncrease,
       totalGenerations: getRoguelikeLastGeneration(game.gameOptions),
       xpMultiplier: settings.ascension.xpMultiplier *
         settings.ascension.highestAscensionRecordXPMultiplier *
-        settings.upgradeBonuses.xpMultiplier,
+        settings.upgradeBonuses.xpMultiplier *
+        protocolEffects.xpMultiplier,
       startingUpgradePoints: settings.startingUpgradePoints,
       masteredCount: getMasteredCards(profileId).size,
       winTRTarget: ROGUELIKE_WIN_TR,
@@ -209,13 +213,13 @@ export class Server {
       pendingRelicDraft: player?.roguelikeData?.pendingRelicDraft,
       pendingContractDraft: player?.roguelikeData?.pendingContractDraft,
       eventChance: computeEffectiveEventChance(
-        settings.upgradeBonuses.eventChanceBonus,
+        settings.upgradeBonuses.eventChanceBonus + protocolEffects.eventChanceBonus,
         settings.ascension.effects.eventChanceBonus,
         Boolean(player?.roguelikeData?.debugEvents),
         player ? getPlayerTotalLuck(game, player) : 0,
       ),
       eventRewardMultiplier: computeEffectiveEventRewardMultiplier(
-        settings.upgradeBonuses.eventRewardBonus,
+        settings.upgradeBonuses.eventRewardBonus + protocolEffects.eventRewardBonus,
         settings.ascension.effects.eventRewardBonus,
       ),
       completedEventsCount: player?.roguelikeData?.completedEvents?.length ?? 0,
@@ -226,6 +230,8 @@ export class Server {
       contractChoicesPerPick: getPlayerContractChoices(game),
       autoActionEligibleCards: player ? getAutoActEligibleCards(player) : undefined,
       autoActionCards: player?.roguelikeData?.autoActionCards,
+      activeProtocols: protocolEffects.activeProtocols.length > 0 ? protocolEffects.activeProtocols : undefined,
+      protocolHeat: protocolEffects.totalHeat > 0 ? protocolEffects.totalHeat : undefined,
     };
   }
 

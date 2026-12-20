@@ -136,7 +136,9 @@
       v-if="game.roguelikeBonuses && game.roguelikeBonuses.pendingRelicDraft && !game.roguelikeBonuses.pendingEvent && game.phase !== 'end'"
       :draft="game.roguelikeBonuses.pendingRelicDraft"
       :player-id="playerView.id"
+      :player-mc="playerView.thisPlayer.megacredits"
       @claimed="onRandomEventResolved"
+      @rerolled="onRandomEventResolved"
     />
 
     <ContractDraftModal

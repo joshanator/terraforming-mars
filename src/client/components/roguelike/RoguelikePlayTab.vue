@@ -32,8 +32,8 @@
       <button
         type="button"
         class="roguelike-play__start"
-        @click="$emit('start', {seed: runSeed.trim() || undefined, debugEvents})">
-        Start Roguelike Run
+        @click="$emit('start', {seed: runSeed.trim() || undefined, debugEvents, protocols: selectedProtocols})">
+        {{ protocolEffects.totalHeat > 0 ? `Start Run (🔥 Heat ${protocolEffects.totalHeat})` : 'Start Roguelike Run' }}
       </button>
     </div>
 
@@ -43,11 +43,46 @@
 
     <template v-else>
       <section class="roguelike-play__section">
+        <div class="roguelike-play__protocols-header">
+          <h4 class="roguelike-play__section-title">
+            🔥 Mission Protocols (Optional Risk / Reward)
+          </h4>
+          <div class="roguelike-play__protocols-summary">
+            <span v-if="protocolEffects.totalHeat > 0" class="roguelike-play__heat-badge">
+              🔥 Heat {{ protocolEffects.totalHeat }} · ×{{ protocolEffects.xpMultiplier.toFixed(2) }} XP · +{{ protocolEffects.luckBonus }} 🍀 Luck
+            </span>
+            <span v-else class="roguelike-play__heat-hint">
+              Toggle challenges to boost XP &amp; Luck for rarer drops
+            </span>
+          </div>
+        </div>
+        <div class="roguelike-play__protocols-grid">
+          <button
+            v-for="p in allProtocols"
+            :key="p.id"
+            type="button"
+            class="roguelike-play__protocol-card"
+            :class="{'roguelike-play__protocol-card--active': isProtocolActive(p.id)}"
+            @click="toggleProtocol(p.id)"
+          >
+            <div class="roguelike-play__protocol-top">
+              <span class="roguelike-play__protocol-name">{{ p.icon }} {{ p.name }}</span>
+              <span class="roguelike-play__protocol-heat">Heat {{ p.heat }}</span>
+            </div>
+            <div class="roguelike-play__protocol-constraint">{{ p.constraint }}</div>
+            <div class="roguelike-play__protocol-reward">
+              +{{ Math.round(p.xpBonus * 100) }}% XP · +{{ p.luckBonus }} 🍀 Luck
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <section class="roguelike-play__section">
         <h4 class="roguelike-play__section-title">Run Overview</h4>
         <div class="roguelike-play__grid">
           <div class="roguelike-play__highlight">
             <span class="roguelike-play__highlight-label">Game length</span>
-            <strong>{{ settings.totalGenerations }} generations</strong>
+            <strong>{{ effectiveGenerations }} generations</strong>
           </div>
           <div class="roguelike-play__highlight">
             <span class="roguelike-play__highlight-label">Victory goals</span>
@@ -70,7 +105,7 @@
             <strong>🍀 {{ totalLuck }}</strong>
           </div>
           <div v-if="xpMultiplier > 1" :style="bonusStyle(1)">
-            XP multiplier: x{{ xpMultiplier.toFixed(1) }}
+            XP multiplier: x{{ xpMultiplier.toFixed(2) }}
           </div>
           <div v-if="enabledExpansions.length > 0" :style="bonusStyle(1)">
             Expansions: {{ enabledExpansions.join(', ') }}
@@ -217,6 +252,12 @@ import {
   MAX_CONTRACT_CHOICES,
   MAX_CONTRACT_SLOTS,
 } from '@/common/roguelike/RunContracts';
+import {
+  ALL_RUN_PROTOCOLS,
+  ComputedProtocolEffects,
+  RunProtocolId,
+  computeProtocolEffects,
+} from '@/common/roguelike/RunProtocols';
 
 type PlaySettings = {
   totalGenerations: number;
@@ -293,9 +334,18 @@ export default defineComponent({
       runSeed: '',
       debugEvents: savedDebug,
       winTRTarget: ROGUELIKE_WIN_TR,
+      allProtocols: ALL_RUN_PROTOCOLS,
+      selectedProtocols: [] as RunProtocolId[],
     };
   },
   computed: {
+    protocolEffects(): ComputedProtocolEffects {
+      return computeProtocolEffects(this.selectedProtocols);
+    },
+    effectiveGenerations(): number {
+      const base = this.settings?.totalGenerations ?? 8;
+      return Math.max(4, base + this.protocolEffects.generationDelta);
+    },
     bonuses(): ComputedUpgradeBonuses {
       return this.settings?.upgradeBonuses ?? {
         startingTRBonus: 0,
@@ -335,7 +385,7 @@ export default defineComponent({
     },
     effectiveEventChance(): number {
       return computeEffectiveEventChance(
-        this.bonuses.eventChanceBonus,
+        this.bonuses.eventChanceBonus + this.protocolEffects.eventChanceBonus,
         this.settings?.ascension?.effects.eventChanceBonus ?? 0,
         this.debugEvents,
         this.totalLuck,
@@ -354,7 +404,9 @@ export default defineComponent({
       return Math.min(MAX_CONTRACT_CHOICES, BASE_CONTRACT_CHOICES + extra);
     },
     totalLuck(): number {
-      return this.bonuses.luckBonus + (this.settings?.ascension?.effects.luckBonus ?? 0);
+      return this.bonuses.luckBonus +
+        (this.settings?.ascension?.effects.luckBonus ?? 0) +
+        this.protocolEffects.luckBonus;
     },
     luckOdds(): {common: number; uncommon: number; rare: number; epic: number; legendary: number; mythic: number} {
       return getRelicRarityWeights(this.totalLuck);
@@ -398,7 +450,8 @@ export default defineComponent({
       }
       return (this.settings.ascension?.xpMultiplier ?? 1) *
         (this.settings.ascension?.highestAscensionRecordXPMultiplier ?? 1) *
-        (this.settings.upgradeBonuses?.xpMultiplier ?? 1);
+        (this.settings.upgradeBonuses?.xpMultiplier ?? 1) *
+        this.protocolEffects.xpMultiplier;
     },
     netGenerationBonus(): number {
       if (!this.settings) {
@@ -434,6 +487,17 @@ export default defineComponent({
     },
   },
   methods: {
+    isProtocolActive(id: RunProtocolId): boolean {
+      return this.selectedProtocols.includes(id);
+    },
+    toggleProtocol(id: RunProtocolId): void {
+      const idx = this.selectedProtocols.indexOf(id);
+      if (idx >= 0) {
+        this.selectedProtocols.splice(idx, 1);
+      } else {
+        this.selectedProtocols.push(id);
+      }
+    },
     persistDebugEvents(): void {
       try {
         localStorage.setItem('tm_roguelike_debug_events', this.debugEvents ? '1' : '0');
@@ -669,5 +733,101 @@ export default defineComponent({
   gap: 16px;
   font-size: 12px;
   color: #c5d0e6;
+}
+
+.roguelike-play__protocols-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.roguelike-play__protocols-header .roguelike-play__section-title {
+  margin-bottom: 0;
+}
+
+.roguelike-play__heat-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fde68a;
+  background: rgba(249, 115, 22, 0.25);
+  border: 1px solid #fb923c;
+}
+
+.roguelike-play__heat-hint {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.roguelike-play__protocols-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.roguelike-play__protocol-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(15, 23, 42, 0.65);
+  color: #e2e8f0;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.roguelike-play__protocol-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(251, 146, 60, 0.6);
+}
+
+.roguelike-play__protocol-card--active {
+  border-color: #fb923c;
+  background: linear-gradient(155deg, rgba(124, 45, 18, 0.52), rgba(30, 18, 22, 0.85));
+  box-shadow: 0 6px 20px rgba(249, 115, 22, 0.25);
+}
+
+.roguelike-play__protocol-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.roguelike-play__protocol-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.roguelike-play__protocol-heat {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: #fed7aa;
+  background: rgba(249, 115, 22, 0.22);
+  border: 1px solid rgba(251, 146, 60, 0.55);
+}
+
+.roguelike-play__protocol-constraint {
+  font-size: 12px;
+  color: #fca5a5;
+  line-height: 1.3;
+}
+
+.roguelike-play__protocol-reward {
+  font-size: 11px;
+  font-weight: 700;
+  color: #86efac;
+  margin-top: auto;
 }
 </style>

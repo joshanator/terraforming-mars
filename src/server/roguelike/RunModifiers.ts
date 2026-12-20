@@ -1,5 +1,7 @@
 import {IGame} from '../IGame';
 import {IPlayer} from '../IPlayer';
+import {ICard} from '../cards/ICard';
+import {CardType} from '../../common/cards/CardType';
 import {PlaceOceanTile} from '../deferredActions/PlaceOceanTile';
 import {Resource} from '../../common/Resource';
 import {Tag} from '../../common/cards/Tag';
@@ -12,10 +14,12 @@ import {
   RELIC_RARITY_LABELS,
   RunRelicDef,
   RunRelicId,
+  getRelicRerollCost,
   getRunRelic,
   getSupplyDropGenerations,
   rollSupplyDropRelics,
 } from '../../common/roguelike/RunRelics';
+import {computeProtocolEffects} from '../../common/roguelike/RunProtocols';
 import {
   BASE_CONTRACT_CHOICES,
   BASE_CONTRACT_SLOTS,
@@ -49,14 +53,17 @@ import {getRoguelikeSettings, getUnlockedCustomCards} from './RoguelikeGameSetup
 import {ProfileManager} from './ProfileManager';
 import {newProjectCard} from '../createCard';
 
-/** Compute the player's current total Luck (upgrade tree + ascension + luck relics). */
+/** Compute the player's current total Luck (upgrade tree + ascension + protocols + luck relics). */
 export function getPlayerTotalLuck(game: IGame, player: IPlayer): number {
   const profileId = game.gameOptions.roguelikeProfileId;
   const settings = profileId ? getRoguelikeSettings(profileId) : undefined;
   const upgradeLuck = settings?.upgradeBonuses.luckBonus ?? 0;
   const ascLuck = settings?.ascension.effects.luckBonus ?? 0;
+  const protocolLuck = computeProtocolEffects(
+    game.gameOptions.roguelikeProtocols ?? player.roguelikeData?.activeProtocols,
+  ).luckBonus;
   const runLuck = player.roguelikeData?.runLuckBonus ?? 0;
-  return Math.max(0, upgradeLuck + ascLuck + runLuck);
+  return Math.max(0, upgradeLuck + ascLuck + protocolLuck + runLuck);
 }
 
 /** Compute how many Orbital Supply Drops this run gets from base + upgrades + ascension. */
@@ -242,11 +249,117 @@ export function applyRunRelic(player: IPlayer, relic: RunRelicDef): void {
     player.stock.add(Resource.MEGACREDITS, 25, {log: true});
     player.drawCard(4);
     break;
+
+  // High-Stakes Pact Relics
+  case 'relic_pact_obsidian_core':
+    player.production.add(Resource.MEGACREDITS, 4, {log: true});
+    player.production.add(Resource.TITANIUM, 2, {log: true});
+    player.increaseTerraformRating(1);
+    if (player.megaCredits > 0) {
+      player.stock.deduct(Resource.MEGACREDITS, Math.min(10, player.megaCredits), {log: true});
+    }
+    break;
+  case 'relic_pact_blood_reactor':
+    player.production.add(Resource.HEAT, 5, {log: true});
+    player.production.add(Resource.PLANTS, 3, {log: true});
+    player.decreaseTerraformRating(2);
+    break;
+  case 'relic_pact_void_engine':
+    player.drawCard(5);
+    player.stock.add(Resource.MEGACREDITS, 18, {log: true});
+    if (player.roguelikeData) {
+      player.roguelikeData.cardCostIncrease = (player.roguelikeData.cardCostIncrease ?? 0) + 1;
+    }
+    break;
   }
 }
 
 /**
- * Create a pending 1-of-3 Relic Draft weighted by the player's Luck stat.
+ * Trigger passive Synergy Relics whenever a solo roguelike player plays a project card.
+ */
+export function onRoguelikeCardPlayed(player: IPlayer, card: ICard): void {
+  const relics = player.roguelikeData?.chosenRelics;
+  if (!relics || relics.length === 0 || !player.roguelikeData) {
+    return;
+  }
+  if (card.type === CardType.CORPORATION || card.type === CardType.PRELUDE || card.type === CardType.CEO) {
+    return;
+  }
+
+  const tags = card.tags ?? [];
+  if (relics.includes('relic_syn_orbital_reclaimer')) {
+    const spaceTags = tags.filter((t) => t === Tag.SPACE).length;
+    if (spaceTags > 0) {
+      player.stock.add(Resource.TITANIUM, spaceTags, {log: true});
+    }
+  }
+  if (relics.includes('relic_syn_mycelial_symbiont')) {
+    const bioTags = tags.filter((t) => t === Tag.PLANT || t === Tag.MICROBE).length;
+    if (bioTags > 0) {
+      player.stock.add(Resource.PLANTS, bioTags * 2, {log: true});
+    }
+  }
+  if (relics.includes('relic_syn_quantum_compiler')) {
+    const sciTags = tags.filter((t) => t === Tag.SCIENCE).length;
+    if (sciTags > 0) {
+      player.stock.add(Resource.MEGACREDITS, sciTags * 4, {log: true});
+    }
+  }
+  if (relics.includes('relic_syn_kinetic_capacitor') && card.type === CardType.EVENT) {
+    player.stock.add(Resource.MEGACREDITS, 3, {log: true});
+    player.stock.add(Resource.HEAT, 2, {log: true});
+  }
+  if (relics.includes('relic_syn_prismatic_conduit') && tags.length >= 2) {
+    player.drawCard(1);
+  }
+  if (relics.includes('relic_syn_singularity_prism')) {
+    player.stock.add(Resource.MEGACREDITS, 3, {log: true});
+    player.stock.add(Resource.HEAT, 1, {log: true});
+    const count = (player.roguelikeData.cardsPlayedThisGen ?? 0) + 1;
+    player.roguelikeData.cardsPlayedThisGen = count;
+    if (count % 4 === 0) {
+      player.increaseTerraformRating(1);
+      player.game.log('✦ Singularity Prism triggered (+1 TR on 4th card this generation)!', () => {});
+    }
+  }
+}
+
+/**
+ * Trigger passive Synergy Relics whenever a solo roguelike player places a tile on Mars.
+ */
+export function onRoguelikeTilePlaced(player: IPlayer): void {
+  const relics = player.roguelikeData?.chosenRelics;
+  if (!relics || relics.length === 0) {
+    return;
+  }
+  if (relics.includes('relic_syn_geothermal_dynamo')) {
+    player.stock.add(Resource.MEGACREDITS, 4, {log: true});
+  }
+}
+
+/**
+ * Trigger start-of-generation Synergy Relics and reset per-generation counters.
+ */
+export function onRoguelikeGenerationStart(game: IGame): void {
+  if (!game.isSoloMode() || !game.gameOptions.roguelikeProfileId) {
+    return;
+  }
+  const player = game.players[0];
+  if (!player?.roguelikeData) {
+    return;
+  }
+  player.roguelikeData.cardsPlayedThisGen = 0;
+
+  const relics = player.roguelikeData.chosenRelics ?? [];
+  if (relics.includes('relic_syn_chronos_overdrive')) {
+    player.increaseTerraformRating(1);
+    player.stock.add(Resource.MEGACREDITS, 5, {log: true});
+    game.log('⏳ Chronos Overdrive triggered (+1 TR & +5 M€ for Gen ${0})', (b) => b.number(game.generation));
+  }
+}
+
+/**
+ * Create a pending Relic Draft weighted by the player's Luck stat.
  * Presented to the client via the visual RelicDraftModal.
  */
 export function queueRelicDraft(
@@ -265,9 +378,13 @@ export function queueRelicDraft(
   }
 
   const luck = getPlayerTotalLuck(game, player);
+  const protocolEffects = computeProtocolEffects(
+    game.gameOptions.roguelikeProtocols ?? player.roguelikeData.activeProtocols,
+  );
+  const choiceCount = Math.max(2, 3 + protocolEffects.relicChoiceDelta);
   const alreadyChosen: ReadonlyArray<RunRelicId> = player.roguelikeData.chosenRelics ?? [];
   const alreadyUnlockedCards = new Set(getUnlockedCustomCards(game.gameOptions.roguelikeProfileId));
-  const choices = rollSupplyDropRelics((max) => game.rng.nextInt(max), alreadyChosen, 3, luck, alreadyUnlockedCards);
+  const choices = rollSupplyDropRelics((max) => game.rng.nextInt(max), alreadyChosen, choiceCount, luck, alreadyUnlockedCards);
   if (choices.length === 0) {
     return undefined;
   }
@@ -278,6 +395,8 @@ export function queueRelicDraft(
     generation: game.generation,
     luck,
     choices: choices.map((c) => c.id),
+    rerollCount: 0,
+    rerollCost: getRelicRerollCost(0),
   };
 
   player.roguelikeData.pendingRelicDraft = draft;
@@ -285,6 +404,61 @@ export function queueRelicDraft(
     b.number(game.generation).number(luck),
   );
   return draft;
+}
+
+/**
+ * Balatro-style M€ reroll for an active Relic Draft.
+ * Deducts M€ (6, 10, 14, ...), avoids repeating the current choices when possible,
+ * and updates the draft in place.
+ */
+export function rerollPendingRelicDraft(
+  game: IGame,
+  player: IPlayer,
+  draftId: string,
+): {draft: PendingRelicDraft; costPaid: number} | {error: string} {
+  const draft = player.roguelikeData?.pendingRelicDraft;
+  if (!draft || draft.id !== draftId || !player.roguelikeData) {
+    return {error: 'No matching pending relic draft'};
+  }
+  const rerollCount = draft.rerollCount ?? 0;
+  const cost = getRelicRerollCost(rerollCount);
+  if (player.megaCredits < cost) {
+    return {error: `Not enough M€ to reroll (need ${cost} M€)`};
+  }
+
+  const profileId = game.gameOptions.roguelikeProfileId;
+  const alreadyUnlockedCards = profileId ? new Set(getUnlockedCustomCards(profileId)) : new Set<import('../../common/cards/CardName').CardName>();
+  const alreadyChosen: ReadonlyArray<RunRelicId> = player.roguelikeData.chosenRelics ?? [];
+  const choiceCount = Math.max(2, draft.choices.length);
+
+  // Prefer fresh choices by excluding currently displayed ones first; fall back if pool is small
+  let rolled = rollSupplyDropRelics(
+    (max) => game.rng.nextInt(max),
+    [...alreadyChosen, ...draft.choices],
+    choiceCount,
+    draft.luck,
+    alreadyUnlockedCards,
+  );
+  if (rolled.length < choiceCount) {
+    rolled = rollSupplyDropRelics(
+      (max) => game.rng.nextInt(max),
+      alreadyChosen,
+      choiceCount,
+      draft.luck,
+      alreadyUnlockedCards,
+    );
+  }
+  if (rolled.length === 0) {
+    return {error: 'No remaining relics available to roll'};
+  }
+
+  player.stock.deduct(Resource.MEGACREDITS, cost, {log: true});
+  draft.choices = rolled.map((c) => c.id);
+  draft.rerollCount = rerollCount + 1;
+  draft.rerollCost = getRelicRerollCost(draft.rerollCount);
+
+  game.log('🎲 ${0} rerolled the Orbital Relic Draft for ${1} M€!', (b) => b.player(player).number(cost));
+  return {draft, costPaid: cost};
 }
 
 /**
@@ -503,12 +677,15 @@ export function triggerRandomEvent(
   }
 
   const settings = getRoguelikeSettings(game.gameOptions.roguelikeProfileId);
+  const protocolEffects = computeProtocolEffects(
+    game.gameOptions.roguelikeProtocols ?? player.roguelikeData.activeProtocols,
+  );
   const rewardMultiplier = settings ?
     computeEffectiveEventRewardMultiplier(
-      settings.upgradeBonuses.eventRewardBonus,
+      settings.upgradeBonuses.eventRewardBonus + protocolEffects.eventRewardBonus,
       settings.ascension.effects.eventRewardBonus,
     ) :
-    1;
+    1 + protocolEffects.eventRewardBonus;
 
   const eventType = options?.eventType ?? ALL_RUN_EVENT_TYPES[game.rng.nextInt(ALL_RUN_EVENT_TYPES.length)];
   const totalLuck = getPlayerTotalLuck(game, player);
@@ -552,8 +729,12 @@ export function maybeTriggerRandomEvent(game: IGame): PendingRunEvent | undefine
   }
 
   const debugEvents = Boolean(player.roguelikeData.debugEvents);
-  // In normal mode, limit random events to at most 1 per run so they feel special
-  if (!debugEvents && (player.roguelikeData.completedEvents?.length ?? 0) > 0) {
+  const protocolEffects = computeProtocolEffects(
+    game.gameOptions.roguelikeProtocols ?? player.roguelikeData.activeProtocols,
+  );
+  const maxNormalEvents = protocolEffects.activeProtocols.includes('protocol_overclocked_hazards') ? 2 : 1;
+  // In normal mode, limit random events so they feel special (up to 2 with Overclocked Hazards)
+  if (!debugEvents && (player.roguelikeData.completedEvents?.length ?? 0) >= maxNormalEvents) {
     return undefined;
   }
 
@@ -570,7 +751,7 @@ export function maybeTriggerRandomEvent(game: IGame): PendingRunEvent | undefine
   const settings = getRoguelikeSettings(game.gameOptions.roguelikeProfileId);
   const totalLuck = getPlayerTotalLuck(game, player);
   const chance = computeEffectiveEventChance(
-    settings?.upgradeBonuses.eventChanceBonus ?? 0,
+    (settings?.upgradeBonuses.eventChanceBonus ?? 0) + protocolEffects.eventChanceBonus,
     settings?.ascension.effects.eventChanceBonus ?? 0,
     debugEvents,
     totalLuck,

@@ -11,6 +11,7 @@ import {RunContractId} from '../../common/roguelike/RunContracts';
 import {ALL_RUN_EVENT_TYPES, RunEventType} from '../../common/roguelike/RunEvents';
 import {
   queueRelicDraft,
+  rerollPendingRelicDraft,
   resolvePendingContractDraft,
   resolvePendingRelicDraft,
   resolvePendingRunEvent,
@@ -137,6 +138,60 @@ export class ApiRoguelikeRelicChoice extends Handler {
       responses.writeJson(res, {
         ok: true,
         relic: claimed,
+        playerModel: Server.getPlayerModel(player),
+      });
+    } catch (error) {
+      responses.internalServerError(req, res, error);
+    }
+  }
+}
+
+/**
+ * POST /api/roguelike/relic-reroll
+ * Body: { playerId: string, draftId: string }
+ * Balatro-style M€ reroll for an active Relic Draft.
+ */
+export class ApiRoguelikeRelicReroll extends Handler {
+  public static readonly INSTANCE = new ApiRoguelikeRelicReroll();
+
+  public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
+    try {
+      const rawBody = await readBody(req);
+      let parsed: {playerId?: unknown; draftId?: unknown};
+      try {
+        parsed = JSON.parse(rawBody) as {playerId?: unknown; draftId?: unknown};
+      } catch {
+        responses.badRequest(req, res, 'Invalid JSON body');
+        return;
+      }
+
+      if (typeof parsed.playerId !== 'string' || !isPlayerId(parsed.playerId)) {
+        responses.badRequest(req, res, 'Invalid playerId');
+        return;
+      }
+      if (typeof parsed.draftId !== 'string' || !parsed.draftId) {
+        responses.badRequest(req, res, 'Missing draftId');
+        return;
+      }
+
+      const game = await ctx.gameLoader.getGame(parsed.playerId);
+      if (!game) {
+        responses.notFound(req, res, 'Game not found');
+        return;
+      }
+
+      const player = game.getPlayerById(parsed.playerId);
+      const result = rerollPendingRelicDraft(game, player, parsed.draftId);
+      if ('error' in result) {
+        responses.badRequest(req, res, result.error);
+        return;
+      }
+
+      game.save();
+      responses.writeJson(res, {
+        ok: true,
+        draft: result.draft,
+        costPaid: result.costPaid,
         playerModel: Server.getPlayerModel(player),
       });
     } catch (error) {

@@ -70,6 +70,8 @@ export type GameOptions = {
   // Roguelike mode
   /** Profile ID for roguelike progression tracking (solo mode only) */
   roguelikeProfileId?: string;
+  /** Active opt-in Mission Protocols for this roguelike run */
+  roguelikeProtocols?: ReadonlyArray<import('../../common/roguelike/RunProtocols').RunProtocolId>;
 }
 
 export const DEFAULT_GAME_OPTIONS: GameOptions = {
@@ -113,4 +115,5 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   undoOption: false,
   twoCorpsVariant: false,
   roguelikeProfileId: undefined,
+  roguelikeProtocols: undefined,
 };

@@ -33,6 +33,7 @@ import {
   ApiRoguelikeEventResult,
   ApiRoguelikeDebugEvent,
   ApiRoguelikeRelicChoice,
+  ApiRoguelikeRelicReroll,
   ApiRoguelikeContractChoice,
   ApiRoguelikeAutoAction,
 } from '../routes/ApiRoguelikeEvent';
@@ -138,6 +139,7 @@ const handlers: Map<string, IHandler> = new Map(
     [paths.API_ROGUELIKE_EVENT_RESULT, ApiRoguelikeEventResult.INSTANCE],
     [paths.API_ROGUELIKE_DEBUG_EVENT, ApiRoguelikeDebugEvent.INSTANCE],
     [paths.API_ROGUELIKE_RELIC_CHOICE, ApiRoguelikeRelicChoice.INSTANCE],
+    [paths.API_ROGUELIKE_RELIC_REROLL, ApiRoguelikeRelicReroll.INSTANCE],
     [paths.API_ROGUELIKE_CONTRACT_CHOICE, ApiRoguelikeContractChoice.INSTANCE],
     [paths.API_ROGUELIKE_AUTO_ACTION, ApiRoguelikeAutoAction.INSTANCE],
     [paths.API_STATS, ApiStats.INSTANCE],
