@@ -39,6 +39,8 @@ export interface XPMultiplierContext {
   highestAscensionPointsRecord?: number;
   /** Active opt-in Mission Protocols for this run. */
   activeProtocols?: ReadonlyArray<RunProtocolId>;
+  /** Profile progression speed multiplier (0.5, 1, 2, or 4; default 1). */
+  progressionSpeed?: number;
 }
 
 /** Breakdown of XP earned from a single run */
@@ -336,6 +338,16 @@ export function buildXPMultiplierBreakdown(
     });
   }
 
+  const progressionSpeed = multiplierContext.progressionSpeed ?? 1;
+  if (progressionSpeed !== 1 && progressionSpeed > 0) {
+    groups.push({
+      label: 'Progression Speed',
+      multiplier: progressionSpeed,
+      components: [{label: `${progressionSpeed}× profile speed`, additiveValue: progressionSpeed, isBase: true}],
+      appliesToSubtotal: false,
+    });
+  }
+
   if (aborted) {
     groups.push({
       label: 'Abort penalty',
@@ -396,8 +408,10 @@ export function calculateXPReward(
   const ascensionRecordMultiplier = getHighestAscensionRecordXPMultiplier(
     multiplierContext.highestAscensionPointsRecord ?? 0,
   );
+  const progressionSpeed = (multiplierContext.progressionSpeed ?? 1) > 0 ?
+    (multiplierContext.progressionSpeed ?? 1) : 1;
   const total = Math.floor(
-    subtotal * ascensionMultiplier * ascensionRecordMultiplier * upgradeMultiplier * protocolMultiplier * abortPenaltyMultiplier,
+    subtotal * ascensionMultiplier * ascensionRecordMultiplier * upgradeMultiplier * protocolMultiplier * progressionSpeed * abortPenaltyMultiplier,
   );
 
   return {

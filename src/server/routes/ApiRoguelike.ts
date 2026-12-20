@@ -9,7 +9,12 @@ import {extractRequestFirebaseUser} from '../roguelike/FirebaseAuthVerifier';
 import {CardName} from '../../common/cards/CardName';
 import {UpgradeNodeId} from '../../common/roguelike/UpgradeNode';
 import {AscensionNodeId} from '../../common/roguelike/AscensionTree';
-import {RoguelikeProfile, getAvailableAscensionPoints} from '../../common/roguelike/Profile';
+import {
+  RoguelikeProfile,
+  getAvailableAscensionPoints,
+  getProfileProgressionSpeed,
+  isValidProgressionSpeed,
+} from '../../common/roguelike/Profile';
 import {getLevel} from '../../common/roguelike/Leveling';
 import {AutoUpgradeStrategy, AUTO_UPGRADE_STRATEGIES} from '../../common/roguelike/CardUpgrade';
 import {ALL_MECHANIC_TUTORIAL_IDS, isMechanicTutorialId} from '../../common/roguelike/MechanicTutorials';
@@ -89,20 +94,32 @@ export class ApiRoguelikeProfiles extends Handler {
       totalRuns: p.stats.totalRuns,
       totalWins: p.stats.totalWins,
       activeRun: p.activeRun,
+      progressionSpeed: getProfileProgressionSpeed(p),
     }));
     responses.writeJson(res, summaries);
   }
 
   public override async post(req: Request, res: Response, _ctx: Context): Promise<void> {
-    const body = await parseJsonBody<{name?: unknown}>(req);
+    const body = await parseJsonBody<{
+      name?: unknown;
+      skipTutorials?: unknown;
+      progressionSpeed?: unknown;
+    }>(req);
     const validName = validateProfileName(body?.name);
     if (!validName) {
       responses.badRequest(req, res, `name must be 1-${MAX_PROFILE_NAME_LENGTH} characters`);
       return;
     }
 
+    const skipTutorials = body?.skipTutorials === true;
+    const progressionSpeed = isValidProgressionSpeed(body?.progressionSpeed) ?
+      body.progressionSpeed : 1;
+
     const user = await extractRequestFirebaseUser(req);
-    const profile = ProfileManager.getInstance().createProfile(validName, user?.uid);
+    const profile = ProfileManager.getInstance().createProfile(validName, user?.uid, {
+      skipTutorials,
+      progressionSpeed,
+    });
     await ProfileManager.getInstance().flush();
     responses.writeJson(res, profile);
   }

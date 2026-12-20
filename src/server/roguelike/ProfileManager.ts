@@ -3,6 +3,7 @@ import * as path from 'path';
 import {
   RoguelikeProfile,
   RoguelikeActiveRun,
+  CreateProfileOptions,
   RunHistoryEntry,
   MAX_RUN_HISTORY,
   ProfileStats,
@@ -15,6 +16,7 @@ import {
   isAscensionUnlocked,
   getAvailableAscensionPoints,
   getPendingAscensionPoints,
+  getProfileProgressionSpeed,
   canAscend,
   isAscensionTreeAvailable,
   PROFILE_VERSION,
@@ -425,8 +427,12 @@ export class ProfileManager {
   }
 
   /** Create a new profile (optionally bound to a Firebase Auth ownerUid) */
-  public createProfile(name: string, ownerUid?: string): RoguelikeProfile {
-    const profile = createProfile(name);
+  public createProfile(
+    name: string,
+    ownerUid?: string,
+    options?: CreateProfileOptions,
+  ): RoguelikeProfile {
+    const profile = createProfile(name, options);
     if (ownerUid) {
       profile.ownerUid = ownerUid;
     }
@@ -537,6 +543,7 @@ export class ProfileManager {
     const cardProgressMultiplier = getCardProgressMultiplier(
       upgradeBonuses.cardProgressMultiplier,
       getAscensionCardProgressMultiplier(profile.ascensionTree?.unlockedNodes ?? []),
+      getProfileProgressionSpeed(profile),
     );
     for (const cardName of rewards.cardsProgressed) {
       let progress = getCardProgress(profile, cardName);

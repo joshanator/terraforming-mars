@@ -11,6 +11,7 @@ import {
 import {PendingRelicDraft, RunRelicId} from './RunRelics';
 import {PendingContractDraft, RunContractId} from './RunContracts';
 import {CompletedRunEvent, PendingRunEvent, RunEventType} from './RunEvents';
+import {ALL_MECHANIC_TUTORIAL_IDS} from './MechanicTutorials';
 
 /**
  * Player's persistent roguelike progression profile.
@@ -197,10 +198,35 @@ export interface RoguelikeProfile {
   discoveredProtocols?: import('./RunProtocols').RunProtocolId[];
   /** Mechanic tutorial popups already shown/dismissed on this profile */
   seenTutorials?: import('./MechanicTutorials').MechanicTutorialId[];
+  /**
+   * Profile-wide XP & card progression speed multiplier chosen at profile creation.
+   * All balancing and testing uses the default 1x speed.
+   */
+  progressionSpeed?: ProgressionSpeed;
   /** Timestamp of profile creation */
   createdAt: number;
   /** Timestamp of last update */
   updatedAt: number;
+}
+
+export const PROGRESSION_SPEED_OPTIONS = [0.5, 1, 2, 4] as const;
+export type ProgressionSpeed = typeof PROGRESSION_SPEED_OPTIONS[number];
+
+export interface CreateProfileOptions {
+  skipTutorials?: boolean;
+  progressionSpeed?: ProgressionSpeed;
+}
+
+export function isValidProgressionSpeed(value: unknown): value is ProgressionSpeed {
+  return typeof value === 'number' &&
+    (PROGRESSION_SPEED_OPTIONS as ReadonlyArray<number>).includes(value);
+}
+
+export function getProfileProgressionSpeed(
+  profile?: Pick<RoguelikeProfile, 'progressionSpeed'>,
+): ProgressionSpeed {
+  const speed = profile?.progressionSpeed;
+  return isValidProgressionSpeed(speed) ? speed : 1;
 }
 
 /** Generate a unique profile ID */
@@ -209,8 +235,10 @@ export function generateProfileId(): string {
 }
 
 /** Creates a new empty profile */
-export function createProfile(name: string): RoguelikeProfile {
+export function createProfile(name: string, options?: CreateProfileOptions): RoguelikeProfile {
   const now = Date.now();
+  const progressionSpeed: ProgressionSpeed = isValidProgressionSpeed(options?.progressionSpeed) ?
+    options.progressionSpeed : 1;
   return {
     version: PROFILE_VERSION,
     id: generateProfileId(),
@@ -230,7 +258,8 @@ export function createProfile(name: string): RoguelikeProfile {
     cardProgress: [],
     stats: createProfileStats(),
     ascensionStats: createProfileStats(),
-    seenTutorials: [],
+    seenTutorials: options?.skipTutorials ? [...ALL_MECHANIC_TUTORIAL_IDS] : [],
+    progressionSpeed,
     createdAt: now,
     updatedAt: now,
   };

@@ -70,6 +70,33 @@
         </button>
       </div>
 
+      <div class="rl-hub__create-options">
+        <div class="rl-hub__option-group">
+          <span class="rl-hub__option-label">Progression Speed</span>
+          <div class="rl-hub__speed-group" role="radiogroup" aria-label="Progression speed">
+            <button
+              v-for="speed in progressionSpeedOptions"
+              :key="speed"
+              type="button"
+              class="rl-hub__speed-btn"
+              :class="{'rl-hub__speed-btn--active': newProfileSpeed === speed}"
+              @click="newProfileSpeed = speed"
+            >
+              {{ speed }}×
+            </button>
+          </div>
+          <span class="rl-hub__option-hint">Scales Run XP &amp; Card progression (1× is standard balanced speed)</span>
+        </div>
+
+        <label class="rl-hub__checkbox-option">
+          <input
+            v-model="newProfileSkipTutorials"
+            type="checkbox"
+          >
+          <span>No tutorials (skip first-time mechanic popups)</span>
+        </label>
+      </div>
+
       <div v-if="profiles.length > 0">
         <h3 class="rl-hub__section-title">Select Profile:</h3>
         <div
@@ -81,6 +108,9 @@
           <div>
             <div class="rl-hub__profile-name">
               {{ p.name }}
+              <span v-if="p.progressionSpeed && p.progressionSpeed !== 1" class="rl-hub__speed-pill">
+                {{ p.progressionSpeed }}× Speed
+              </span>
               <span v-if="p.activeRun" class="rl-hub__active-pill">In-Progress Run</span>
             </div>
             <div class="rl-hub__profile-meta">
@@ -131,6 +161,13 @@
         <div class="rl-hub__dashboard-header">
           <div class="rl-hub__dashboard-identity">
             <span class="rl-hub__profile-heading">{{ selectedProfile.name }}</span>
+            <span
+              v-if="selectedProfile.progressionSpeed && selectedProfile.progressionSpeed !== 1"
+              class="rl-hub__speed-pill"
+              title="Profile XP and Card progression speed"
+            >
+              {{ selectedProfile.progressionSpeed }}× Speed
+            </span>
             <button type="button" class="rl-hub__secondary-btn" @click="clearProfile">
               ← Switch Profile
             </button>
@@ -256,12 +293,15 @@ import {getLevel, getLevelProgress} from '@/common/roguelike/Leveling';
 import {computeAscensionEffects} from '@/common/roguelike/AscensionTree';
 import {getUpgradeableCards} from '@/common/roguelike/CardUpgradeQueue';
 import {
+  PROGRESSION_SPEED_OPTIONS,
+  ProgressionSpeed,
   RoguelikeProfile,
   RoguelikeActiveRun,
   canAscend,
   getAvailableAscensionPoints,
   getAvailableUpgradePoints,
   getPendingAscensionPoints,
+  getProfileProgressionSpeed,
 } from '@/common/roguelike/Profile';
 import {ComputedUpgradeBonuses} from '@/common/roguelike/UpgradeTreeState';
 import {
@@ -288,6 +328,7 @@ interface ProfileSummary {
   totalRuns: number;
   totalWins: number;
   activeRun?: RoguelikeActiveRun;
+  progressionSpeed?: ProgressionSpeed;
 }
 
 interface PlaySettingsModel {
@@ -338,6 +379,7 @@ function toProfileSummary(profile: RoguelikeProfile | ProfileSummary): ProfileSu
     totalRuns: full.stats?.totalRuns ?? 0,
     totalWins: full.stats?.totalWins ?? 0,
     activeRun: full.activeRun,
+    progressionSpeed: getProfileProgressionSpeed(full),
   };
 }
 
@@ -357,6 +399,9 @@ export default defineComponent({
     return {
       profiles: [] as ProfileSummary[],
       newProfileName: '',
+      newProfileSkipTutorials: false,
+      newProfileSpeed: 1 as ProgressionSpeed,
+      progressionSpeedOptions: PROGRESSION_SPEED_OPTIONS,
       selectedProfile: null as RoguelikeProfile | null,
       activeTab: 'play' as RoguelikeTabId,
       showUpgradeQueue: false,
@@ -583,12 +628,18 @@ export default defineComponent({
         const res = await roguelikeFetch('/api/roguelike/profiles', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({name}),
+          body: JSON.stringify({
+            name,
+            skipTutorials: this.newProfileSkipTutorials,
+            progressionSpeed: this.newProfileSpeed,
+          }),
         });
         if (res.ok) {
           const created: RoguelikeProfile = await res.json();
           this.profiles.push(toProfileSummary(created));
           this.newProfileName = '';
+          this.newProfileSkipTutorials = false;
+          this.newProfileSpeed = 1;
           this.statusNotice = '';
         } else {
           this.showNotice('Failed to create profile: ' + await res.text());
@@ -944,7 +995,82 @@ export default defineComponent({
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: 28px;
+  margin-bottom: 12px;
+}
+
+.rl-hub__create-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 24px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(244, 164, 96, 0.25);
+}
+
+.rl-hub__option-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.rl-hub__option-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f4a460;
+}
+
+.rl-hub__speed-group {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.rl-hub__speed-btn {
+  padding: 5px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ddd;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rl-hub__speed-btn--active {
+  background: rgba(244, 164, 96, 0.28);
+  border-color: #f4a460;
+  color: #fff3e0;
+  box-shadow: 0 0 10px rgba(244, 164, 96, 0.35);
+}
+
+.rl-hub__option-hint {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.rl-hub__checkbox-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #e2e8f0;
+  cursor: pointer;
+  user-select: none;
+}
+
+.rl-hub__speed-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  color: #bae6fd;
+  vertical-align: middle;
 }
 
 .rl-hub__name-input {

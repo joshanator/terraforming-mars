@@ -507,4 +507,51 @@ describe('Roguelike Depth Mechanics: Mission Protocols, Synergy & Pact Relics, a
       pm.deleteProfile(profile.id);
     }
   });
+
+  it('supports pre-start profile options: skipTutorials and 0.5x/1x/2x/4x progression speed for XP and cards', () => {
+    const pm = ProfileManager.getInstance();
+    const slowProfile = pm.createProfile('SlowPilot', undefined, {skipTutorials: true, progressionSpeed: 0.5});
+    const fastProfile = pm.createProfile('TurboPilot', undefined, {skipTutorials: false, progressionSpeed: 4});
+    const defaultProfile = pm.createProfile('StdPilot');
+    try {
+      expect(defaultProfile.progressionSpeed).to.equal(1);
+      expect(defaultProfile.seenTutorials).to.deep.equal([]);
+      expect(slowProfile.seenTutorials?.length).to.equal(ALL_MECHANIC_TUTORIAL_IDS.length);
+      expect(fastProfile.seenTutorials).to.deep.equal([]);
+
+      const stats = {
+        finalVP: 60,
+        startingVP: 8,
+        cardsPlayed: 15,
+        tilesPlaced: 5,
+        temperatureMaxed: false,
+        oxygenMaxed: false,
+        oceansMaxed: false,
+        venusMaxed: false,
+        won: false,
+        winStreak: 0,
+        cardsPlayedList: [CardName.MICRO_MILLS],
+      };
+
+      const xp1x = calculateXPReward(stats, 1, false, undefined, {ascensionNodes: [], upgradeNodes: [], progressionSpeed: 1});
+      const xpHalf = calculateXPReward(stats, 1, false, undefined, {ascensionNodes: [], upgradeNodes: [], progressionSpeed: 0.5});
+      const xp4x = calculateXPReward(stats, 1, false, undefined, {ascensionNodes: [], upgradeNodes: [], progressionSpeed: 4});
+      expect(xpHalf.total).to.equal(Math.floor(xp1x.subtotal * 0.5));
+      expect(xp4x.total).to.equal(Math.floor(xp1x.subtotal * 4));
+      expect(xp1x.multiplierBreakdown.groups.some((g) => g.label === 'Progression Speed')).to.be.false;
+      expect(xp4x.multiplierBreakdown.groups.some((g) => g.label === 'Progression Speed')).to.be.true;
+
+      // Apply rewards and verify card progression scales with progressionSpeed (0.5x vs 4x)
+      pm.applyRunRewards(slowProfile.id, {profileXP: xpHalf, cardsProgressed: [CardName.MICRO_MILLS], runStats: stats});
+      pm.applyRunRewards(fastProfile.id, {profileXP: xp4x, cardsProgressed: [CardName.MICRO_MILLS], runStats: stats});
+      const slowCard = slowProfile.cardProgress.find((c) => c.cardName === CardName.MICRO_MILLS)?.progress;
+      const fastCard = fastProfile.cardProgress.find((c) => c.cardName === CardName.MICRO_MILLS)?.progress;
+      expect(slowCard?.timesPlayed).to.equal(0.5);
+      expect(fastCard?.timesPlayed).to.equal(4);
+    } finally {
+      pm.deleteProfile(slowProfile.id);
+      pm.deleteProfile(fastProfile.id);
+      pm.deleteProfile(defaultProfile.id);
+    }
+  });
 });

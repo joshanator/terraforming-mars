@@ -10,7 +10,7 @@ import {getAscensionXPMultiplier} from '../../common/roguelike/AscensionTree';
 import {getUpgradeXPEffects} from '../../common/roguelike/UpgradeTreeState';
 import {ProfileManager} from './ProfileManager';
 import {getRoguelikeSettings} from './RoguelikeGameSetup';
-import {RoguelikeProfile, createProfileStats} from '../../common/roguelike/Profile';
+import {RoguelikeProfile, createProfileStats, getProfileProgressionSpeed} from '../../common/roguelike/Profile';
 import {getGlobalParameterMaximums} from '../../common/boards/GlobalParameterMaximums';
 import * as constants from '../../common/constants';
 import {CardType} from '../../common/cards/CardType';
@@ -56,6 +56,7 @@ export class XPCalculator {
       upgradeNodes: profile.upgradeTree.unlockedNodes,
       highestAscensionPointsRecord: profile.highestAscensionPointsRecord ?? 0,
       activeProtocols: game.gameOptions.roguelikeProtocols ?? player.roguelikeData?.activeProtocols ?? [],
+      progressionSpeed: getProfileProgressionSpeed(profile),
     };
     const summary = calculateRunXPSummary(stats, ascensionMultiplier, aborted, upgradeXP, multiplierContext);
 
