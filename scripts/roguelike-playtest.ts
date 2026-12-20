@@ -107,7 +107,7 @@ function runCareer(persona: PlaytestPersona, numRuns: number, seedBase: number):
     finalLevel: getLevel(finalProfile.totalXP),
     finalTotalXP: finalProfile.totalXP,
     ascensions: finalProfile.ascensionCount ?? 0,
-    totalAscPoints: finalProfile.totalAscensionPoints ?? 0,
+    totalAscPoints: finalProfile.ascensionPoints ?? 0,
     pendingAscPoints: getPendingAscensionPoints(finalProfile),
     unlockedAscNodes: [...finalProfile.ascensionTree.unlockedNodes],
     stalledRuns: runs.filter((r) => r.stalled).length,
@@ -155,11 +155,17 @@ function main(): void {
 
     const allRuns = allCareers.flatMap((c) => c.runs);
     const totalWins = allRuns.filter((r) => r.won).length;
+    const totalFullTF = allRuns.filter((r) => r.fullTerraformWin).length;
     const totalStalls = allRuns.filter((r) => r.stalled).length;
+    const totalMarketBuys = allRuns.reduce((s, r) => s + r.blackMarketBuys, 0);
+    const totalEvents = allRuns.reduce((s, r) => s + r.eventsCompleted, 0);
+    const totalEditions = allRuns.reduce((s, r) => s + r.cardEditionsCount, 0);
+    const hotRuns = allRuns.filter((r) => r.protocolHeat > 0).length;
 
-    console.log(`\n=== ROGUELIKE PLAYTEST REPORT (${allRuns.length} games across ${allCareers.length} careers of ${runsPerCareer} runs each) ===`);
-    console.log(`Overall Win Rate: ${((100 * totalWins) / allRuns.length).toFixed(1)}% (${totalWins}/${allRuns.length}), Stalls: ${totalStalls}`);
+    console.log(`\n=== ROGUELIKE PLAYTEST REPORT (1x speed | ${allRuns.length} games across ${allCareers.length} careers of ${runsPerCareer} runs each) ===`);
+    console.log(`Overall Win Rate: ${((100 * totalWins) / allRuns.length).toFixed(1)}% (${totalWins}/${allRuns.length}, Full TF: ${totalFullTF}), Stalls: ${totalStalls}`);
     console.log(`Overall Avg: TR=${avg(allRuns.map((r) => r.finalTR))}, VP=${avg(allRuns.map((r) => r.finalVP))}, Cards=${avg(allRuns.map((r) => r.cardsPlayed))}, Tiles=${avg(allRuns.map((r) => r.tilesPlaced))}, XP=${avg(allRuns.map((r) => r.xpEarned))}`);
+    console.log(`Mechanics Exercised: Events=${totalEvents} (${avg(allRuns.map((r) => r.eventsCompleted))}/run) | MarketBuys=${totalMarketBuys} (${avg(allRuns.map((r) => r.blackMarketBuys))}/run) | CardEditions=${totalEditions} (${avg(allRuns.map((r) => r.cardEditionsCount))}/run) | ProtocolRuns=${hotRuns}/${allRuns.length}`);
 
     console.log('\n--- By Persona ---');
     for (const persona of personas) {
@@ -203,7 +209,7 @@ function main(): void {
       console.log(
         `  ${b.label.padEnd(14)} | n=${String(sub.length).padStart(4)} | Win%=${((100 * w) / sub.length).toFixed(1).padStart(5)}% | ` +
         `AvgTR=${avg(sub.map((r) => r.finalTR)).padStart(4)} | AvgGens=${avg(sub.map((r) => r.maxGenerations)).padStart(4)} | ` +
-        `AvgXP=${avg(sub.map((r) => r.xpEarned)).padStart(7)} | Contracts=${avg(sub.map((r) => r.completedContracts))}/${avg(sub.map((r) => r.totalContracts))}`,
+        `AvgXP=${avg(sub.map((r) => r.xpEarned)).padStart(7)} | Heat=${avg(sub.map((r) => r.protocolHeat))} | Mkt=${avg(sub.map((r) => r.blackMarketBuys))} | Eds=${avg(sub.map((r) => r.cardEditionsCount))}`,
       );
     }
 
