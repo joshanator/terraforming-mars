@@ -21,11 +21,11 @@ describe('Highest ascension record XP multiplier', () => {
     expect(getHighestAscensionRecordXPMultiplier(1)).eq(1);
   });
 
-  it('scales as coefficient × points × ln(points) with no cap', () => {
-    expect(getHighestAscensionRecordXPMultiplier(2)).eq(1.14);
-    expect(getHighestAscensionRecordXPMultiplier(4)).eq(1.55);
-    expect(getHighestAscensionRecordXPMultiplier(10)).eq(3.3);
-    expect(getHighestAscensionRecordXPMultiplier(20)).gt(6);
+  it('scales sublinearly as coefficient × ln(points) with no cap', () => {
+    expect(getHighestAscensionRecordXPMultiplier(2)).eq(1.38);
+    expect(getHighestAscensionRecordXPMultiplier(4)).eq(1.76);
+    expect(getHighestAscensionRecordXPMultiplier(10)).eq(2.27);
+    expect(getHighestAscensionRecordXPMultiplier(50)).gt(3);
   });
 });
 

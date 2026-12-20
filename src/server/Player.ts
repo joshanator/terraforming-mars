@@ -81,6 +81,7 @@ import {PlayedCards} from './cards/PlayedCards';
 import {From} from './logs/From';
 import {SelectStandardProjectToPlay} from './inputs/SelectStandardProjectToPlay';
 import {ProfileManager} from './roguelike/ProfileManager';
+import {maybeRollCardEditions, onRoguelikeCardPlayed} from './roguelike/RunModifiers';
 import {RoguelikePlayerData} from '../common/roguelike/Profile';
 import {Turmoil} from './turmoil/Turmoil';
 import {stringToBoolean} from './database/utils';
@@ -759,9 +760,14 @@ export class Player implements IPlayer {
       const costReduction = ProfileManager.getInstance().getCardCostReduction(roguelikeProfileId, card.name);
       cost -= costReduction;
 
-      // Ascension card cost increase (stored on player during setup)
+      // Ascension & Protocol card cost increase (stored on player during setup)
       const cardCostIncrease = this.roguelikeData?.cardCostIncrease ?? 0;
       cost += cardCostIncrease;
+
+      // Balatro-style Overclocked Card Edition (-3 M€)
+      if (this.roguelikeData?.cardEditions?.[card.name] === 'overclocked') {
+        cost -= 3;
+      }
     }
 
     return Math.max(cost, 0);
@@ -927,6 +933,17 @@ export class Player implements IPlayer {
     const action = selectedCard.play(this);
     this.defer(action, Priority.DEFAULT);
 
+    if (
+      this.roguelikeData?.cardEditions?.[selectedCard.name] === 'echo' &&
+      selectedCard.type !== CardType.CORPORATION &&
+      selectedCard.type !== CardType.PRELUDE &&
+      selectedCard.type !== CardType.CEO
+    ) {
+      const echoAction = selectedCard.play(this);
+      this.defer(echoAction, Priority.DEFAULT);
+      this.game.log('🔁 ECHO Edition triggered: ${0} played TWICE!', (b) => b.card(selectedCard));
+    }
+
     const roguelikeProfileId = this.game.gameOptions.roguelikeProfileId;
     if (roguelikeProfileId && selectedCard.type === CardType.PRELUDE) {
       const startingCashBonus = ProfileManager.getInstance()
@@ -1003,6 +1020,7 @@ export class Player implements IPlayer {
     }
 
     PathfindersExpansion.onCardPlayed(this, card);
+    onRoguelikeCardPlayed(this, card);
   }
 
   private getPlayCeoOPGAction(): PlayerInput | undefined {
@@ -1132,7 +1150,12 @@ export class Player implements IPlayer {
   }
 
   public drawCard(count?: number, options?: DrawOptions): undefined {
-    return DrawCards.keepAll(this, count, options).execute();
+    const before = this.cardsInHand.length;
+    const res = DrawCards.keepAll(this, count, options).execute();
+    if (this.roguelikeData && this.cardsInHand.length > before) {
+      maybeRollCardEditions(this, this.cardsInHand.slice(before));
+    }
+    return res;
   }
 
   public drawCardKeepSome(count: number, options: AllOptions): void {

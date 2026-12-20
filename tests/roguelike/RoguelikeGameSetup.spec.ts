@@ -93,13 +93,13 @@ describe('RoguelikeGameSetup', () => {
     (ProfileManager.getInstance() as unknown as {profiles: Map<string, unknown>}).profiles.set(profile.id, profile);
 
     const settings = getRoguelikeSettings(profile.id)!;
-    expect(settings.totalGenerations).eq(11);
+    expect(settings.totalGenerations).eq(9);
 
     profile.ascensionTree.unlockedNodes = ['asc_mandate_1'];
-    expect(getRoguelikeSettings(profile.id)!.totalGenerations).eq(12);
+    expect(getRoguelikeSettings(profile.id)!.totalGenerations).eq(10);
 
     profile.upgradeTree.unlockedNodes = [];
-    expect(getRoguelikeSettings(profile.id)!.totalGenerations).eq(11);
+    expect(getRoguelikeSettings(profile.id)!.totalGenerations).eq(9);
   });
 
   it('enables expansions from ascension unlocks when starting a run', () => {
@@ -116,7 +116,7 @@ describe('RoguelikeGameSetup', () => {
     expect(gameOptions.expansions.pathfinders).eq(true);
     expect(gameOptions.requiresMoonTrackCompletion).eq(true);
     expect(gameOptions.requiresVenusTrackCompletion).eq(true);
-    expect(getRoguelikeSettings(profile.id)!.totalGenerations).eq(10);
+    expect(getRoguelikeSettings(profile.id)!.totalGenerations).eq(8);
 
     profile.ascensionTree.unlockedNodes = [];
     const baseOptions = buildRoguelikeGameOptions(profile.id, BoardName.THARSIS)!;
@@ -136,7 +136,7 @@ describe('RoguelikeGameSetup', () => {
     (ProfileManager.getInstance() as unknown as {profiles: Map<string, unknown>}).profiles.set(profile.id, profile);
 
     const settings = getRoguelikeSettings(profile.id)!;
-    expect(settings.ascension.highestAscensionRecordXPMultiplier).eq(1.14);
+    expect(settings.ascension.highestAscensionRecordXPMultiplier).eq(1.38);
   });
 });
 

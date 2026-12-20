@@ -90,11 +90,18 @@ import {IStandardProjectCard} from './cards/IStandardProjectCard';
 import {BoardName, normalizeBoardName} from '../common/boards/BoardName';
 import {SpaceType} from '../common/boards/SpaceType';
 import {ICard} from './cards/ICard';
+import {newProjectCard} from './createCard';
 import {generateGameName} from './GameName';
 import {XPCalculator} from './roguelike/XPCalculator';
-import {applyRoguelikeStartingBonuses, drawRoguelikeInitialCards, getRoguelikeCardDealCount, getRoguelikeCorporationCount, getRoguelikePreludeConfig, getRoguelikeLastGeneration, getBannedCards} from './roguelike/RoguelikeGameSetup';
-import {maybeQueueSupplyDrop} from './roguelike/RunModifiers';
-import {rollRunContracts} from '../common/roguelike/RunContracts';
+import {applyRoguelikeStartingBonuses, drawRoguelikeInitialCards, getRoguelikeCardDealCount, getRoguelikeCorporationCount, getRoguelikePreludeConfig, getRoguelikeLastGeneration, getBannedCards, getUnlockedCustomCards} from './roguelike/RoguelikeGameSetup';
+import {
+  maybeQueueSupplyDrop,
+  maybeTriggerRandomEvent,
+  onRoguelikeGenerationStart,
+  onRoguelikeTilePlaced,
+  queueInitialContractDraft,
+} from './roguelike/RunModifiers';
+import {runAutoActionCardsAtTurnStart} from './roguelike/AutoActionCards';
 import {ROGUELIKE_WIN_TR} from '../common/roguelike/constants';
 import {RunXPSummary} from '../common/roguelike/XPReward';
 import {byKey} from '@/common/utils/Ordering';
@@ -312,7 +319,20 @@ export class Game implements IGame, Logger {
     const board = GameSetup.newBoard(gameOptions, rng);
     const gameCards = new GameCards(gameOptions);
 
-    const projectDeck = new ProjectDeck(gameCards.getProjectCards(), [], rng);
+    const projectCards = gameCards.getProjectCards();
+    if (gameOptions.roguelikeProfileId) {
+      const existingNames = new Set(projectCards.map((c) => c.name));
+      for (const customName of getUnlockedCustomCards(gameOptions.roguelikeProfileId)) {
+        if (!existingNames.has(customName)) {
+          const card = newProjectCard(customName);
+          if (card) {
+            projectCards.push(card);
+            existingNames.add(customName);
+          }
+        }
+      }
+    }
+    const projectDeck = new ProjectDeck(projectCards, [], rng);
     projectDeck.shuffle();
 
     const corporationDeck = new CorporationDeck(gameCards.getCorporationCards(), [], rng);
@@ -345,9 +365,6 @@ export class Game implements IGame, Logger {
       // Single player game player starts with 14TR (roguelike uses ROGUELIKE_BASE_TR)
       if (gameOptions.roguelikeProfileId) {
         applyRoguelikeStartingBonuses(players[0], gameOptions);
-        if (players[0].roguelikeData) {
-          players[0].roguelikeData.contracts = rollRunContracts((max) => rng.nextInt(max));
-        }
       } else {
         players[0].setTerraformRating(14);
       }
@@ -356,6 +373,9 @@ export class Game implements IGame, Logger {
     const name = generateGameName(UnseededRandom.INSTANCE);
     const marsBotPlayer = gameOptions.automa ? AutomaGameSetup.createMarsBotPlayer(id) : undefined;
     const game = new Game(id, name, players, marsBotPlayer, firstPlayer, activePlayer, spectatorId, gameOptions, rng, board, projectDeck, corporationDeck, preludeDeck, ceoDeck, Array.from(tags));
+    if (players.length === 1 && gameOptions.roguelikeProfileId) {
+      queueInitialContractDraft(game);
+    }
     // This evaluation of created time doesn't match what's stored in the database, but that's fine.
     game.createdTime = new Date();
     // Initialize Ares data
@@ -698,10 +718,12 @@ export class Game implements IGame, Logger {
   }
 
   public isSoloModeWin(): boolean {
-    // Solo TR victory condition
+    // Solo TR victory condition (roguelike runs also win on Full Mars Terraforming, with bonus XP)
     if (this.gameOptions.soloTR) {
-      const targetTR = this.gameOptions.roguelikeProfileId ? ROGUELIKE_WIN_TR : 63;
-      return this.players[0].terraformRating >= targetTR;
+      if (this.gameOptions.roguelikeProfileId) {
+        return this.players[0].terraformRating >= ROGUELIKE_WIN_TR || this.marsIsTerraformed();
+      }
+      return this.players[0].terraformRating >= 63;
     }
 
     // Complete terraforming victory condition.
@@ -1130,7 +1152,9 @@ export class Game implements IGame, Logger {
   }
 
   public playerIsFinishedWithResearchPhase(player: IPlayer): void {
+    onRoguelikeGenerationStart(this);
     maybeQueueSupplyDrop(this);
+    maybeTriggerRandomEvent(this);
     this.deferredActions.runAllFor(player, () => {
       this.researchedPlayers.add(player.id);
       if (this.researchedPlayers.size === this.players.length) {
@@ -1276,6 +1300,11 @@ export class Game implements IGame, Logger {
     this.activePlayer = player;
     player.actionsTakenThisGame++;
     player.actionsTakenThisRound = 0;
+
+    if (runAutoActionCardsAtTurnStart(this, player) > 0 && this.deferredActions.length > 0) {
+      this.deferredActions.runAllFor(player, () => player.takeAction());
+      return;
+    }
 
     player.takeAction();
   }
@@ -1460,6 +1489,7 @@ export class Game implements IGame, Logger {
     if (this.phase !== Phase.SOLAR) {
       this.grantPlacementBonuses(player, space, coveringExistingTile);
       this.grantTilePlacementBonuses(player, space, arcadianCommunityBonus);
+      onRoguelikeTilePlaced(player);
 
       AresHandler.ifAres(this, (aresData) => {
         AresHandler.maybeIncrementMilestones(aresData, player, space, hazardSeverity(initialTileType));

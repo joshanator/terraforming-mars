@@ -10,7 +10,7 @@ import {getAscensionXPMultiplier} from '../../common/roguelike/AscensionTree';
 import {getUpgradeXPEffects} from '../../common/roguelike/UpgradeTreeState';
 import {ProfileManager} from './ProfileManager';
 import {getRoguelikeSettings} from './RoguelikeGameSetup';
-import {RoguelikeProfile, createProfileStats} from '../../common/roguelike/Profile';
+import {RoguelikeProfile, createProfileStats, getProfileProgressionSpeed} from '../../common/roguelike/Profile';
 import {getGlobalParameterMaximums} from '../../common/boards/GlobalParameterMaximums';
 import * as constants from '../../common/constants';
 import {CardType} from '../../common/cards/CardType';
@@ -55,6 +55,8 @@ export class XPCalculator {
       ascensionNodes: profile.ascensionTree?.unlockedNodes ?? [],
       upgradeNodes: profile.upgradeTree.unlockedNodes,
       highestAscensionPointsRecord: profile.highestAscensionPointsRecord ?? 0,
+      activeProtocols: game.gameOptions.roguelikeProtocols ?? player.roguelikeData?.activeProtocols ?? [],
+      progressionSpeed: getProfileProgressionSpeed(profile),
     };
     const summary = calculateRunXPSummary(stats, ascensionMultiplier, aborted, upgradeXP, multiplierContext);
 
@@ -117,6 +119,7 @@ export class XPCalculator {
 
     // Aborted runs never count as wins or extend win streaks.
     const won = aborted ? false : game.isSoloModeWin();
+    const fullTerraformWin = !aborted && game.marsIsTerraformed();
     const ascensionStats = profile.ascensionStats ?? createProfileStats();
     const winStreak = won ? ascensionStats.currentWinStreak + 1 : 0;
 
@@ -130,6 +133,7 @@ export class XPCalculator {
       oceansMaxed,
       venusMaxed,
       won,
+      fullTerraformWin,
       aborted,
       winStreak,
       cardsPlayedList,
@@ -142,6 +146,7 @@ export class XPCalculator {
       boardName: game.gameOptions.boardName,
       corporationName,
       seed: player.roguelikeData?.seed,
+      activeProtocols: [...(game.gameOptions.roguelikeProtocols ?? player.roguelikeData?.activeProtocols ?? [])],
     };
   }
 

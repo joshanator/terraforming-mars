@@ -189,7 +189,7 @@ describe('XPReward multiplier breakdown', () => {
       {ascensionNodes: ['asc_tr_1'], upgradeNodes: ['xp_win_1', 'xp_streak_1', 'xp_mult_1'], highestAscensionPointsRecord: 2},
     );
 
-    expect(reward.ascensionRecordMultiplier).eq(1.14);
+    expect(reward.ascensionRecordMultiplier).eq(1.38);
     expect(reward.total).eq(
       Math.floor(
         reward.subtotal *
@@ -209,6 +209,6 @@ describe('XPReward multiplier breakdown', () => {
     );
 
     const group = breakdown.groups.find((entry) => entry.label.startsWith('Best ascension'));
-    expect(group?.multiplier).eq(1.14);
+    expect(group?.multiplier).eq(1.38);
   });
 });

@@ -97,17 +97,21 @@ export function playsToNextLevel(timesPlayed: number): number {
 export function getCardProgressMultiplier(
   upgradeMultiplier: number = 1,
   ascensionMultiplier: number = 1,
+  progressionSpeed: number = 1,
 ): number {
-  return upgradeMultiplier * ascensionMultiplier;
+  return upgradeMultiplier * ascensionMultiplier * progressionSpeed;
 }
 
 /**
- * Scale play counts by an ascension card-progress multiplier.
- * Always awards at least the raw plays recorded this run.
+ * Scale play counts by combined card-progress multiplier (upgrades * ascension * profile speed).
+ * Preserves fractional progress for 0.5x speed profiles and rounds for >1x multipliers.
  */
 export function applyCardProgressMultiplier(plays: number, multiplier: number): number {
-  if (plays <= 0 || multiplier <= 1) {
+  if (plays <= 0 || multiplier === 1 || multiplier <= 0) {
     return plays;
+  }
+  if (multiplier < 1) {
+    return Math.round(plays * multiplier * 100) / 100;
   }
   return Math.max(plays, Math.round(plays * multiplier));
 }

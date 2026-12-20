@@ -25,6 +25,7 @@ export const UPGRADE_CATEGORY_ORDER: ReadonlyArray<UpgradeCategory> = [
   UpgradeCategory.PRELUDES,
   UpgradeCategory.CARD_MANAGEMENT,
   UpgradeCategory.XP,
+  UpgradeCategory.EVENTS,
   UpgradeCategory.ASCENSION,
   UpgradeCategory.EXPANSIONS,
 ];
@@ -38,6 +39,7 @@ export const UPGRADE_TILE_ORDER: ReadonlyArray<string> = [
   'prelude_slots', 'prelude_choices',
   'card_draw', 'ban_slots', 'card_progress',
   'xp_mult', 'xp_param', 'xp_win', 'xp_streak',
+  'supply_drops', 'luck', 'contract_slots', 'contract_choices', 'event_chance', 'event_reward',
   'ascension_unlock',
 ];
 
@@ -49,6 +51,7 @@ const UPGRADE_CATEGORY_LABELS: Record<UpgradeCategory, string> = {
   [UpgradeCategory.PRELUDES]: 'Preludes',
   [UpgradeCategory.CARD_MANAGEMENT]: 'Cards & Bans',
   [UpgradeCategory.XP]: 'XP Rewards',
+  [UpgradeCategory.EVENTS]: 'Contracts, Relics & Events',
   [UpgradeCategory.EXPANSIONS]: 'Expansions',
   [UpgradeCategory.ASCENSION]: 'Ascension',
 };
@@ -61,6 +64,7 @@ const UPGRADE_CATEGORY_DESCRIPTIONS: Partial<Record<UpgradeCategory, string>> = 
   [UpgradeCategory.PRELUDES]: 'Unlock and expand prelude options.',
   [UpgradeCategory.CARD_MANAGEMENT]: 'More starting cards, wildcard ban slots, and faster card leveling.',
   [UpgradeCategory.XP]: 'Earn more profile XP from runs.',
+  [UpgradeCategory.EVENTS]: 'Expand Mission Contracts & draft choices, unlock Supply Drops, boost Luck for rarer Relics & Contracts, and increase Random Event odds.',
   [UpgradeCategory.ASCENSION]: 'Unlock the permanent ascension tree.',
 };
 
@@ -273,6 +277,20 @@ export function formatUpgradeBonusTotal(bonusType: UpgradeBonusType, total: numb
     const pct = Math.round(total * 100);
     return `+${pct}% streak bonus per win`;
   }
+  case UpgradeBonusType.EVENT_CHANCE: {
+    const pct = Math.round(total * 100);
+    return `+${pct}% random event chance`;
+  }
+  case UpgradeBonusType.EVENT_REWARD: {
+    const pct = Math.round(total * 100);
+    return `+${pct}% event rewards`;
+  }
+  case UpgradeBonusType.SUPPLY_DROPS:
+    return `+${total} Supply Drop${total === 1 ? '' : 's'} per run`;
+  case UpgradeBonusType.LUCK:
+    return `+${total} Luck`;
+  case UpgradeBonusType.UNLOCK_BLACK_MARKET:
+    return total > 0 ? 'Orbital Black Market unlocked' : '';
   case UpgradeBonusType.UNLOCK_ASCENSION:
     return total > 0 ? 'Ascension tree unlocked' : '';
   case UpgradeBonusType.UNLOCK_EXPANSION:
@@ -289,7 +307,11 @@ export function getTileCurrentBonusText(tile: UpgradeDisplayTile, unlockedNodes:
     return undefined;
   }
   const bonusType = tile.levels[0].bonusType;
-  if (bonusType === UpgradeBonusType.UNLOCK_ASCENSION || bonusType === UpgradeBonusType.UNLOCK_EXPANSION) {
+  if (
+    bonusType === UpgradeBonusType.UNLOCK_ASCENSION ||
+    bonusType === UpgradeBonusType.UNLOCK_EXPANSION ||
+    bonusType === UpgradeBonusType.UNLOCK_BLACK_MARKET
+  ) {
     return tile.levels[0].description;
   }
   const total = getTileCurrentBonusValue(tile, unlockedNodes);

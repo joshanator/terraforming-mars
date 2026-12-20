@@ -30,6 +30,7 @@ export class FirestoreDatabase implements IDatabase {
     this.db = options?.firestore ?? new Firestore({
       projectId: options?.projectId ?? process.env.GOOGLE_CLOUD_PROJECT ?? process.env.FIREBASE_PROJECT_ID,
       databaseId,
+      preferRest: true,
     });
   }
 

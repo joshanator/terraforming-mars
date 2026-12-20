@@ -48,7 +48,9 @@ interface CareerSummary {
   finalLevel: number;
   finalTotalXP: number;
   ascensions: number;
+  totalAscPoints: number;
   pendingAscPoints: number;
+  unlockedAscNodes: string[];
   stalledRuns: number;
 }
 
@@ -93,6 +95,12 @@ function runCareer(persona: PlaytestPersona, numRuns: number, seedBase: number):
     if (ascAfter > ascBefore && firstAscensionRun === null) {
       firstAscensionRun = i + 1;
     }
+    if ((i + 1) % 50 === 0) {
+      const pNow = pm.getProfile(profile.id);
+      process.stderr.write(
+        `[${persona}] run ${i + 1}/${numRuns} | Asc ${pNow?.ascensionCount ?? 0} | AP ${pNow?.ascensionPoints ?? 0} | Nodes ${pNow?.ascensionTree.unlockedNodes.length ?? 0} | Lvl ${getLevel(pNow?.totalXP ?? 0)}\n`,
+      );
+    }
   }
 
   const finalProfile = pm.getProfile(profile.id)!;
@@ -105,7 +113,9 @@ function runCareer(persona: PlaytestPersona, numRuns: number, seedBase: number):
     finalLevel: getLevel(finalProfile.totalXP),
     finalTotalXP: finalProfile.totalXP,
     ascensions: finalProfile.ascensionCount ?? 0,
+    totalAscPoints: finalProfile.ascensionPoints ?? 0,
     pendingAscPoints: getPendingAscensionPoints(finalProfile),
+    unlockedAscNodes: [...finalProfile.ascensionTree.unlockedNodes],
     stalledRuns: runs.filter((r) => r.stalled).length,
   };
 }
@@ -151,11 +161,17 @@ function main(): void {
 
     const allRuns = allCareers.flatMap((c) => c.runs);
     const totalWins = allRuns.filter((r) => r.won).length;
+    const totalFullTF = allRuns.filter((r) => r.fullTerraformWin).length;
     const totalStalls = allRuns.filter((r) => r.stalled).length;
+    const totalMarketBuys = allRuns.reduce((s, r) => s + r.blackMarketBuys, 0);
+    const totalEvents = allRuns.reduce((s, r) => s + r.eventsCompleted, 0);
+    const totalEditions = allRuns.reduce((s, r) => s + r.cardEditionsCount, 0);
+    const hotRuns = allRuns.filter((r) => r.protocolHeat > 0).length;
 
-    console.log(`\n=== ROGUELIKE PLAYTEST REPORT (${allRuns.length} games across ${allCareers.length} careers) ===`);
-    console.log(`Overall Win Rate: ${((100 * totalWins) / allRuns.length).toFixed(1)}% (${totalWins}/${allRuns.length}), Stalls: ${totalStalls}`);
+    console.log(`\n=== ROGUELIKE PLAYTEST REPORT (1x speed | ${allRuns.length} games across ${allCareers.length} careers of ${runsPerCareer} runs each) ===`);
+    console.log(`Overall Win Rate: ${((100 * totalWins) / allRuns.length).toFixed(1)}% (${totalWins}/${allRuns.length}, Full TF: ${totalFullTF}), Stalls: ${totalStalls}`);
     console.log(`Overall Avg: TR=${avg(allRuns.map((r) => r.finalTR))}, VP=${avg(allRuns.map((r) => r.finalVP))}, Cards=${avg(allRuns.map((r) => r.cardsPlayed))}, Tiles=${avg(allRuns.map((r) => r.tilesPlaced))}, XP=${avg(allRuns.map((r) => r.xpEarned))}`);
+    console.log(`Mechanics Exercised: Events=${totalEvents} (${avg(allRuns.map((r) => r.eventsCompleted))}/run) | MarketBuys=${totalMarketBuys} (${avg(allRuns.map((r) => r.blackMarketBuys))}/run) | CardEditions=${totalEditions} (${avg(allRuns.map((r) => r.cardEditionsCount))}/run) | ProtocolRuns=${hotRuns}/${allRuns.length}`);
 
     console.log('\n--- By Persona ---');
     for (const persona of personas) {
@@ -165,32 +181,41 @@ function main(): void {
       const firstWins = subset.map((c) => c.firstWinRun).filter((n): n is number => n !== null);
       const lvl6 = subset.map((c) => c.level6Run).filter((n): n is number => n !== null);
       const firstAsc = subset.map((c) => c.firstAscensionRun).filter((n): n is number => n !== null);
+      const maxAsc = Math.max(...subset.map((c) => c.ascensions));
+      const maxAP = Math.max(...subset.map((c) => c.totalAscPoints));
+      const sampleNodes = subset[0]?.unlockedAscNodes ?? [];
+      const exps = sampleNodes.filter((id) => ['asc_moon', 'asc_venus', 'asc_colonies', 'asc_turmoil', 'asc_ares', 'asc_pathfinders'].includes(id));
+      const bps = sampleNodes.filter((id) => id.startsWith('asc_card_'));
       console.log(
         `  ${persona.padEnd(12)} | Win%=${((100 * wins) / runs.length).toFixed(1).padStart(5)}% | ` +
         `AvgTR=${avg(runs.map((r) => r.finalTR)).padStart(4)} | AvgXP=${avg(runs.map((r) => r.xpEarned)).padStart(6)} | ` +
         `1stWin=${firstWins.length ? avg(firstWins) : 'none'} | Lvl6=${lvl6.length ? avg(lvl6) : 'none'} | ` +
-        `1stAsc=${firstAsc.length ? avg(firstAsc) : 'none'} | FinalLvl=${avg(subset.map((c) => c.finalLevel))}`,
+        `1stAsc=${firstAsc.length ? avg(firstAsc) : 'none'} | Ascs=${maxAsc} | AP=${maxAP} | ` +
+        `Nodes=${sampleNodes.length} (Exps:${exps.length}, BPs:${bps.length})`,
       );
     }
 
-    console.log('\n--- By Profile Level Bracket ---');
-    const brackets: Array<{label: string; match: (r: SimulatedRunResult) => boolean}> = [
-      {label: 'L0-L2  (Early)', match: (r) => r.ascensionCount === 0 && r.profileLevelBefore <= 2},
-      {label: 'L3-L5  (Pre-Asc)', match: (r) => r.ascensionCount === 0 && r.profileLevelBefore >= 3 && r.profileLevelBefore <= 5},
-      {label: 'L6-L10 (Mid)', match: (r) => r.ascensionCount === 0 && r.profileLevelBefore >= 6 && r.profileLevelBefore <= 10},
-      {label: 'L11+   (Late)', match: (r) => r.ascensionCount === 0 && r.profileLevelBefore >= 11},
-      {label: 'Asc 1+ (Prestige)', match: (r) => r.ascensionCount >= 1},
+    console.log('\n--- By Ascension Depth ---');
+    const ascBrackets: Array<{label: string; match: (r: SimulatedRunResult) => boolean}> = [
+      {label: 'Asc 0 L0-L5', match: (r) => r.ascensionCount === 0 && r.profileLevelBefore <= 5},
+      {label: 'Asc 0 L6-L10', match: (r) => r.ascensionCount === 0 && r.profileLevelBefore >= 6 && r.profileLevelBefore <= 10},
+      {label: 'Asc 0 L11+', match: (r) => r.ascensionCount === 0 && r.profileLevelBefore >= 11},
+      {label: 'Asc 1', match: (r) => r.ascensionCount === 1},
+      {label: 'Asc 2', match: (r) => r.ascensionCount === 2},
+      {label: 'Asc 3-4', match: (r) => r.ascensionCount >= 3 && r.ascensionCount <= 4},
+      {label: 'Asc 5-7', match: (r) => r.ascensionCount >= 5 && r.ascensionCount <= 7},
+      {label: 'Asc 8+', match: (r) => r.ascensionCount >= 8},
     ];
-    for (const b of brackets) {
+    for (const b of ascBrackets) {
       const sub = allRuns.filter(b.match);
       if (sub.length === 0) {
         continue;
       }
       const w = sub.filter((r) => r.won).length;
       console.log(
-        `  ${b.label.padEnd(18)} | n=${String(sub.length).padStart(3)} | Win%=${((100 * w) / sub.length).toFixed(1).padStart(5)}% | ` +
+        `  ${b.label.padEnd(14)} | n=${String(sub.length).padStart(4)} | Win%=${((100 * w) / sub.length).toFixed(1).padStart(5)}% | ` +
         `AvgTR=${avg(sub.map((r) => r.finalTR)).padStart(4)} | AvgGens=${avg(sub.map((r) => r.maxGenerations)).padStart(4)} | ` +
-        `AvgXP=${avg(sub.map((r) => r.xpEarned)).padStart(6)} | Contracts=${avg(sub.map((r) => r.completedContracts))}/${avg(sub.map((r) => r.totalContracts))}`,
+        `AvgXP=${avg(sub.map((r) => r.xpEarned)).padStart(7)} | Heat=${avg(sub.map((r) => r.protocolHeat))} | Mkt=${avg(sub.map((r) => r.blackMarketBuys))} | Eds=${avg(sub.map((r) => r.cardEditionsCount))}`,
       );
     }
 

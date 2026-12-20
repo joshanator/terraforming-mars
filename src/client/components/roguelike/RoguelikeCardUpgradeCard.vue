@@ -8,7 +8,7 @@
     }"
   >
     <div class="rl-card-upgrade__art">
-      <Card :card="cardArt" />
+      <Card :card="cardArt" :roguelike-info="roguelikeCardInfo" />
     </div>
 
     <div class="rl-card-upgrade__details">
@@ -39,14 +39,25 @@
               <span class="rl-card-upgrade__cost"> · {{ row.def.pointCost }}pt</span>
               <span class="rl-card-upgrade__desc" :title="row.def.description"> · {{ row.def.description }}</span>
             </div>
-            <button
-              type="button"
-              class="rl-card-upgrade__buy"
-              :disabled="!row.canBuy"
-              @click="$emit('buy', row.def.id)"
-            >
-              {{ row.isMaxed ? 'Maxed' : 'Buy' }}
-            </button>
+            <div class="rl-card-upgrade__actions">
+              <button
+                v-if="row.canBuyMax"
+                type="button"
+                class="rl-card-upgrade__max"
+                :title="'Spend all available points on ' + row.def.name + ' only'"
+                @click="$emit('buy-max', row.def.id)"
+              >
+                Max
+              </button>
+              <button
+                type="button"
+                class="rl-card-upgrade__buy"
+                :disabled="!row.canBuy"
+                @click="$emit('buy', row.def.id)"
+              >
+                {{ row.isMaxed ? 'Maxed' : 'Buy' }}
+              </button>
+            </div>
           </div>
           <div v-if="row.lockReason" class="rl-card-upgrade__lock">
             {{ row.lockReason }}
@@ -71,9 +82,12 @@ import {defineComponent, PropType} from 'vue';
 import Card from '@/client/components/card/Card.vue';
 import {CardName} from '@/common/cards/CardName';
 import {CardType} from '@/common/cards/CardType';
+import {RoguelikeCardInfoModel} from '@/common/models/GameModel';
 import {getCard} from '@/client/cards/ClientCardManifest';
 import {CardProgress, calculateCardLevel, playsToNextLevel} from '@/common/roguelike/CardProgress';
 import {
+  AUTO_UPGRADE_STRATEGIES,
+  AutoUpgradeStrategy,
   canPurchaseCardUpgrade,
   getAvailablePoints,
   getCardUpgradeMaxRank,
@@ -87,6 +101,7 @@ interface UpgradeRow {
   maxRank: number;
   isMaxed: boolean;
   canBuy: boolean;
+  canBuyMax: boolean;
   lockReason: string;
 }
 
@@ -119,7 +134,7 @@ export default defineComponent({
       default: '',
     },
   },
-  emits: ['buy', 'skip'],
+  emits: ['buy', 'buy-max', 'skip'],
   computed: {
     cardInfo() {
       return getCard(this.cardName as CardName);
@@ -133,6 +148,17 @@ export default defineComponent({
     cardArt(): {name: CardName} {
       return {name: this.cardName as CardName};
     },
+    roguelikeCardInfo(): RoguelikeCardInfoModel {
+      return {
+        level: this.level,
+        timesPlayed: this.progress.timesPlayed || 0,
+        mastered: Boolean(this.progress.mastered),
+        freeDeckPurchase: Boolean(this.progress.freeDeckPurchase),
+        costReduction: this.progress.costReduction || 0,
+        startingMegaCreditsBonus: this.progress.startingMegaCreditsBonus || 0,
+        deckPositionBonus: this.progress.deckPositionBonus || 0,
+      };
+    },
     level(): number {
       return calculateCardLevel(this.progress.timesPlayed || 0);
     },
@@ -145,17 +171,24 @@ export default defineComponent({
     upgradeRows(): ReadonlyArray<UpgradeRow> {
       const defs = getCardUpgradesForType(this.cardType);
       const upgrades = this.progress.upgrades ?? {};
+      const pts = this.availablePoints;
       return defs.map((def) => {
         const ranks = upgrades[def.id] ?? 0;
         const maxRank = getCardUpgradeMaxRank(def, this.cardCost);
         const isMaxed = ranks >= maxRank;
         const check = canPurchaseCardUpgrade(this.progress, def.id, this.cardType, this.cardCost);
+        const remainingRanks = Math.max(0, maxRank - ranks);
+        const affordableRanks = def.pointCost > 0 ? Math.floor(pts / def.pointCost) : 0;
+        const canBuyMax = check.ok &&
+          AUTO_UPGRADE_STRATEGIES.includes(def.id as AutoUpgradeStrategy) &&
+          Math.min(remainingRanks, affordableRanks) >= 2;
         return {
           def,
           ranks,
           maxRank,
           isMaxed,
           canBuy: check.ok,
+          canBuyMax,
           lockReason: isMaxed || check.ok ? '' : (check.reason ?? 'Locked'),
         };
       });
@@ -265,6 +298,29 @@ export default defineComponent({
 .rl-card-upgrade__cost,
 .rl-card-upgrade__desc {
   color: #666;
+}
+
+.rl-card-upgrade__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.rl-card-upgrade__max {
+  padding: 3px 8px;
+  background: rgba(56, 189, 248, 0.22);
+  color: #bae6fd;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.rl-card-upgrade__max:hover {
+  background: rgba(56, 189, 248, 0.38);
+  color: #fff;
 }
 
 .rl-card-upgrade__buy {

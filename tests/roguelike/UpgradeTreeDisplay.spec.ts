@@ -133,6 +133,7 @@ describe('UpgradeTreeDisplay', () => {
       UpgradeCategory.PRELUDES,
       UpgradeCategory.CARD_MANAGEMENT,
       UpgradeCategory.XP,
+      UpgradeCategory.EVENTS,
       UpgradeCategory.ASCENSION,
     ]);
     expect(sections[0].title).eq('Starting Resources');

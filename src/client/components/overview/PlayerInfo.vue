@@ -15,9 +15,9 @@
             </div>
           </span>
         </div>
-        <div>
-          <div class="icon-first-player" v-if="firstForGen && playerView.players.length > 1" v-i18n>1st</div>
-          <PlayerStatus :timer="player.timer" :showTimer="playerView.game.gameOptions.showTimers" :liveTimer="playerView.game.phase !== Phase.END" :firstForGen="firstForGen" :actionLabel="actionLabel" />
+        <div v-if="!isSolo || playerView.game.gameOptions.showTimers">
+          <div class="icon-first-player" v-if="firstForGen && !isSolo" v-i18n>1st</div>
+          <PlayerStatus :timer="player.timer" :showTimer="playerView.game.gameOptions.showTimers" :liveTimer="playerView.game.phase !== Phase.END" :firstForGen="firstForGen" :actionLabel="isSolo ? 'none' : actionLabel" />
         </div>
       </div>
       <PlayerResources :player="player" />
@@ -30,7 +30,7 @@
             <div class="played-cards-count">{{ numberOfPlayedCards }}</div>
           </div>
         </div>
-        <AppButton class="played-cards-button" size="tiny" @click="togglePlayerDetails" :title="buttonLabel" />
+        <AppButton v-if="!isSolo" class="played-cards-button" size="tiny" @click="togglePlayerDetails" :title="buttonLabel" />
       </div>
       <div class="tag-display player-board-blue-action-counter" :class="tooltipCss" :data-tooltip="$t('The number of available actions on active cards')">
         <div class="tag-count tag-action-card">
@@ -104,6 +104,9 @@ export default defineComponent({
     PlayerStatus,
   },
   computed: {
+    isSolo(): boolean {
+      return this.playerView.players.length === 1;
+    },
     tooltipCss(): string {
       return 'tooltip tooltip-' + (this.isTopBar ? 'bottom' : 'top');
     },
@@ -115,7 +118,7 @@ export default defineComponent({
       return 'https://discord.com/users/' + encodeURIComponent(this.player.discordId);
     },
     playerSymbol(): string {
-      return playerSymbol(this.player.color, ' ');
+      return this.isSolo ? '' : playerSymbol(this.player.color, ' ');
     },
     Phase(): typeof Phase {
       return Phase;

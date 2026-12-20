@@ -70,6 +70,33 @@
         </button>
       </div>
 
+      <div class="rl-hub__create-options">
+        <div class="rl-hub__option-group">
+          <span class="rl-hub__option-label">Progression Speed</span>
+          <div class="rl-hub__speed-group" role="radiogroup" aria-label="Progression speed">
+            <button
+              v-for="speed in progressionSpeedOptions"
+              :key="speed"
+              type="button"
+              class="rl-hub__speed-btn"
+              :class="{'rl-hub__speed-btn--active': newProfileSpeed === speed}"
+              @click="newProfileSpeed = speed"
+            >
+              {{ speed }}×
+            </button>
+          </div>
+          <span class="rl-hub__option-hint">Scales Run XP &amp; Card progression (1× is standard balanced speed)</span>
+        </div>
+
+        <label class="rl-hub__checkbox-option">
+          <input
+            v-model="newProfileSkipTutorials"
+            type="checkbox"
+          >
+          <span>No tutorials (skip first-time mechanic popups)</span>
+        </label>
+      </div>
+
       <div v-if="profiles.length > 0">
         <h3 class="rl-hub__section-title">Select Profile:</h3>
         <div
@@ -81,6 +108,9 @@
           <div>
             <div class="rl-hub__profile-name">
               {{ p.name }}
+              <span v-if="p.progressionSpeed && p.progressionSpeed !== 1" class="rl-hub__speed-pill">
+                {{ p.progressionSpeed }}× Speed
+              </span>
               <span v-if="p.activeRun" class="rl-hub__active-pill">In-Progress Run</span>
             </div>
             <div class="rl-hub__profile-meta">
@@ -111,8 +141,9 @@
         <RoguelikeCardUpgradeQueue
           :cards="upgradeQueueCards"
           @buy="buyCardUpgradeFromQueue"
+          @auto-upgrade="(payload) => autoUpgradeCards(payload.strategy, payload.cardNames, true)"
           @skip="skipCardUpgrade"
-          @done="finishCardUpgradeQueue"
+          @skip-all="finishCardUpgradeQueue"
         />
       </div>
 
@@ -130,6 +161,13 @@
         <div class="rl-hub__dashboard-header">
           <div class="rl-hub__dashboard-identity">
             <span class="rl-hub__profile-heading">{{ selectedProfile.name }}</span>
+            <span
+              v-if="selectedProfile.progressionSpeed && selectedProfile.progressionSpeed !== 1"
+              class="rl-hub__speed-pill"
+              title="Profile XP and Card progression speed"
+            >
+              {{ selectedProfile.progressionSpeed }}× Speed
+            </span>
             <button type="button" class="rl-hub__secondary-btn" @click="clearProfile">
               ← Switch Profile
             </button>
@@ -157,7 +195,14 @@
             :class="{'rl-hub__tab--active': activeTab === tab.id}"
             @click="activeTab = tab.id"
           >
-            {{ tab.label }}
+            <span>{{ tab.label }}</span>
+            <span
+              v-if="tabBadge(tab.id)"
+              class="rl-hub__tab-badge"
+              :class="'rl-hub__tab-badge--' + tab.id"
+            >
+              {{ tabBadge(tab.id) }}
+            </span>
           </button>
         </div>
 
@@ -170,6 +215,7 @@
             :mastered-count="masteredCount"
             :upgrades-unlocked="unlockedNodes.size"
             :ascension-nodes-unlocked="ascensionUnlockedNodes.size"
+            :unlocked-protocols="selectedProfile.discoveredProtocols ?? []"
             @start="startRun"
           />
 
@@ -191,6 +237,7 @@
             v-else-if="activeTab === 'cards'"
             :profile="selectedProfile"
             @buy-upgrade="buyCardUpgrade"
+            @auto-upgrade="(payload) => autoUpgradeCards(payload.strategy, payload.cardNames, false)"
             @ban="(name) => setBanState(name, 'ban')"
             @unban="(name) => setBanState(name, 'unban')"
             @error="(msg) => showNotice(msg)"
@@ -203,6 +250,11 @@
             @unlock="unlockAscensionNode"
           />
 
+          <RoguelikeUnlocksTab
+            v-else-if="activeTab === 'unlocks'"
+            :profile="selectedProfile"
+          />
+
           <RoguelikeStatsTab
             v-else-if="activeTab === 'stats'"
             :profile="selectedProfile"
@@ -210,6 +262,14 @@
         </div>
       </template>
     </div>
+
+    <MechanicTutorialModal
+      v-if="activeHubTutorialId && selectedProfile"
+      :tutorial-id="activeHubTutorialId"
+      :profile-id="selectedProfile.id"
+      @dismissed="onHubTutorialDismissed"
+      @dismissed-all="onHubTutorialDismissedAll"
+    />
   </div>
 </template>
 
@@ -220,7 +280,10 @@ import RoguelikePlayTab from '@/client/components/roguelike/RoguelikePlayTab.vue
 import RoguelikeCardUpgradeQueue from '@/client/components/roguelike/RoguelikeCardUpgradeQueue.vue';
 import RoguelikeCardsTab from '@/client/components/roguelike/RoguelikeCardsTab.vue';
 import RoguelikeAscensionTab from '@/client/components/roguelike/RoguelikeAscensionTab.vue';
+import RoguelikeUnlocksTab from '@/client/components/roguelike/RoguelikeUnlocksTab.vue';
 import RoguelikeStatsTab from '@/client/components/roguelike/RoguelikeStatsTab.vue';
+import MechanicTutorialModal from '@/client/components/roguelike/MechanicTutorialModal.vue';
+import {ALL_MECHANIC_TUTORIAL_IDS, MechanicTutorialId} from '@/common/roguelike/MechanicTutorials';
 import {paths} from '@/common/app/paths';
 import {CardName} from '@/common/cards/CardName';
 import {CardType} from '@/common/cards/CardType';
@@ -230,10 +293,15 @@ import {getLevel, getLevelProgress} from '@/common/roguelike/Leveling';
 import {computeAscensionEffects} from '@/common/roguelike/AscensionTree';
 import {getUpgradeableCards} from '@/common/roguelike/CardUpgradeQueue';
 import {
+  PROGRESSION_SPEED_OPTIONS,
+  ProgressionSpeed,
   RoguelikeProfile,
   RoguelikeActiveRun,
+  canAscend,
+  getAvailableAscensionPoints,
   getAvailableUpgradePoints,
   getPendingAscensionPoints,
+  getProfileProgressionSpeed,
 } from '@/common/roguelike/Profile';
 import {ComputedUpgradeBonuses} from '@/common/roguelike/UpgradeTreeState';
 import {
@@ -260,6 +328,7 @@ interface ProfileSummary {
   totalRuns: number;
   totalWins: number;
   activeRun?: RoguelikeActiveRun;
+  progressionSpeed?: ProgressionSpeed;
 }
 
 interface PlaySettingsModel {
@@ -291,7 +360,7 @@ interface PlaySettingsModel {
   };
 }
 
-type RoguelikeTabId = 'play' | 'upgrades' | 'cards' | 'ascension' | 'stats';
+type RoguelikeTabId = 'play' | 'upgrades' | 'cards' | 'ascension' | 'unlocks' | 'stats';
 
 function toProfileSummary(profile: RoguelikeProfile | ProfileSummary): ProfileSummary {
   if ('totalRuns' in profile && typeof profile.totalRuns === 'number') {
@@ -310,6 +379,7 @@ function toProfileSummary(profile: RoguelikeProfile | ProfileSummary): ProfileSu
     totalRuns: full.stats?.totalRuns ?? 0,
     totalWins: full.stats?.totalWins ?? 0,
     activeRun: full.activeRun,
+    progressionSpeed: getProfileProgressionSpeed(full),
   };
 }
 
@@ -321,12 +391,17 @@ export default defineComponent({
     RoguelikeCardUpgradeQueue,
     RoguelikeCardsTab,
     RoguelikeAscensionTab,
+    RoguelikeUnlocksTab,
     RoguelikeStatsTab,
+    MechanicTutorialModal,
   },
   data() {
     return {
       profiles: [] as ProfileSummary[],
       newProfileName: '',
+      newProfileSkipTutorials: false,
+      newProfileSpeed: 1 as ProgressionSpeed,
+      progressionSpeedOptions: PROGRESSION_SPEED_OPTIONS,
       selectedProfile: null as RoguelikeProfile | null,
       activeTab: 'play' as RoguelikeTabId,
       showUpgradeQueue: false,
@@ -340,12 +415,14 @@ export default defineComponent({
       showExternalBrowserSignIn: isEmbeddedWebview(),
       standaloneSignInUrl: getStandaloneSignInUrl(),
       unsubscribeAuth: null as (() => void) | null,
+      previousViewport: null as string | null,
       tabs: [
-        {id: 'play' as RoguelikeTabId, label: 'Play'},
-        {id: 'upgrades' as RoguelikeTabId, label: 'Upgrades'},
-        {id: 'cards' as RoguelikeTabId, label: 'Cards'},
-        {id: 'ascension' as RoguelikeTabId, label: 'Ascension'},
-        {id: 'stats' as RoguelikeTabId, label: 'Stats'},
+        {id: 'play' as RoguelikeTabId, label: '▶ Play'},
+        {id: 'upgrades' as RoguelikeTabId, label: '⚡ Upgrades'},
+        {id: 'cards' as RoguelikeTabId, label: '🃏 Cards'},
+        {id: 'ascension' as RoguelikeTabId, label: '✨ Ascension'},
+        {id: 'unlocks' as RoguelikeTabId, label: '🔓 Unlocks'},
+        {id: 'stats' as RoguelikeTabId, label: '📊 Stats'},
       ],
     };
   },
@@ -393,8 +470,32 @@ export default defineComponent({
       }
       return (this.settings.baseStartingCards ?? ROGUELIKE_BASE_STARTING_CARDS) + (this.settings.netCardDrawBonus ?? 0);
     },
+    activeHubTutorialId(): MechanicTutorialId | undefined {
+      const p = this.selectedProfile;
+      if (!p) {
+        return undefined;
+      }
+      const seen = new Set<MechanicTutorialId>(p.seenTutorials ?? []);
+      const protocolsUnlocked = computeAscensionEffects(p.ascensionTree?.unlockedNodes ?? []).missionProtocolsUnlocked;
+      if (this.activeTab === 'play' && protocolsUnlocked && (p.discoveredProtocols?.length ?? 0) > 0 && !seen.has('mission_protocols')) {
+        return 'mission_protocols';
+      }
+      if ((this.activeTab === 'cards' || this.showUpgradeQueue) && p.cardProgress.length > 0 && !seen.has('card_upgrades')) {
+        return 'card_upgrades';
+      }
+      if (this.activeTab === 'ascension' && !seen.has('ascension')) {
+        return 'ascension';
+      }
+      return undefined;
+    },
   },
   async mounted() {
+    const viewport = document.querySelector('meta[name="viewport"]');
+    if (viewport !== null) {
+      this.previousViewport = viewport.getAttribute('content') ?? '';
+      viewport.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover');
+    }
+
     this.authUser = await waitForAuthReady();
     let lastUid = this.authUser?.uid ?? null;
     this.unsubscribeAuth = subscribeAuthState((user) => {
@@ -422,8 +523,26 @@ export default defineComponent({
   beforeUnmount() {
     this.unsubscribeAuth?.();
     this.unsubscribeAuth = null;
+    if (this.previousViewport !== null) {
+      document.querySelector('meta[name="viewport"]')?.setAttribute('content', this.previousViewport);
+      this.previousViewport = null;
+    }
   },
   methods: {
+    onHubTutorialDismissed(id: MechanicTutorialId): void {
+      if (!this.selectedProfile) {
+        return;
+      }
+      const seen = new Set<MechanicTutorialId>(this.selectedProfile.seenTutorials ?? []);
+      seen.add(id);
+      this.selectedProfile.seenTutorials = Array.from(seen);
+    },
+    onHubTutorialDismissedAll(): void {
+      if (!this.selectedProfile) {
+        return;
+      }
+      this.selectedProfile.seenTutorials = [...ALL_MECHANIC_TUTORIAL_IDS];
+    },
     showNotice(message: string): void {
       this.statusNotice = message;
     },
@@ -459,6 +578,27 @@ export default defineComponent({
     cardTypeFor(cardName: string): CardType {
       return getCard(cardName as CardName)?.type ?? CardType.ACTIVE;
     },
+    tabBadge(tabId: RoguelikeTabId): string {
+      if (!this.selectedProfile) {
+        return '';
+      }
+      if (tabId === 'upgrades' && this.availablePoints > 0) {
+        return String(this.availablePoints);
+      }
+      if (tabId === 'cards' && this.upgradeQueueCards.length > 0) {
+        return String(this.upgradeQueueCards.length);
+      }
+      if (tabId === 'ascension') {
+        const ap = getAvailableAscensionPoints(this.selectedProfile);
+        if (ap > 0) {
+          return `${ap} AP`;
+        }
+        if (canAscend(this.selectedProfile)) {
+          return 'READY';
+        }
+      }
+      return '';
+    },
     async loadProfiles(): Promise<void> {
       try {
         const res = await roguelikeFetch('/api/roguelike/profiles');
@@ -489,12 +629,18 @@ export default defineComponent({
         const res = await roguelikeFetch('/api/roguelike/profiles', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({name}),
+          body: JSON.stringify({
+            name,
+            skipTutorials: this.newProfileSkipTutorials,
+            progressionSpeed: this.newProfileSpeed,
+          }),
         });
         if (res.ok) {
           const created: RoguelikeProfile = await res.json();
           this.profiles.push(toProfileSummary(created));
           this.newProfileName = '';
+          this.newProfileSkipTutorials = false;
+          this.newProfileSpeed = 1;
           this.statusNotice = '';
         } else {
           this.showNotice('Failed to create profile: ' + await res.text());
@@ -691,6 +837,44 @@ export default defineComponent({
         this.showNotice('Failed to buy card upgrade.');
       }
     },
+    async autoUpgradeCards(strategy: string, cardNames: string[], fromQueue: boolean): Promise<void> {
+      if (!this.selectedProfile || cardNames.length === 0) {
+        return;
+      }
+      try {
+        const res = await roguelikeFetch('/api/roguelike/card-upgrade', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            profileId: this.selectedProfile.id,
+            mode: 'auto_all',
+            strategy,
+            cardNames,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.profile) {
+            this.selectedProfile = data.profile;
+          }
+          const ranks = Number(data.ranksPurchased ?? 0);
+          const cardsCount = Number(data.cardsUpgraded ?? 0);
+          if (ranks > 0) {
+            this.showNotice(`Auto-upgraded ${ranks} rank${ranks === 1 ? '' : 's'} across ${cardsCount} card${cardsCount === 1 ? '' : 's'}.`);
+          } else {
+            this.showNotice('No eligible upgrades could be purchased with the selected target.');
+          }
+          if (fromQueue && this.upgradeQueueCards.length === 0) {
+            this.finishCardUpgradeQueue();
+          }
+        } else {
+          this.showNotice('Auto-upgrade failed: ' + await res.text());
+        }
+      } catch (e) {
+        console.error('Failed to auto-upgrade cards:', e);
+        this.showNotice('Failed to auto-upgrade cards.');
+      }
+    },
     async setBanState(cardName: string, action: 'ban' | 'unban'): Promise<void> {
       if (!this.selectedProfile) {
         return;
@@ -712,15 +896,18 @@ export default defineComponent({
         this.showNotice(`Failed to ${action} card.`);
       }
     },
-    async startRun(seed?: string): Promise<void> {
+    async startRun(payload?: string | {seed?: string; debugEvents?: boolean; protocols?: string[]}): Promise<void> {
       if (!this.selectedProfile) {
         return;
       }
+      const seed = typeof payload === 'string' ? payload : payload?.seed;
+      const debugEvents = typeof payload === 'object' && payload !== null ? Boolean(payload.debugEvents) : false;
+      const protocols = typeof payload === 'object' && payload !== null && Array.isArray(payload.protocols) ? payload.protocols : [];
       try {
         const res = await roguelikeFetch('/api/roguelike/start', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({profileId: this.selectedProfile.id, seed}),
+          body: JSON.stringify({profileId: this.selectedProfile.id, seed, debugEvents, protocols}),
         });
         if (res.ok) {
           const {url} = await res.json();
@@ -742,6 +929,8 @@ export default defineComponent({
   background: #1a1a2e;
   padding: clamp(16px, 4vw, 40px);
   min-height: 100vh;
+  width: 100%;
+  overflow-x: hidden;
   color: white;
   box-sizing: border-box;
 }
@@ -807,7 +996,82 @@ export default defineComponent({
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: 28px;
+  margin-bottom: 12px;
+}
+
+.rl-hub__create-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 24px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(244, 164, 96, 0.25);
+}
+
+.rl-hub__option-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.rl-hub__option-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f4a460;
+}
+
+.rl-hub__speed-group {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.rl-hub__speed-btn {
+  padding: 5px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ddd;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rl-hub__speed-btn--active {
+  background: rgba(244, 164, 96, 0.28);
+  border-color: #f4a460;
+  color: #fff3e0;
+  box-shadow: 0 0 10px rgba(244, 164, 96, 0.35);
+}
+
+.rl-hub__option-hint {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.rl-hub__checkbox-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #e2e8f0;
+  cursor: pointer;
+  user-select: none;
+}
+
+.rl-hub__speed-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  color: #bae6fd;
+  vertical-align: middle;
 }
 
 .rl-hub__name-input {
@@ -969,18 +1233,51 @@ export default defineComponent({
 }
 
 .rl-hub__tab {
-  padding: 10px 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 18px;
   border: none;
-  border-radius: 4px 4px 0 0;
+  border-radius: 6px 6px 0 0;
   cursor: pointer;
-  background: #333;
-  color: #aaa;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.rl-hub__tab:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
 }
 
 .rl-hub__tab--active {
   background: #f4a460;
-  color: #000;
-  font-weight: bold;
+  color: #0b1120;
+  font-weight: 800;
+}
+
+.rl-hub__tab-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.25);
+  color: #86efac;
+  border: 1px solid rgba(74, 222, 128, 0.55);
+}
+
+.rl-hub__tab--active .rl-hub__tab-badge {
+  background: rgba(0, 0, 0, 0.22);
+  color: #0b1120;
+  border-color: rgba(0, 0, 0, 0.35);
+}
+
+.rl-hub__tab-badge--ascension {
+  background: rgba(168, 85, 247, 0.28);
+  color: #e9d5ff;
+  border-color: rgba(192, 132, 252, 0.6);
 }
 
 .rl-hub__panel {

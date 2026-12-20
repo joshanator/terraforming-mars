@@ -26,7 +26,7 @@
         <span v-if="gameOptions.shuffleMapOption" class="game-config generic" v-i18n>(randomized tiles)</span>
       </li>
 
-      <li><div class="setup-item" v-i18n>WGT:</div>
+      <li v-if="playerNumber > 1 || gameOptions.solarPhaseOption"><div class="setup-item" v-i18n>WGT:</div>
         <div v-if="gameOptions.solarPhaseOption" class="game-config generic" v-i18n>On</div>
         <div v-else class="game-config generic" v-i18n>Off</div>
       </li>

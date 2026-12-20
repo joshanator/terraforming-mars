@@ -14,12 +14,18 @@ import {
   RunContractMetrics,
   evaluateAllContracts,
   getRunContract,
+  rollContractChoices,
   rollRunContracts,
 } from '../../src/common/roguelike/RunContracts';
 import {calculateXPReward} from '../../src/common/roguelike/XPReward';
 import {ROGUELIKE_WIN_TR} from '../../src/common/roguelike/constants';
 import {MAX_RUN_HISTORY} from '../../src/common/roguelike/Profile';
-import {applyRunRelic, maybeQueueSupplyDrop} from '../../src/server/roguelike/RunModifiers';
+import {
+  applyRunRelic,
+  maybeQueueSupplyDrop,
+  queueInitialContractDraft,
+  resolvePendingContractDraft,
+} from '../../src/server/roguelike/RunModifiers';
 import {
   createDeterministicRoguelikeRng,
   pickRandomRoguelikeBoard,
@@ -62,34 +68,31 @@ describe('Phase 4 Roguelike Features', () => {
       const startSteelProd = player.production.steel;
       const startSteel = player.steel;
       applyRunRelic(player, getRunRelic('relic_deep_core_drill')!);
-      expect(player.production.steel).to.eq(startSteelProd + 2);
-      expect(player.steel).to.eq(startSteel + 4);
+      expect(player.production.steel).to.eq(startSteelProd + 1);
+      expect(player.steel).to.eq(startSteel + 3);
       expect(player.roguelikeData.chosenRelics).to.deep.eq([
         'relic_terraform_charter',
         'relic_deep_core_drill',
       ]);
     });
 
-    it('queues an OrOptions prompt once per milestone generation', () => {
+    it('queues a pendingRelicDraft once on the base milestone generation (Gen 4)', () => {
       const [game, player] = testGame(1, {soloTR: true, roguelikeProfileId: 'test-profile'});
       player.roguelikeData = {startingVP: player.terraformRating};
 
       game.generation = 2;
       maybeQueueSupplyDrop(game);
-      expect(game.deferredActions.length).to.eq(0);
+      expect(player.roguelikeData.pendingRelicDraft).to.be.undefined;
 
-      game.generation = SUPPLY_DROP_GENERATIONS[0];
-      maybeQueueSupplyDrop(game);
-      expect(game.deferredActions.length).to.eq(1);
+      game.generation = 4;
+      const draft = maybeQueueSupplyDrop(game);
+      expect(draft).to.not.be.undefined;
+      expect(draft?.choices).to.have.length(3);
+      expect(player.roguelikeData.pendingRelicDraft?.id).to.eq(draft?.id);
 
       // Re-invoking on the same generation does not queue a duplicate supply drop.
-      maybeQueueSupplyDrop(game);
-      expect(game.deferredActions.length).to.eq(1);
-
-      const action = game.deferredActions.pop()!;
-      const prompt = action.execute();
-      expect(prompt).to.be.instanceOf(OrOptions);
-      expect((prompt as OrOptions).options).to.have.length(3);
+      const second = maybeQueueSupplyDrop(game);
+      expect(second).to.be.undefined;
     });
 
     it('has valid definitions for every relic', () => {
@@ -104,12 +107,46 @@ describe('Phase 4 Roguelike Features', () => {
   });
 
   describe('Mission Contracts & Step XP', () => {
-    it('rolls 3 contracts spanning tiers 1, 2, and 3', () => {
-      const rng = createDeterministicRoguelikeRng('contract-seed');
-      const rolled = rollRunContracts((max) => rng.nextInt(max));
-      expect(rolled).to.have.length(3);
-      const tiers = rolled.map((id) => getRunContract(id)!.tier);
-      expect(tiers).to.deep.eq([1, 2, 3]);
+    it('starts with 1 contract slot drafted from 2 distinct Luck-weighted choices', () => {
+      const [game, player] = testGame(1, {soloTR: true, roguelikeProfileId: 'test-profile'});
+      player.roguelikeData = {startingVP: player.terraformRating};
+
+      const draft = queueInitialContractDraft(game);
+      expect(draft).to.not.be.undefined;
+      expect(draft!.picksRemaining).to.eq(1);
+      expect(draft!.totalPicks).to.eq(1);
+      expect(draft!.choicesPerPick).to.eq(2);
+      expect(draft!.choices).to.have.length(2);
+      expect(new Set(draft!.choices).size).to.eq(2);
+
+      const picked = resolvePendingContractDraft(game, player, draft!.id, draft!.choices[0]);
+      expect(picked).to.not.be.undefined;
+      expect(player.roguelikeData.contracts).to.deep.eq([draft!.choices[0]]);
+      expect(player.roguelikeData.pendingContractDraft).to.be.undefined;
+    });
+
+    it('shifts rolled contract rarities toward Rare/Epic/Legendary with higher Luck', () => {
+      const rngLow = createDeterministicRoguelikeRng('contract-luck-low');
+      const rngHigh = createDeterministicRoguelikeRng('contract-luck-high');
+      const highRarities = new Set(['rare', 'epic', 'legendary']);
+      let lowHighCount = 0;
+      let highHighCount = 0;
+
+      for (let i = 0; i < 300; i++) {
+        const low = rollContractChoices((max) => rngLow.nextInt(max), [], 2, 0);
+        const high = rollContractChoices((max) => rngHigh.nextInt(max), [], 2, 60);
+        for (const id of low) {
+          if (highRarities.has(getRunContract(id)!.rarity)) {
+            lowHighCount++;
+          }
+        }
+        for (const id of high) {
+          if (highRarities.has(getRunContract(id)!.rarity)) {
+            highHighCount++;
+          }
+        }
+      }
+      expect(highHighCount).to.be.greaterThan(lowHighCount);
     });
 
     it('evaluates contract progress and completion accurately', () => {
@@ -128,14 +165,19 @@ describe('Phase 4 Roguelike Features', () => {
         oceansMaxed: false,
       };
       const progress = evaluateAllContracts(
-        ['contract_card_starter', 'contract_science_guild', 'contract_max_temp'],
+        ['contract_card_starter', 'contract_science_guild', 'contract_max_temp', 'contract_full_terraform'],
         metrics,
       );
       expect(progress[0].completed).to.eq(true);
-      expect(progress[0].current).to.eq(8);
+      expect(progress[0].current).to.eq(6);
+      expect(progress[0].rarity).to.eq('common');
       expect(progress[1].completed).to.eq(false);
       expect(progress[1].current).to.eq(2);
       expect(progress[2].completed).to.eq(true);
+      expect(progress[3].completed).to.eq(false);
+      expect(progress[3].current).to.eq(1);
+      expect(progress[3].target).to.eq(3);
+      expect(progress[3].rarity).to.eq('legendary');
     });
 
     it('includes global parameter step XP and contract bonus XP in baseXP', () => {
@@ -154,14 +196,14 @@ describe('Phase 4 Roguelike Features', () => {
         globalParameterSteps: 10,
         contractBonusXP: 65,
       }, 1);
-      expect(reward.parameterStepsXP).to.eq(20);
+      expect(reward.parameterStepsXP).to.eq(40);
       expect(reward.contractBonusXP).to.eq(65);
       expect(reward.baseXP).to.eq(
         reward.vpXP +
         reward.cardsPlayedXP +
         reward.tilesPlacedXP +
         reward.parameterBonusXP +
-        20 +
+        40 +
         65,
       );
     });
@@ -274,7 +316,7 @@ describe('Phase 4 Roguelike Features', () => {
           persona: 'terraformer',
         });
         expect(result.stalled).to.eq(false);
-        expect(result.generations).to.be.at.least(10);
+        expect(result.generations).to.be.at.least(8);
         expect(result.finalTR).to.be.greaterThan(10);
         expect(result.chosenRelics.length).to.be.at.least(1);
         expect(result.xpEarned).to.be.greaterThan(0);

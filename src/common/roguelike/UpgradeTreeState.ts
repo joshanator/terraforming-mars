@@ -71,6 +71,13 @@ export interface ComputedUpgradeBonuses {
   xpParameterBonus: number;
   xpWinBonus: number;
   xpStreakBonus: number;
+  eventChanceBonus: number;
+  eventRewardBonus: number;
+  supplyDropsBonus: number;
+  luckBonus: number;
+  contractSlotsBonus: number;
+  contractChoicesBonus: number;
+  blackMarketUnlocked: boolean;
   ascensionUnlocked: boolean;
 }
 
@@ -104,6 +111,13 @@ export function calculateUpgradeBonuses(state: UpgradeTreeState): ComputedUpgrad
     xpParameterBonus: 0,
     xpWinBonus: 0,
     xpStreakBonus: 0,
+    eventChanceBonus: 0,
+    eventRewardBonus: 0,
+    supplyDropsBonus: 0,
+    luckBonus: 0,
+    contractSlotsBonus: 0,
+    contractChoicesBonus: 0,
+    blackMarketUnlocked: false,
     ascensionUnlocked: false,
   };
 
@@ -185,6 +199,27 @@ export function calculateUpgradeBonuses(state: UpgradeTreeState): ComputedUpgrad
       break;
     case UpgradeBonusType.XP_STREAK_BONUS:
       bonuses.xpStreakBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.EVENT_CHANCE:
+      bonuses.eventChanceBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.EVENT_REWARD:
+      bonuses.eventRewardBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.SUPPLY_DROPS:
+      bonuses.supplyDropsBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.LUCK:
+      bonuses.luckBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.CONTRACT_SLOTS:
+      bonuses.contractSlotsBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.CONTRACT_CHOICES:
+      bonuses.contractChoicesBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.UNLOCK_BLACK_MARKET:
+      bonuses.blackMarketUnlocked = true;
       break;
     case UpgradeBonusType.UNLOCK_ASCENSION:
       if (node.bonusValue > 0) {

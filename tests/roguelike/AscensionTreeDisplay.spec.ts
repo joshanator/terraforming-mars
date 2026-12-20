@@ -199,4 +199,35 @@ describe('AscensionTreeDisplay', () => {
     });
     expect(summary).eq('+2 starting upgrade points · +1 Prelude slot · +1 corporation option · Cards start at level 2 · Moon expansion · terraform the Moon · Colonies expansion');
   });
+
+  it('forms a deeply interconnected, acyclic, forward-flowing skill tree with no isolated tiles', () => {
+    const tiles = getAscensionDisplayTiles();
+    const edges = getAscensionTileEdges(tiles);
+
+    // Rich web of cross-tile connections
+    expect(edges.length).gte(30);
+
+    // Every edge flows strictly top-to-bottom (no backward edges, which also guarantees acyclicity)
+    for (const edge of edges) {
+      expect(isAscensionBackwardEdge(edge, tiles), `${edge.fromTileId} -> ${edge.toTileId} should be forward`).eq(false);
+    }
+
+    // Every display tile participates in at least one connection (no isolated islands)
+    const connectedIds = new Set<string>();
+    for (const edge of edges) {
+      connectedIds.add(edge.fromTileId);
+      connectedIds.add(edge.toTileId);
+    }
+    for (const tile of tiles) {
+      expect(connectedIds.has(tile.id), `Tile ${tile.id} should be connected`).eq(true);
+    }
+
+    // Starter roots are cheap (cost 1) and have no prerequisites
+    const rootTiles = tiles.filter((tile) => tile.levels[0].prerequisites.length === 0);
+    expect(rootTiles.length).gte(5);
+    expect(rootTiles.length).lte(8);
+    for (const root of rootTiles) {
+      expect(root.levels[0].cost, `Root ${root.id} should cost 1 AP`).eq(1);
+    }
+  });
 });

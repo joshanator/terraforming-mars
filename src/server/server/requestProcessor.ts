@@ -26,9 +26,20 @@ import {
   ApiRoguelikeAscend,
   ApiRoguelikeSettings,
   ApiRoguelikeCardUpgrade,
+  ApiRoguelikeTutorialSeen,
 } from '../routes/ApiRoguelike';
 import {ApiRoguelikeStart} from '../routes/ApiRoguelikeStart';
 import {ApiRoguelikeAbort} from '../routes/ApiRoguelikeAbort';
+import {
+  ApiRoguelikeEventResult,
+  ApiRoguelikeDebugEvent,
+  ApiRoguelikeRelicChoice,
+  ApiRoguelikeRelicReroll,
+  ApiRoguelikeContractChoice,
+  ApiRoguelikeAutoAction,
+  ApiRoguelikeMarketBuy,
+  ApiRoguelikeMarketReroll,
+} from '../routes/ApiRoguelikeEvent';
 import {ApiSpectator} from '../routes/ApiSpectator';
 import {ApiStats} from '../routes/ApiStats';
 import {ApiWaitingFor} from '../routes/ApiWaitingFor';
@@ -128,6 +139,15 @@ const handlers: Map<string, IHandler> = new Map(
     [paths.API_ROGUELIKE_SETTINGS, ApiRoguelikeSettings.INSTANCE],
     [paths.API_ROGUELIKE_START, ApiRoguelikeStart.INSTANCE],
     [paths.API_ROGUELIKE_ABORT, ApiRoguelikeAbort.INSTANCE],
+    [paths.API_ROGUELIKE_EVENT_RESULT, ApiRoguelikeEventResult.INSTANCE],
+    [paths.API_ROGUELIKE_DEBUG_EVENT, ApiRoguelikeDebugEvent.INSTANCE],
+    [paths.API_ROGUELIKE_RELIC_CHOICE, ApiRoguelikeRelicChoice.INSTANCE],
+    [paths.API_ROGUELIKE_RELIC_REROLL, ApiRoguelikeRelicReroll.INSTANCE],
+    [paths.API_ROGUELIKE_CONTRACT_CHOICE, ApiRoguelikeContractChoice.INSTANCE],
+    [paths.API_ROGUELIKE_AUTO_ACTION, ApiRoguelikeAutoAction.INSTANCE],
+    [paths.API_ROGUELIKE_MARKET_BUY, ApiRoguelikeMarketBuy.INSTANCE],
+    [paths.API_ROGUELIKE_MARKET_REROLL, ApiRoguelikeMarketReroll.INSTANCE],
+    [paths.API_ROGUELIKE_TUTORIAL_SEEN, ApiRoguelikeTutorialSeen.INSTANCE],
     [paths.API_STATS, ApiStats.INSTANCE],
     [paths.API_SPECTATOR, ApiSpectator.INSTANCE],
     [paths.API_WAITING_FOR, ApiWaitingFor.INSTANCE],

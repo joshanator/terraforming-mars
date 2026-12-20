@@ -13,8 +13,11 @@ import {SpectatorId} from '../Types';
 import {ColonyName} from '../colonies/ColonyName';
 import {GlobalParameter} from '../GlobalParameter';
 import {Tag} from '../cards/Tag';
+import {CardName} from '../cards/CardName';
 import {RunXPSummary} from '../roguelike/XPReward';
-import {RunContractProgress} from '../roguelike/RunContracts';
+import {PendingContractDraft, RunContractProgress} from '../roguelike/RunContracts';
+import {PendingRunEvent} from '../roguelike/RunEvents';
+import {PendingRelicDraft, RelicRarity} from '../roguelike/RunRelics';
 
 // Active roguelike run bonuses, shown in-game. Computed server-side so it
 // stays in sync with the values actually applied to the game.
@@ -45,9 +48,30 @@ export type RoguelikeBonusesModel = {
   startingUpgradePoints: number;
   masteredCount: number;
   winTRTarget?: number;
-  chosenRelics?: Array<{id: string; name: string; description: string}>;
+  chosenRelics?: Array<{id: string; name: string; description: string; rarity: RelicRarity}>;
   contracts?: RunContractProgress[];
   seed?: string;
+  pendingEvent?: PendingRunEvent;
+  pendingRelicDraft?: PendingRelicDraft;
+  pendingContractDraft?: PendingContractDraft;
+  eventChance?: number;
+  eventRewardMultiplier?: number;
+  completedEventsCount?: number;
+  debugEvents?: boolean;
+  debugMaxLuck?: boolean;
+  totalLuck?: number;
+  supplyDropsPerRun?: number;
+  contractSlotsPerRun?: number;
+  contractChoicesPerPick?: number;
+  autoActionEligibleCards?: CardName[];
+  autoActionCards?: CardName[];
+  activeProtocols?: ReadonlyArray<import('../roguelike/RunProtocols').RunProtocolId>;
+  protocolHeat?: number;
+  cardEditions?: Record<string, import('../roguelike/CardEditions').CardEdition>;
+  cardSellValueBonus?: Record<string, number>;
+  blackMarketUnlocked?: boolean;
+  blackMarket?: import('../roguelike/BlackMarket').BlackMarketState;
+  seenTutorials?: ReadonlyArray<import('../roguelike/MechanicTutorials').MechanicTutorialId>;
 };
 
 // Per-card roguelike progression info, keyed by card name. Used to render

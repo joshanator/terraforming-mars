@@ -36,4 +36,25 @@ describe('CardUpgradeQueue', () => {
 
     expect(cards).to.have.length(0);
   });
+
+  it('filters by minimum available upgrade points', () => {
+    const onePt = createCardProgress();
+    onePt.timesPlayed = 1; // level 1 => 1 pt
+
+    const twoPts = createCardProgress();
+    twoPts.timesPlayed = 10; // >= 2 available upgrade points
+
+    const cards = getUpgradeableCards(
+      [
+        {cardName: 'Low Pts', progress: onePt},
+        {cardName: 'High Pts', progress: twoPts},
+      ],
+      () => CardType.AUTOMATED,
+      new Set(),
+      2,
+    );
+
+    expect(cards).to.have.length(1);
+    expect(cards[0].cardName).to.eq('High Pts');
+  });
 });

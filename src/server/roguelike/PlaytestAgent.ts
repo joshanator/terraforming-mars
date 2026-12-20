@@ -34,12 +34,25 @@ import {StrongRandom} from '../../common/utils/Random';
 import {safeCast, isGameId, isPlayerId, isSpectatorId, SpaceId} from '../../common/Types';
 import {isIProjectCard} from '../cards/IProjectCard';
 import {buildRoguelikeGameOptions, pickRandomRoguelikeBoard, getRoguelikeSettings} from './RoguelikeGameSetup';
+import {
+  buyBlackMarketOffer,
+  rerollBlackMarket,
+  rerollPendingRelicDraft,
+  resolvePendingContractDraft,
+  resolvePendingRelicDraft,
+  resolvePendingRunEvent,
+} from './RunModifiers';
+import {RELIC_RARITY_ORDER, getRunRelic} from '../../common/roguelike/RunRelics';
+import {getRunContract} from '../../common/roguelike/RunContracts';
+import {RunProtocolId, computeProtocolEffects} from '../../common/roguelike/RunProtocols';
+import {CardEdition} from '../../common/roguelike/CardEditions';
 import {ProfileManager} from './ProfileManager';
 import {RunXPSummary} from '../../common/roguelike/XPReward';
 import {getLevel} from '../../common/roguelike/Leveling';
 import {UPGRADE_TREE, canUnlockNode, UpgradeNode} from '../../common/roguelike/UpgradeNode';
-import {ASCENSION_TREE, canUnlockAscensionNode, AscensionNode} from '../../common/roguelike/AscensionTree';
+import {ASCENSION_TREE, canUnlockAscensionNode, computeAscensionEffects, AscensionNode} from '../../common/roguelike/AscensionTree';
 import {
+  RoguelikeProfile,
   canAscend,
   getAvailableAscensionPoints,
   getAvailableUpgradePoints,
@@ -56,6 +69,7 @@ export interface SimulatedRunResult {
   board: BoardName;
   corporation: string;
   won: boolean;
+  fullTerraformWin: boolean;
   finalTR: number;
   finalVP: number;
   startingTR: number;
@@ -72,6 +86,10 @@ export interface SimulatedRunResult {
   chosenRelics: string[];
   completedContracts: number;
   totalContracts: number;
+  protocolHeat: number;
+  eventsCompleted: number;
+  blackMarketBuys: number;
+  cardEditionsCount: number;
   xpSummary?: RunXPSummary;
 }
 
@@ -237,7 +255,23 @@ function scoreCardForPlay(cardName: CardName, player: IPlayer, game: IGame, pers
     (typeof card.victoryPoints === 'number' ? card.victoryPoints : 2) * (persona === 'engine' ? 2.5 : 0.8) :
     0;
 
-  return trValue + prodValue * prodHorizon + drawValue + vpValue - effectiveCost;
+  // Factor Balatro-style Card Editions (Overclocked is already reflected in player.getCardCost)
+  const edition = player.roguelikeData?.cardEditions?.[cardName];
+  let editionBonus = 0;
+  let behaviorMultiplier = 1;
+  if (edition === CardEdition.GILDED) {
+    editionBonus += 6;
+  } else if (edition === CardEdition.TERRA_CHARGED) {
+    editionBonus += persona === 'terraformer' ? 22 : 18;
+  } else if (edition === CardEdition.ECHO) {
+    behaviorMultiplier = 2;
+  } else if (edition === CardEdition.VINTAGE) {
+    const sellBonus = player.roguelikeData?.cardSellValueBonus?.[cardName] ?? 3;
+    // Prefer holding & selling high-value Vintage cards rather than playing them cheaply
+    editionBonus -= (1 + sellBonus) * 1.15;
+  }
+
+  return (trValue + prodValue * prodHorizon + drawValue) * behaviorMultiplier + vpValue + editionBonus - effectiveCost;
 }
 
 function chooseSpace(spaces: ReadonlyArray<{id: SpaceId; bonus: ReadonlyArray<unknown>}>): SpaceId {
@@ -407,6 +441,19 @@ function decideInput(
         }
       }
       return {type: 'card', cards: picked};
+    }
+
+    // Sell Patents: cash in appreciated Vintage cards (bonus >= 6 M€ or final generation)
+    if (title.includes('sell patents')) {
+      const gensLeft = Math.max(1, maxGenerations - game.generation + 1);
+      const bonusMap = player.roguelikeData?.cardSellValueBonus;
+      const vintageToSell = enabledCards.filter((c) => {
+        const bonus = bonusMap?.[c.name] ?? 0;
+        return bonus >= 6 || (gensLeft <= 1 && bonus > 0);
+      });
+      if (vintageToSell.length > 0) {
+        return {type: 'card', cards: vintageToSell.slice(0, max).map((c) => c.name)};
+      }
     }
 
     const count = Math.min(enabledCards.length, Math.max(min, Math.min(max, 1)));
@@ -591,6 +638,161 @@ function decideInput(
 }
 
 /**
+ * Choose opt-in Mission Protocols for a simulated run once asc_mission_protocols is unlocked.
+ * Scales Heat progressively with Ascension depth so deep careers test high-Heat risk/reward.
+ */
+function chooseProtocolsForRun(profile: RoguelikeProfile, persona: PlaytestPersona): RunProtocolId[] {
+  const ascEffects = computeAscensionEffects(profile.ascensionTree?.unlockedNodes ?? []);
+  if (!ascEffects.missionProtocolsUnlocked) {
+    return [];
+  }
+  const discovered = profile.discoveredProtocols ?? [];
+  if (discovered.length === 0) {
+    return [];
+  }
+  const asc = profile.ascensionCount ?? 0;
+  const rebuiltUpgrades = profile.upgradeTree.unlockedNodes.length;
+  const maxProtocols = rebuiltUpgrades < 3 ? 1 : asc >= 5 ? 3 : asc >= 2 ? 2 : 1;
+  const preferenceOrder: RunProtocolId[] = persona === 'terraformer' ?
+    ['protocol_austerity', 'protocol_thin_atmosphere', 'protocol_ironman_draft', 'protocol_solar_storm', 'protocol_compressed_orbit'] :
+    ['protocol_austerity', 'protocol_ironman_draft', 'protocol_thin_atmosphere', 'protocol_solar_storm', 'protocol_compressed_orbit'];
+  const picked: RunProtocolId[] = [];
+  for (const id of preferenceOrder) {
+    if (picked.length >= maxProtocols) {
+      break;
+    }
+    if (discovered.includes(id)) {
+      picked.push(id);
+    }
+  }
+  return picked;
+}
+
+/**
+ * Strategically shop the Mid-Run Orbital Black Market when docked and affordable.
+ * Returns the number of items purchased during this visit.
+ */
+function maybeShopBlackMarket(
+  game: IGame,
+  player: IPlayer,
+  persona: PlaytestPersona,
+  maxGenerations: number,
+): number {
+  const market = player.roguelikeData?.blackMarket;
+  if (!market || game.phase !== Phase.ACTION) {
+    return 0;
+  }
+  let buys = 0;
+  const gensLeft = Math.max(1, maxGenerations - game.generation + 1);
+
+  const tryShopPass = (): boolean => {
+    let boughtAny = false;
+    for (const offer of market.offers) {
+      if (offer.sold || player.megaCredits < offer.cost) {
+        continue;
+      }
+      if (offer.kind === 'mystery_relic_crate') {
+        if (!player.roguelikeData?.pendingRelicDraft && player.megaCredits >= offer.cost + 4) {
+          const res = buyBlackMarketOffer(game, player, offer.id);
+          if (!('error' in res)) {
+            buys++;
+            boughtAny = true;
+          }
+        }
+        continue;
+      }
+      if (offer.kind === 'illegal_thermal_vent' && game.getTemperature() < game.max.temperature) {
+        if (gensLeft <= 5 || persona === 'terraformer' || player.megaCredits >= offer.cost + 8) {
+          const res = buyBlackMarketOffer(game, player, offer.id);
+          if (!('error' in res)) {
+            buys++;
+            boughtAny = true;
+          }
+        }
+        continue;
+      }
+      if (offer.kind === 'black_market_aquifer' && game.canAddOcean()) {
+        if (gensLeft <= 5 || persona === 'terraformer' || player.megaCredits >= offer.cost + 8) {
+          const res = buyBlackMarketOffer(game, player, offer.id);
+          if (!('error' in res)) {
+            buys++;
+            boughtAny = true;
+          }
+        }
+        continue;
+      }
+      if ((offer.kind === 'syndicate_foundry' || offer.kind === 'smuggler_titanium') && gensLeft >= 4) {
+        if (player.megaCredits >= offer.cost + 4) {
+          const res = buyBlackMarketOffer(game, player, offer.id);
+          if (!('error' in res)) {
+            buys++;
+            boughtAny = true;
+          }
+        }
+        continue;
+      }
+      if (offer.kind === 'loaded_dice' && gensLeft >= 4 && player.megaCredits >= offer.cost + 8) {
+        const res = buyBlackMarketOffer(game, player, offer.id);
+        if (!('error' in res)) {
+          buys++;
+          boughtAny = true;
+        }
+        continue;
+      }
+      if (offer.kind === 'smuggled_blueprints' && gensLeft >= 3 && player.megaCredits >= offer.cost + 6) {
+        const res = buyBlackMarketOffer(game, player, offer.id);
+        if (!('error' in res)) {
+          buys++;
+          boughtAny = true;
+        }
+        continue;
+      }
+      if (offer.kind === 'scrap_and_draw' && player.cardsInHand.length > 0 && gensLeft >= 2) {
+        const bonusMap = player.roguelikeData?.cardSellValueBonus;
+        const vintageTarget = player.cardsInHand.find((c) => (bonusMap?.[c.name] ?? 0) >= 4);
+        const worstTarget = [...player.cardsInHand].sort(
+          (a, b) => scoreCardForPlay(a.name, player, game, persona) - scoreCardForPlay(b.name, player, game, persona),
+        )[0];
+        const target = vintageTarget ?? (worstTarget && scoreCardForPlay(worstTarget.name, player, game, persona) < -4 ? worstTarget : undefined);
+        if (target) {
+          const res = buyBlackMarketOffer(game, player, offer.id, target.name);
+          if (!('error' in res)) {
+            buys++;
+            boughtAny = true;
+          }
+        }
+        continue;
+      }
+      if (offer.forgeEdition && player.cardsInHand.length > 0 && player.megaCredits >= offer.cost + 6) {
+        const editions = player.roguelikeData?.cardEditions ?? {};
+        const unedited = player.cardsInHand.filter((c) => !editions[c.name]);
+        if (unedited.length > 0) {
+          const sorted = [...unedited].sort(
+            (a, b) => scoreCardForPlay(b.name, player, game, persona) - scoreCardForPlay(a.name, player, game, persona),
+          );
+          const target = offer.forgeEdition === CardEdition.VINTAGE ? sorted[sorted.length - 1] : sorted[0];
+          const res = buyBlackMarketOffer(game, player, offer.id, target.name);
+          if (!('error' in res)) {
+            buys++;
+            boughtAny = true;
+          }
+        }
+      }
+    }
+    return boughtAny;
+  };
+
+  tryShopPass();
+  if (market.rerollCount === 0 && gensLeft >= 2 && player.megaCredits >= market.rerollCost + 24) {
+    const reroll = rerollBlackMarket(game, player);
+    if (!('error' in reroll)) {
+      tryShopPass();
+    }
+  }
+  return buys;
+}
+
+/**
  * Run a single complete headless solo roguelike game for a given profile and seed.
  */
 export function simulateSingleRun(options: {
@@ -599,9 +801,10 @@ export function simulateSingleRun(options: {
   persona?: PlaytestPersona;
   boardName?: BoardName;
   maxSteps?: number;
+  protocols?: ReadonlyArray<RunProtocolId>;
 }): SimulatedRunResult {
   const persona = options.persona ?? 'balanced';
-  const maxSteps = options.maxSteps ?? 1500;
+  const maxSteps = options.maxSteps ?? 3000;
   const pm = ProfileManager.getInstance();
   const profileBefore = pm.getProfile(options.profileId);
   if (!profileBefore) {
@@ -619,11 +822,12 @@ export function simulateSingleRun(options: {
     rng.next();
   }
   const boardName = options.boardName ?? pickRandomRoguelikeBoard(rng);
-  const gameOptions = buildRoguelikeGameOptions(options.profileId, boardName);
+  const activeProtocols = options.protocols ? [...options.protocols] : chooseProtocolsForRun(profileBefore, persona);
+  const gameOptions = buildRoguelikeGameOptions(options.profileId, boardName, activeProtocols);
   if (!gameOptions) {
     throw new Error(`Could not build roguelike game options for ${options.profileId}`);
   }
-  const settings = getRoguelikeSettings(options.profileId);
+  const settings = getRoguelikeSettings(options.profileId, activeProtocols);
   if (!settings) {
     throw new Error(`Could not load roguelike settings for ${options.profileId}`);
   }
@@ -634,12 +838,80 @@ export function simulateSingleRun(options: {
 
   const player = new Player(profileBefore.name, 'blue', false, 0, playerId);
   const game = Game.newInstance(gameId, [player], player.id, spectatorId, gameOptions, rng);
+  if (player.roguelikeData && activeProtocols.length > 0) {
+    player.roguelikeData.activeProtocols = activeProtocols;
+  }
   const startingTR = player.terraformRating;
 
   let steps = 0;
   let stalled = false;
+  let blackMarketBuys = 0;
+  let lastMarketShopGen = 0;
 
   while (game.phase !== Phase.END && steps < maxSteps) {
+    if (player.roguelikeData?.pendingContractDraft) {
+      const draft = player.roguelikeData.pendingContractDraft;
+      const best = [...draft.choices].sort((a, b) => {
+        const ca = getRunContract(a);
+        const cb = getRunContract(b);
+        return (cb?.xpBonus ?? 0) - (ca?.xpBonus ?? 0);
+      })[0];
+      if (best) {
+        resolvePendingContractDraft(game, player, draft.id, best);
+      }
+    }
+    if (player.roguelikeData?.pendingEvent) {
+      const ev = player.roguelikeData.pendingEvent;
+      // Realistic human minigame scores per event type + hidden relic discovery chance
+      const simScore = ev.type === 'mars_defense' ?
+        700 + game.rng.nextInt(1500) :
+        ev.type === 'solar_flare' ?
+          600 + game.rng.nextInt(1300) :
+          500 + game.rng.nextInt(1100);
+      const relicFound = Boolean(ev.hasHiddenRelic && game.rng.next() < 0.65);
+      resolvePendingRunEvent(game, player, ev.id, simScore, relicFound);
+    }
+    if (player.roguelikeData?.pendingRelicDraft) {
+      let draft = player.roguelikeData.pendingRelicDraft;
+      const allCommon = draft.choices.every((id) => getRunRelic(id)?.rarity === 'common');
+      const rerollCost = draft.rerollCost ?? 6;
+      if (allCommon && (draft.rerollCount ?? 0) === 0 && player.megaCredits >= rerollCost + 14) {
+        const rerolled = rerollPendingRelicDraft(game, player, draft.id);
+        if (!('error' in rerolled)) {
+          draft = rerolled.draft;
+        }
+      }
+      const best = [...draft.choices].sort((a, b) => {
+        const ra = getRunRelic(a);
+        const rb = getRunRelic(b);
+        return (rb ? RELIC_RARITY_ORDER.indexOf(rb.rarity) : -1) - (ra ? RELIC_RARITY_ORDER.indexOf(ra.rarity) : -1);
+      })[0];
+      if (best) {
+        resolvePendingRelicDraft(player, draft.id, best);
+        if (game.deferredActions.length > 0) {
+          game.deferredActions.runAllFor(player, () => {
+            if (!player.getWaitingFor()) {
+              player.takeAction();
+            }
+          });
+        }
+      }
+    }
+    if (
+      game.phase === Phase.ACTION &&
+      player.roguelikeData?.blackMarket &&
+      lastMarketShopGen !== game.generation
+    ) {
+      lastMarketShopGen = game.generation;
+      blackMarketBuys += maybeShopBlackMarket(game, player, persona, settings.totalGenerations);
+      if (game.deferredActions.length > 0) {
+        game.deferredActions.runAllFor(player, () => {
+          if (!player.getWaitingFor()) {
+            player.takeAction();
+          }
+        });
+      }
+    }
     const waiting = player.getWaitingFor();
     if (!waiting) {
       stalled = true;
@@ -694,12 +966,16 @@ export function simulateSingleRun(options: {
   const summary = game.roguelikeXPSummary;
   const completedContracts = player.roguelikeData?.completedContracts?.length ?? 0;
   const totalContracts = player.roguelikeData?.contracts?.length ?? 0;
+  const protocolHeat = computeProtocolEffects(activeProtocols).totalHeat;
+  const eventsCompleted = player.roguelikeData?.completedEvents?.length ?? 0;
+  const cardEditionsCount = Object.keys(player.roguelikeData?.cardEditions ?? {}).length;
 
   return {
     seed: options.seed,
     board: boardName,
     corporation: corpName,
     won: summary?.runStats.won ?? false,
+    fullTerraformWin: summary?.runStats.fullTerraformWin ?? false,
     finalTR: player.terraformRating,
     finalVP: summary?.runStats.finalVP ?? player.getVictoryPoints().total,
     startingTR,
@@ -716,6 +992,10 @@ export function simulateSingleRun(options: {
     chosenRelics: [...(player.roguelikeData?.chosenRelics ?? [])],
     completedContracts,
     totalContracts,
+    protocolHeat,
+    eventsCompleted,
+    blackMarketBuys,
+    cardEditionsCount,
     xpSummary: summary,
   };
 }
@@ -744,7 +1024,7 @@ export function autoInvestProfile(profileId: string, persona: PlaytestPersona): 
     }
 
     const scoreNode = (n: UpgradeNode): number => {
-      if (n.id === 'ascension_protocol') {
+      if (n.id === 'ascension_unlock') {
         return 1000;
       }
       if (n.bonusType === 'generation') {
@@ -753,8 +1033,14 @@ export function autoInvestProfile(profileId: string, persona: PlaytestPersona): 
       if (n.bonusType === 'prelude_slots') {
         return 210;
       }
+      if (n.bonusType === 'unlock_black_market') {
+        return 205;
+      }
       if (n.bonusType === 'starting_tr') {
         return persona === 'terraformer' ? 180 : 145;
+      }
+      if (n.bonusType === 'luck') {
+        return 165 - n.cost * 3;
       }
       if (n.bonusType === 'production_mc' || n.bonusType === 'production_plants' || n.bonusType === 'production_heat') {
         return persona === 'engine' ? 175 : 140;
@@ -776,8 +1062,8 @@ export function autoInvestProfile(profileId: string, persona: PlaytestPersona): 
       n.bonusType === 'generation' && canUnlockNode(n.id, unlocked, level),
     );
     if (nextGenNode && points < nextGenNode.cost && level >= 4 && nextGenNode.cost - points <= 4) {
-      // Only buy free/1-pt ascension_protocol while saving
-      const freeAsc = candidates.find((c) => c.id === 'ascension_protocol');
+      // Only buy free ascension_unlock while saving
+      const freeAsc = candidates.find((c) => c.id === 'ascension_unlock');
       if (freeAsc) {
         pm.unlockUpgrade(profileId, freeAsc.id);
       }
@@ -804,9 +1090,12 @@ export function autoInvestProfile(profileId: string, persona: PlaytestPersona): 
     }
   }
 
-  // 3. Ascend once meaningful ascension points (>= 3) are pending
+  // 3. Ascend once meaningful ascension points are pending (scaling haul target each cycle
+  //    so deeper ascensions save up for 10-28 AP expansions, blueprints, and capstones)
   const profileForAsc = pm.getProfile(profileId);
-  if (profileForAsc && canAscend(profileForAsc) && getPendingAscensionPoints(profileForAsc) >= 3) {
+  const currentAscCount = profileForAsc?.ascensionCount ?? 0;
+  const targetAscHaul = Math.min(24, 3 + currentAscCount * 2);
+  if (profileForAsc && canAscend(profileForAsc) && getPendingAscensionPoints(profileForAsc) >= targetAscHaul) {
     pm.ascend(profileId);
   }
 
@@ -828,19 +1117,47 @@ export function autoInvestProfile(profileId: string, persona: PlaytestPersona): 
       if (n.id === 'asc_freebie') {
         return 500;
       }
+      if (n.effects.cardEditionsUnlocked) {
+        return 275;
+      }
+      if (n.effects.missionProtocolsUnlocked) {
+        return 270;
+      }
+      if (n.id === 'asc_cycle_1' || n.id === 'asc_buff_mc') {
+        return 265;
+      }
+      if (n.effects.unlockedCustomCards && n.effects.unlockedCustomCards.length > 0) {
+        return 260;
+      }
+      if (
+        n.effects.coloniesExpansionUnlocked ||
+        n.effects.venusExpansionUnlocked ||
+        n.effects.moonExpansionUnlocked ||
+        n.effects.turmoilExpansionUnlocked ||
+        n.effects.aresExpansionUnlocked ||
+        n.effects.pathfindersExpansionUnlocked
+      ) {
+        return 245;
+      }
       if (n.effects.upgradePointsBonus) {
         return 250;
       }
       if (n.effects.generationBonus && n.effects.generationBonus > 0) {
-        return 220;
+        return 235;
       }
       if (n.effects.preludeSlotsBonus) {
         return 200;
       }
+      if ((n.effects.trBonus ?? 0) > 0) {
+        return 240;
+      }
+      if (n.effects.productionMCBonus) {
+        return 210;
+      }
       if (n.type === 'buff') {
         return 150 - n.cost;
       }
-      return 80 - n.cost;
+      return 95 - n.cost;
     };
     candidates.sort((a, b) => scoreAsc(b) - scoreAsc(a));
     const res = pm.unlockAscensionNode(profileId, candidates[0].id);

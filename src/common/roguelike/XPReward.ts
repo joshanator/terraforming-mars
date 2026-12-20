@@ -3,6 +3,7 @@ import {ASCENSION_TREE, AscensionNodeId} from './AscensionTree';
 import {getHighestAscensionRecordXPMultiplier} from './AscensionPoints';
 import {UPGRADE_TREE, UpgradeBonusType, UpgradeNodeId} from './UpgradeNode';
 import {UpgradeXPEffects} from './UpgradeTreeState';
+import {computeProtocolEffects, getRunProtocol, RunProtocolId} from './RunProtocols';
 
 /**
  * XP reward calculation for post-game progression.
@@ -36,6 +37,10 @@ export interface XPMultiplierContext {
   upgradeNodes: ReadonlyArray<UpgradeNodeId>;
   /** Banked best ascension-point haul from a single ascend. */
   highestAscensionPointsRecord?: number;
+  /** Active opt-in Mission Protocols for this run. */
+  activeProtocols?: ReadonlyArray<RunProtocolId>;
+  /** Profile progression speed multiplier (0.5, 1, 2, or 4; default 1). */
+  progressionSpeed?: number;
 }
 
 /** Breakdown of XP earned from a single run */
@@ -52,6 +57,8 @@ export interface XPReward {
   parameterStepsXP: number;
   /** XP earned from completed Mission Contracts */
   contractBonusXP: number;
+  /** Bonus base XP for achieving a Full Terraform Mars victory */
+  fullTerraformBonusXP?: number;
   /** Base XP before win / streak multipliers */
   baseXP: number;
   /** Multiplier applied to base XP when the run is a win (1 if lost) */
@@ -102,13 +109,17 @@ export const XP_CONSTANTS = {
   /** XP per completed global parameter (temp, oxygen, ocean) */
   XP_PER_PARAMETER: 50,
   /** XP per individual global parameter step raised (rewards early terraforming progress) */
-  XP_PER_PARAMETER_STEP: 2,
+  XP_PER_PARAMETER_STEP: 4,
   /** Multiplier applied to base XP when the run is a win */
   WIN_XP_MULTIPLIER: 2,
   /** Additional streak multiplier per consecutive win beyond the first */
   WIN_STREAK_XP_MULTIPLIER_PER_WIN: 0.25,
   /** XP multiplier when aborting a run early */
   ABORT_XP_MULTIPLIER: 0.5,
+  /** Extra base XP awarded for fully terraforming Mars */
+  FULL_TERRAFORM_BONUS_XP: 100,
+  /** Extra additive win XP multiplier for fully terraforming Mars (+0.5x -> 2.0x base) */
+  FULL_TERRAFORM_WIN_BONUS_MULTIPLIER: 0.5,
 } as const;
 
 /** Run statistics needed for XP calculation */
@@ -123,6 +134,8 @@ export interface RunStats {
   oceansMaxed: boolean;
   venusMaxed: boolean;
   won: boolean;
+  /** True when Mars was fully terraformed (higher-tier victory than TR alone) */
+  fullTerraformWin?: boolean;
   /** Whether the player aborted this run early */
   aborted?: boolean;
   /** Consecutive wins after this run (0 if the run was not a win) */
@@ -140,6 +153,7 @@ export interface RunStats {
   boardName?: string;
   corporationName?: string;
   seed?: string;
+  activeProtocols?: RunProtocolId[];
 }
 
 /** Streak multiplier on base XP (2+ consecutive wins in the current ascension cycle). */
@@ -236,12 +250,17 @@ export function buildXPMultiplierBreakdown(
     const winComponents: XPMultiplierComponent[] = [
       {label: 'Win bonus', additiveValue: XP_CONSTANTS.WIN_XP_MULTIPLIER, isBase: true},
     ];
+    let fullTfBonus = 0;
+    if (stats.fullTerraformWin) {
+      fullTfBonus = XP_CONSTANTS.FULL_TERRAFORM_WIN_BONUS_MULTIPLIER;
+      winComponents.push({label: '🌍 Full Terraform Victory', additiveValue: fullTfBonus});
+    }
     for (const node of getUnlockedUpgradeBonusNodes(multiplierContext.upgradeNodes, UpgradeBonusType.XP_WIN_BONUS)) {
       winComponents.push({label: node.label, additiveValue: node.value});
     }
     groups.push({
-      label: 'Win',
-      multiplier: XP_CONSTANTS.WIN_XP_MULTIPLIER + upgradeXP.xpWinBonus,
+      label: stats.fullTerraformWin ? 'Full Terraform Win' : 'Win',
+      multiplier: XP_CONSTANTS.WIN_XP_MULTIPLIER + fullTfBonus + upgradeXP.xpWinBonus,
       components: winComponents,
       appliesToSubtotal: true,
     });
@@ -302,6 +321,33 @@ export function buildXPMultiplierBreakdown(
     });
   }
 
+  const protocolEffects = computeProtocolEffects(multiplierContext.activeProtocols);
+  if (protocolEffects.activeProtocols.length > 0 && protocolEffects.xpMultiplier > 1) {
+    const components: XPMultiplierComponent[] = [];
+    for (const id of protocolEffects.activeProtocols) {
+      const def = getRunProtocol(id);
+      if (def) {
+        components.push({label: `${def.icon} ${def.name}`, additiveValue: def.xpBonus});
+      }
+    }
+    groups.push({
+      label: `Mission Protocols (Heat ${protocolEffects.totalHeat})`,
+      multiplier: protocolEffects.xpMultiplier,
+      components,
+      appliesToSubtotal: false,
+    });
+  }
+
+  const progressionSpeed = multiplierContext.progressionSpeed ?? 1;
+  if (progressionSpeed !== 1 && progressionSpeed > 0) {
+    groups.push({
+      label: 'Progression Speed',
+      multiplier: progressionSpeed,
+      components: [{label: `${progressionSpeed}× profile speed`, additiveValue: progressionSpeed, isBase: true}],
+      appliesToSubtotal: false,
+    });
+  }
+
   if (aborted) {
     groups.push({
       label: 'Abort penalty',
@@ -349,18 +395,23 @@ export function calculateXPReward(
   const parameterBonusXP = completedParams * (XP_CONSTANTS.XP_PER_PARAMETER + upgradeXP.xpParameterBonus);
   const parameterStepsXP = Math.max(0, stats.globalParameterSteps ?? 0) * XP_CONSTANTS.XP_PER_PARAMETER_STEP;
   const contractBonusXP = Math.max(0, stats.contractBonusXP ?? 0);
-  const baseXP = vpXP + cardsPlayedXP + tilesPlacedXP + parameterBonusXP + parameterStepsXP + contractBonusXP;
-  const winMultiplier = stats.won ? XP_CONSTANTS.WIN_XP_MULTIPLIER + upgradeXP.xpWinBonus : 1;
+  const fullTerraformBonusXP = stats.won && stats.fullTerraformWin ? XP_CONSTANTS.FULL_TERRAFORM_BONUS_XP : 0;
+  const baseXP = vpXP + cardsPlayedXP + tilesPlacedXP + parameterBonusXP + parameterStepsXP + contractBonusXP + fullTerraformBonusXP;
+  const fullTerraformWinMult = stats.won && stats.fullTerraformWin ? XP_CONSTANTS.FULL_TERRAFORM_WIN_BONUS_MULTIPLIER : 0;
+  const winMultiplier = stats.won ? XP_CONSTANTS.WIN_XP_MULTIPLIER + fullTerraformWinMult + upgradeXP.xpWinBonus : 1;
   const winStreakMultiplier = calculateWinStreakMultiplier(stats.won, stats.winStreak, upgradeXP.xpStreakBonus);
 
   const subtotal = Math.floor(baseXP * winMultiplier * winStreakMultiplier);
   const abortPenaltyMultiplier = aborted ? XP_CONSTANTS.ABORT_XP_MULTIPLIER : 1;
   const upgradeMultiplier = upgradeXP.xpMultiplier;
+  const protocolMultiplier = computeProtocolEffects(multiplierContext.activeProtocols).xpMultiplier;
   const ascensionRecordMultiplier = getHighestAscensionRecordXPMultiplier(
     multiplierContext.highestAscensionPointsRecord ?? 0,
   );
+  const progressionSpeed = (multiplierContext.progressionSpeed ?? 1) > 0 ?
+    (multiplierContext.progressionSpeed ?? 1) : 1;
   const total = Math.floor(
-    subtotal * ascensionMultiplier * ascensionRecordMultiplier * upgradeMultiplier * abortPenaltyMultiplier,
+    subtotal * ascensionMultiplier * ascensionRecordMultiplier * upgradeMultiplier * protocolMultiplier * progressionSpeed * abortPenaltyMultiplier,
   );
 
   return {
@@ -370,6 +421,7 @@ export function calculateXPReward(
     parameterBonusXP,
     parameterStepsXP,
     contractBonusXP,
+    fullTerraformBonusXP,
     baseXP,
     winMultiplier,
     winStreakMultiplier,

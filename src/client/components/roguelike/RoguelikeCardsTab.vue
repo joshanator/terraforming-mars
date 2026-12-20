@@ -85,15 +85,51 @@
           </select>
         </label>
         <label class="rl-cards-tab__filter-label">
+          Min upgrade pts
+          <input
+            v-model.number="minUpgradePoints"
+            type="number"
+            min="0"
+            step="1"
+            class="rl-cards-tab__number-input"
+            title="Show only cards with at least this many available upgrade points (0 = all)"
+          >
+        </label>
+        <label class="rl-cards-tab__filter-label">
           Sort
           <select v-model="cardLevelSort" class="rl-cards-tab__select">
-            <option value="default">Upgrade points</option>
+            <option value="default">Upgrade points (high → low)</option>
+            <option value="points_asc">Upgrade points (low → high)</option>
             <option value="level_desc">Most levels</option>
             <option value="level_asc">Least levels</option>
           </select>
         </label>
         <span class="rl-cards-tab__count">
           Showing {{ visibleActiveCards.length }} of {{ activeCardProgress.length }} cards
+        </span>
+      </div>
+
+      <div v-if="upgradableFilteredCards.length > 0" class="rl-cards-tab__auto-bar">
+        <label class="rl-cards-tab__filter-label">
+          ⚡ Auto-Upgrade Target
+          <select v-model="autoStrategy" class="rl-cards-tab__select">
+            <option value="auto">✨ Auto (Smart Priority)</option>
+            <option value="cost_reduction">💰 Cost Reduction only (keep leftovers)</option>
+            <option value="starting_cash">💵 Starting Cash only (keep leftovers)</option>
+            <option value="deck_priority">🃏 Deck Priority only (keep leftovers)</option>
+            <option value="free_deck_purchase">🆓 Free Deck Purchase only (keep leftovers)</option>
+            <option value="mastery">★ Mastery only (keep leftovers)</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          class="rl-cards-tab__auto-btn"
+          @click="triggerAutoUpgradeAll"
+        >
+          ⚡ Auto-Upgrade All ({{ upgradableFilteredCards.length }})
+        </button>
+        <span class="rl-cards-tab__auto-hint">
+          {{ autoStrategy === 'auto' ? 'Smart priority (never bans cards).' : 'Only buys selected upgrade — leftovers stay unspent.' }}
         </span>
       </div>
 
@@ -107,6 +143,7 @@
             :show-skip="false"
             :show-title="false"
             @buy="(upgradeId) => $emit('buy-upgrade', entry.cardName, upgradeId)"
+            @buy-max="(upgradeId) => $emit('auto-upgrade', {strategy: upgradeId, cardNames: [entry.cardName]})"
           />
         </div>
         <div v-if="hasMoreActiveCards" class="rl-cards-tab__pagination">
@@ -158,7 +195,7 @@ import {getCard, getCards, byType} from '@/client/cards/ClientCardManifest';
 import {toName} from '@/common/utils/utils';
 import {RoguelikeProfile} from '@/common/roguelike/Profile';
 import {CardProgress, calculateCardLevel} from '@/common/roguelike/CardProgress';
-import {getAvailablePoints, isProjectCardType} from '@/common/roguelike/CardUpgrade';
+import {AutoUpgradeStrategy, getAvailablePoints, isProjectCardType} from '@/common/roguelike/CardUpgrade';
 import {calculateUpgradeBonuses} from '@/common/roguelike/UpgradeTreeState';
 import {computeAscensionEffects} from '@/common/roguelike/AscensionTree';
 
@@ -181,13 +218,15 @@ export default defineComponent({
       required: true,
     },
   },
-  emits: ['buy-upgrade', 'ban', 'unban', 'error'],
+  emits: ['buy-upgrade', 'auto-upgrade', 'ban', 'unban', 'error'],
   data() {
     return {
       banDropdownSelection: '',
       cardSearch: '',
       cardTypeFilter: 'all' as 'all' | 'project' | 'corporation' | 'prelude',
-      cardLevelSort: 'default' as 'default' | 'level_desc' | 'level_asc',
+      minUpgradePoints: 0,
+      cardLevelSort: 'default' as 'default' | 'points_asc' | 'level_desc' | 'level_asc',
+      autoStrategy: 'auto' as AutoUpgradeStrategy,
       visibleLimit: PAGE_SIZE,
       bannedOpen: false,
       pageSize: PAGE_SIZE,
@@ -198,6 +237,9 @@ export default defineComponent({
       this.visibleLimit = PAGE_SIZE;
     },
     cardTypeFilter() {
+      this.visibleLimit = PAGE_SIZE;
+    },
+    minUpgradePoints() {
       this.visibleLimit = PAGE_SIZE;
     },
     cardLevelSort() {
@@ -269,8 +311,19 @@ export default defineComponent({
     nextBatchSize(): number {
       return Math.min(PAGE_SIZE, this.remainingActiveCards);
     },
+    upgradableFilteredCards(): ReadonlyArray<CardProgressItem> {
+      return this.activeCardProgress.filter(
+        (cp) => getAvailablePoints(cp.progress, this.cardTypeFor(cp.cardName)) > 0,
+      );
+    },
   },
   methods: {
+    triggerAutoUpgradeAll(): void {
+      this.$emit('auto-upgrade', {
+        strategy: this.autoStrategy,
+        cardNames: this.upgradableFilteredCards.map((c) => c.cardName),
+      });
+    },
     cardTypeFor(cardName: string): CardType {
       return getCard(cardName as CardName)?.type ?? CardType.ACTIVE;
     },
@@ -288,9 +341,12 @@ export default defineComponent({
     },
     sortCardProgressEntries(entries: ReadonlyArray<CardProgressItem>): Array<CardProgressItem> {
       const search = this.cardSearch.trim().toLowerCase();
+      const rawMin = Number(this.minUpgradePoints);
+      const minPts = Number.isFinite(rawMin) && rawMin > 0 ? Math.floor(rawMin) : 0;
       const filtered = entries
         .filter((cp) => this.matchesCardTypeFilter(cp.cardName))
-        .filter((cp) => search === '' || cp.cardName.toLowerCase().includes(search));
+        .filter((cp) => search === '' || cp.cardName.toLowerCase().includes(search))
+        .filter((cp) => minPts === 0 || getAvailablePoints(cp.progress, this.cardTypeFor(cp.cardName)) >= minPts);
 
       if (this.cardLevelSort === 'level_desc') {
         return [...filtered].sort((a, b) => {
@@ -302,6 +358,13 @@ export default defineComponent({
         return [...filtered].sort((a, b) => {
           const levelDiff = calculateCardLevel(a.progress.timesPlayed || 0) - calculateCardLevel(b.progress.timesPlayed || 0);
           return levelDiff !== 0 ? levelDiff : (a.progress.timesPlayed || 0) - (b.progress.timesPlayed || 0);
+        });
+      }
+      if (this.cardLevelSort === 'points_asc') {
+        return [...filtered].sort((a, b) => {
+          const ap = getAvailablePoints(a.progress, this.cardTypeFor(a.cardName));
+          const bp = getAvailablePoints(b.progress, this.cardTypeFor(b.cardName));
+          return ap !== bp ? ap - bp : a.cardName.localeCompare(b.cardName);
         });
       }
 
@@ -338,6 +401,38 @@ export default defineComponent({
 </script>
 
 <style scoped>
+.rl-cards-tab__auto-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 6px;
+}
+
+.rl-cards-tab__auto-btn {
+  padding: 6px 14px;
+  background: linear-gradient(90deg, #0284c7, #2563eb);
+  color: #fff;
+  border: 1px solid #60a5fa;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.rl-cards-tab__auto-btn:hover {
+  filter: brightness(1.12);
+}
+
+.rl-cards-tab__auto-hint {
+  color: #93c5fd;
+  font-size: 12px;
+}
+
 .rl-cards-tab__title {
   color: #f4a460;
   margin: 0 0 12px;
@@ -471,6 +566,15 @@ export default defineComponent({
 
 .rl-cards-tab__select {
   padding: 7px 10px;
+  background: #222;
+  color: white;
+  border: 1px solid #555;
+  border-radius: 4px;
+}
+
+.rl-cards-tab__number-input {
+  width: 64px;
+  padding: 7px 8px;
   background: #222;
   color: white;
   border: 1px solid #555;

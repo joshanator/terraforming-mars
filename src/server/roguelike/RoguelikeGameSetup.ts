@@ -13,6 +13,7 @@ import {AscensionEffects, computeAscensionEffects, getAscensionCardProgressMulti
 import {getProfileHighestAscensionRecordXPMultiplier} from '../../common/roguelike/Profile';
 import {getCardProgressMultiplier} from '../../common/roguelike/CardProgress';
 import {ROGUELIKE_BASE_TR, ROGUELIKE_BASE_STARTING_CARDS, ROGUELIKE_MAX_UPGRADE_PRELUDE_CHOICES} from '../../common/roguelike/constants';
+import {computeProtocolEffects, RunProtocolId} from '../../common/roguelike/RunProtocols';
 import * as constants from '../../common/constants';
 
 /**
@@ -63,7 +64,7 @@ export interface RoguelikeGameSettings {
   upgradeBonuses: ComputedUpgradeBonuses;
   /** Active ascension-tree effects */
   ascension: AscensionSummary;
-  /** Net TR adjustment (upgrade bonus + ascension effect) */
+  /** Net TR adjustment (upgrade bonus + ascension effect + protocols) */
   netTRBonus: number;
   /** Net MC adjustment */
   netMCBonus: number;
@@ -75,7 +76,7 @@ export interface RoguelikeGameSettings {
   preludeChoices: number;
   /** Number of starting corporations to choose from */
   corporationChoices: number;
-  /** Card cost increase from ascension */
+  /** Card cost increase from ascension & protocols */
   cardCostIncrease: number;
   /** Total number of generations the run will last */
   totalGenerations: number;
@@ -85,10 +86,12 @@ export interface RoguelikeGameSettings {
   startingUpgradePoints: number;
   /** Minimum level every card begins at from ascension bonuses */
   cardStartingLevel: number;
+  /** Custom high-power project cards unlocked for this run (permanent Ascension + current-Ascension Blueprint Relics) */
+  unlockedCustomCards: CardName[];
 }
 
 /** Base number of generations for a solo roguelike run before upgrades and ascension penalties. */
-export const ROGUELIKE_BASE_GENERATIONS = 10;
+export const ROGUELIKE_BASE_GENERATIONS = 8;
 
 /** A run can never be shortened below this many generations by ascension penalties. */
 export const ROGUELIKE_MIN_GENERATIONS = 4;
@@ -102,8 +105,12 @@ export function pickRandomRoguelikeBoard(rng: Random): BoardName {
 }
 
 /** Build game options for a new roguelike run from a profile's progression. */
-export function buildRoguelikeGameOptions(profileId: string, boardName: BoardName): GameOptions | undefined {
-  const settings = getRoguelikeSettings(profileId);
+export function buildRoguelikeGameOptions(
+  profileId: string,
+  boardName: BoardName,
+  protocols?: ReadonlyArray<RunProtocolId>,
+): GameOptions | undefined {
+  const settings = getRoguelikeSettings(profileId, protocols);
   if (!settings) {
     return undefined;
   }
@@ -120,6 +127,7 @@ export function buildRoguelikeGameOptions(profileId: string, boardName: BoardNam
     ...DEFAULT_GAME_OPTIONS,
     boardName,
     roguelikeProfileId: profileId,
+    roguelikeProtocols: protocols && protocols.length > 0 ? [...protocols] : undefined,
     soloTR: true,
     draftVariant: false,
     initialDraftVariant: false,
@@ -143,9 +151,12 @@ export function buildRoguelikeGameOptions(profileId: string, boardName: BoardNam
 }
 
 /**
- * Get roguelike settings for a game based on the profile.
+ * Get roguelike settings for a game based on the profile and optional active Mission Protocols.
  */
-export function getRoguelikeSettings(profileId: string): RoguelikeGameSettings | undefined {
+export function getRoguelikeSettings(
+  profileId: string,
+  protocols?: ReadonlyArray<RunProtocolId>,
+): RoguelikeGameSettings | undefined {
   const profile = ProfileManager.getInstance().getProfile(profileId);
   if (!profile) {
     return undefined;
@@ -153,6 +164,7 @@ export function getRoguelikeSettings(profileId: string): RoguelikeGameSettings |
 
   const upgradeBonuses = calculateUpgradeBonuses(profile.upgradeTree);
   const effects = computeAscensionEffects(profile.ascensionTree?.unlockedNodes ?? []);
+  const protocolEffects = computeProtocolEffects(protocols);
   const ascension: AscensionSummary = {
     effects,
     xpMultiplier: effects.xpMultiplier,
@@ -165,18 +177,21 @@ export function getRoguelikeSettings(profileId: string): RoguelikeGameSettings |
     baseStartingCards: ROGUELIKE_BASE_STARTING_CARDS,
     upgradeBonuses,
     ascension,
-    netTRBonus: upgradeBonuses.startingTRBonus + effects.trBonus,
-    netMCBonus: upgradeBonuses.startingMCBonus + effects.mcBonus,
+    netTRBonus: upgradeBonuses.startingTRBonus + effects.trBonus + protocolEffects.trDelta,
+    netMCBonus: upgradeBonuses.startingMCBonus + effects.mcBonus + protocolEffects.startingMCDelta,
     netCardDrawBonus: upgradeBonuses.extraCardDraw + effects.cardDrawBonus,
     preludeSlots: upgradeBonuses.preludeSlots + effects.preludeSlotsBonus,
     preludeChoices: Math.min(ROGUELIKE_MAX_UPGRADE_PRELUDE_CHOICES, upgradeBonuses.preludeChoices) +
       effects.preludeChoicesBonus,
-    corporationChoices: constants.CORPORATION_CARDS_DEALT_PER_PLAYER + upgradeBonuses.corporationChoices +
-      effects.corporationChoicesBonus,
-    cardCostIncrease: effects.cardCostIncrease,
+    corporationChoices: Math.max(
+      1,
+      constants.CORPORATION_CARDS_DEALT_PER_PLAYER + upgradeBonuses.corporationChoices +
+        effects.corporationChoicesBonus + protocolEffects.corpChoiceDelta,
+    ),
+    cardCostIncrease: effects.cardCostIncrease + protocolEffects.cardCostIncrease,
     totalGenerations: Math.max(
       ROGUELIKE_MIN_GENERATIONS,
-      ROGUELIKE_BASE_GENERATIONS + upgradeBonuses.generationBonus + effects.generationBonus,
+      ROGUELIKE_BASE_GENERATIONS + upgradeBonuses.generationBonus + effects.generationBonus + protocolEffects.generationDelta,
     ),
     cardProgressMultiplier: getCardProgressMultiplier(
       upgradeBonuses.cardProgressMultiplier,
@@ -184,6 +199,10 @@ export function getRoguelikeSettings(profileId: string): RoguelikeGameSettings |
     ),
     startingUpgradePoints: effects.upgradePointsBonus,
     cardStartingLevel: getCardStartingLevel(profile.ascensionTree?.unlockedNodes ?? []),
+    unlockedCustomCards: Array.from(new Set([
+      ...effects.unlockedCustomCards,
+      ...(profile.ascensionUnlockedCards ?? []),
+    ])),
   };
 }
 
@@ -199,7 +218,7 @@ export function applyRoguelikeStartingBonuses(
     return;
   }
 
-  const settings = getRoguelikeSettings(gameOptions.roguelikeProfileId);
+  const settings = getRoguelikeSettings(gameOptions.roguelikeProfileId, gameOptions.roguelikeProtocols);
   if (!settings) {
     console.log(`Roguelike profile ${gameOptions.roguelikeProfileId} not found`);
     return;
@@ -217,13 +236,15 @@ export function applyRoguelikeStartingBonuses(
     startingPlantsBonus: settings.upgradeBonuses.startingPlantsBonus,
     startingEnergyBonus: settings.upgradeBonuses.startingEnergyBonus,
     startingHeatBonus: settings.upgradeBonuses.startingHeatBonus,
-    productionMegacreditsBonus: settings.upgradeBonuses.productionMegacreditsBonus,
+    productionMegacreditsBonus: settings.upgradeBonuses.productionMegacreditsBonus + settings.ascension.effects.productionMCBonus,
     productionSteelBonus: settings.upgradeBonuses.productionSteelBonus,
     productionTitaniumBonus: settings.upgradeBonuses.productionTitaniumBonus,
     productionPlantsBonus: settings.upgradeBonuses.productionPlantsBonus,
     productionEnergyBonus: settings.upgradeBonuses.productionEnergyBonus,
     productionHeatBonus: settings.upgradeBonuses.productionHeatBonus,
     cardCostIncrease: settings.cardCostIncrease,
+    activeProtocols: gameOptions.roguelikeProtocols && gameOptions.roguelikeProtocols.length > 0 ?
+      [...gameOptions.roguelikeProtocols] : undefined,
   };
 }
 
@@ -327,7 +348,7 @@ export function getRoguelikeCorporationCount(gameOptions: GameOptions): number {
     return gameOptions.startingCorporations ?? baseCount;
   }
 
-  const settings = getRoguelikeSettings(gameOptions.roguelikeProfileId);
+  const settings = getRoguelikeSettings(gameOptions.roguelikeProfileId, gameOptions.roguelikeProtocols);
   if (!settings) {
     return gameOptions.startingCorporations ?? baseCount;
   }
@@ -364,7 +385,7 @@ export function getRoguelikePreludeConfig(gameOptions: GameOptions): {
     };
   }
 
-  const settings = getRoguelikeSettings(gameOptions.roguelikeProfileId);
+  const settings = getRoguelikeSettings(gameOptions.roguelikeProfileId, gameOptions.roguelikeProtocols);
   if (!settings) {
     return {
       shouldDealPreludes: gameOptions.expansions.prelude,
@@ -406,7 +427,7 @@ export function getRoguelikeLastGeneration(gameOptions: GameOptions): number {
     return ROGUELIKE_BASE_GENERATIONS + amazonisBonus;
   }
 
-  const settings = getRoguelikeSettings(gameOptions.roguelikeProfileId);
+  const settings = getRoguelikeSettings(gameOptions.roguelikeProfileId, gameOptions.roguelikeProtocols);
   if (!settings) {
     return ROGUELIKE_BASE_GENERATIONS + amazonisBonus;
   }
@@ -434,4 +455,18 @@ export function getBannedCards(profileId: string): ReadonlyArray<CardName> {
  */
 export function getCardsWithDeckBonus(profileId: string): Map<string, number> {
   return ProfileManager.getInstance().getCardsWithDeckBonus(profileId);
+}
+
+/**
+ * Get all custom roguelike project cards unlocked for this profile's runs
+ * (permanent Ascension Tree unlocks + current-Ascension Blueprint Relic unlocks,
+ * excluding any banned cards).
+ */
+export function getUnlockedCustomCards(profileId: string): ReadonlyArray<CardName> {
+  const settings = getRoguelikeSettings(profileId);
+  if (!settings || settings.unlockedCustomCards.length === 0) {
+    return [];
+  }
+  const banned = new Set<CardName>(getBannedCards(profileId));
+  return settings.unlockedCustomCards.filter((name) => !banned.has(name));
 }

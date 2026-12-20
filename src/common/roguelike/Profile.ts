@@ -8,8 +8,10 @@ import {
   getEarnedAscensionPoints,
   getHighestAscensionRecordXPMultiplier,
 } from './AscensionPoints';
-import {RunRelicId} from './RunRelics';
-import {RunContractId} from './RunContracts';
+import {PendingRelicDraft, RunRelicId} from './RunRelics';
+import {PendingContractDraft, RunContractId} from './RunContracts';
+import {CompletedRunEvent, PendingRunEvent, RunEventType} from './RunEvents';
+import {ALL_MECHANIC_TUTORIAL_IDS} from './MechanicTutorials';
 
 /**
  * Player's persistent roguelike progression profile.
@@ -48,6 +50,34 @@ export interface RoguelikePlayerData {
   completedContracts?: RunContractId[];
   /** Optional deterministic run seed label */
   seed?: string;
+  /** Currently active random event awaiting minigame resolution */
+  pendingEvent?: PendingRunEvent;
+  /** Generations where a random event has already fired */
+  eventGensTriggered?: number[];
+  /** Completed random events this run */
+  completedEvents?: CompletedRunEvent[];
+  /** Debug mode: auto-trigger random events every generation & expose manual trigger */
+  debugEvents?: boolean;
+  /** Debug mode: override Luck to maximum (200) to test max rarity & edition odds */
+  debugMaxLuck?: boolean;
+  /** Currently active 1-of-3 relic draft awaiting selection in RelicDraftModal */
+  pendingRelicDraft?: PendingRelicDraft;
+  /** Currently active contract draft awaiting selection in ContractDraftModal */
+  pendingContractDraft?: PendingContractDraft;
+  /** Cumulative in-run Luck gained from luck-promoting relics */
+  runLuckBonus?: number;
+  /** Played free/single-choice ActionCards toggled to auto-trigger at turn start */
+  autoActionCards?: CardName[];
+  /** Active opt-in Mission Protocols for this run */
+  activeProtocols?: import('./RunProtocols').RunProtocolId[];
+  /** Number of project cards played during the current generation (used by Mythic Singularity Prism) */
+  cardsPlayedThisGen?: number;
+  /** Balatro-style Card Editions assigned to cards during this run (keyed by CardName) */
+  cardEditions?: Record<string, import('./CardEditions').CardEdition>;
+  /** Variable bonus sell value (+M€ above base 1 M€) for Vintage-edition cards */
+  cardSellValueBonus?: Record<string, number>;
+  /** Current generation's Mid-Run Orbital Black Market shop state */
+  blackMarket?: import('./BlackMarket').BlackMarketState;
 }
 
 /** Summary record of a completed roguelike run stored in profile.runHistory */
@@ -159,10 +189,44 @@ export interface RoguelikeProfile {
   activeRun?: RoguelikeActiveRun;
   /** Recent completed runs (newest first, capped at MAX_RUN_HISTORY) */
   runHistory?: RunHistoryEntry[];
+  /** Custom cards unlocked by rare Blueprint Relics for the duration of the current ascension */
+  ascensionUnlockedCards?: CardName[];
+  /** Lifetime Codex discoveries kept across ascensions */
+  discoveredRelics?: RunRelicId[];
+  discoveredContracts?: RunContractId[];
+  discoveredEvents?: RunEventType[];
+  discoveredProtocols?: import('./RunProtocols').RunProtocolId[];
+  /** Mechanic tutorial popups already shown/dismissed on this profile */
+  seenTutorials?: import('./MechanicTutorials').MechanicTutorialId[];
+  /**
+   * Profile-wide XP & card progression speed multiplier chosen at profile creation.
+   * All balancing and testing uses the default 1x speed.
+   */
+  progressionSpeed?: ProgressionSpeed;
   /** Timestamp of profile creation */
   createdAt: number;
   /** Timestamp of last update */
   updatedAt: number;
+}
+
+export const PROGRESSION_SPEED_OPTIONS = [0.5, 1, 2, 4] as const;
+export type ProgressionSpeed = typeof PROGRESSION_SPEED_OPTIONS[number];
+
+export interface CreateProfileOptions {
+  skipTutorials?: boolean;
+  progressionSpeed?: ProgressionSpeed;
+}
+
+export function isValidProgressionSpeed(value: unknown): value is ProgressionSpeed {
+  return typeof value === 'number' &&
+    (PROGRESSION_SPEED_OPTIONS as ReadonlyArray<number>).includes(value);
+}
+
+export function getProfileProgressionSpeed(
+  profile?: Pick<RoguelikeProfile, 'progressionSpeed'>,
+): ProgressionSpeed {
+  const speed = profile?.progressionSpeed;
+  return isValidProgressionSpeed(speed) ? speed : 1;
 }
 
 /** Generate a unique profile ID */
@@ -171,8 +235,10 @@ export function generateProfileId(): string {
 }
 
 /** Creates a new empty profile */
-export function createProfile(name: string): RoguelikeProfile {
+export function createProfile(name: string, options?: CreateProfileOptions): RoguelikeProfile {
   const now = Date.now();
+  const progressionSpeed: ProgressionSpeed = isValidProgressionSpeed(options?.progressionSpeed) ?
+    options.progressionSpeed : 1;
   return {
     version: PROFILE_VERSION,
     id: generateProfileId(),
@@ -192,6 +258,8 @@ export function createProfile(name: string): RoguelikeProfile {
     cardProgress: [],
     stats: createProfileStats(),
     ascensionStats: createProfileStats(),
+    seenTutorials: options?.skipTutorials ? [...ALL_MECHANIC_TUTORIAL_IDS] : [],
+    progressionSpeed,
     createdAt: now,
     updatedAt: now,
   };
