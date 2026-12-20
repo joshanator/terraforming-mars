@@ -44,6 +44,14 @@
       </span>
       <div v-if="game.phase !== 'end'" style="margin-left: auto; display: flex; gap: 6px; align-items: center;">
         <button
+          v-if="game.roguelikeBonuses.blackMarket"
+          type="button"
+          @click="showBlackMarket = true"
+          title="Open the Orbital Black Market: spend M€ on Card Editions, Orbital Scrapper, Contraband, and Relic Crates (refreshes every generation)"
+          style="padding: 4px 10px; font-size: 12px; font-weight: 700; background: linear-gradient(90deg, rgba(168,85,247,0.35), rgba(56,189,248,0.32)); color: #f5d0fe; border: 1px solid #c084fc; border-radius: 5px; cursor: pointer; box-shadow: 0 0 10px rgba(192,132,252,0.35);">
+          🏪 Market ({{ blackMarketRemainingCount }})
+        </button>
+        <button
           type="button"
           @click="toggleDebugEvents"
           title="Debug mode: automatically trigger Mars Defense every generation and allow instant manual triggers"
@@ -149,6 +157,17 @@
       :draft="game.roguelikeBonuses.pendingContractDraft"
       :player-id="playerView.id"
       @accepted="onRandomEventResolved"
+    />
+
+    <BlackMarketModal
+      v-if="showBlackMarket && game.roguelikeBonuses && game.roguelikeBonuses.blackMarket && !game.roguelikeBonuses.pendingEvent && !game.roguelikeBonuses.pendingRelicDraft && !game.roguelikeBonuses.pendingContractDraft && game.phase !== 'end'"
+      :market="game.roguelikeBonuses.blackMarket"
+      :player-id="playerView.id"
+      :player-mc="playerView.thisPlayer.megacredits"
+      :hand-cards="playerView.cardsInHand"
+      :card-editions="game.roguelikeBonuses.cardEditions"
+      @close="showBlackMarket = false"
+      @updated="onRandomEventResolved"
     />
 
     <div v-if="game.phase === 'end'">
@@ -341,7 +360,7 @@ import {sortActiveCards} from '@/client/utils/ActiveCardsSortingOrder';
 import {CardModel} from '@/common/models/CardModel';
 import {getCardOrThrow} from '../cards/ClientCardManifest';
 import {HomeMixin} from '@/client/mixins/HomeMixin';
-import {setRoguelikeCardInfo} from '@/client/utils/RoguelikeCardInfo';
+import {setRoguelikeCardEditions, setRoguelikeCardInfo} from '@/client/utils/RoguelikeCardInfo';
 import {roguelikeFetch} from '@/client/utils/firebaseAuth';
 import {setDocumentTitle} from '@/client/utils/documentTitle';
 import {vueRoot} from '@/client/components/vueRoot';
@@ -353,6 +372,7 @@ import RelicDraftModal from '@/client/components/roguelike/RelicDraftModal.vue';
 import LuckTooltip from '@/client/components/roguelike/LuckTooltip.vue';
 import ContractCard from '@/client/components/roguelike/ContractCard.vue';
 import ContractDraftModal from '@/client/components/roguelike/ContractDraftModal.vue';
+import BlackMarketModal from '@/client/components/roguelike/BlackMarketModal.vue';
 
 type PlayerHomeModel = {
   showHand: boolean;
@@ -361,11 +381,12 @@ type PlayerHomeModel = {
   showEventCards: boolean;
   /** Current sort order of the hand, or undefined before the player picks one and after they reorder by hand. */
   handSortOrder: SortOrder | undefined;
+  showBlackMarket: boolean;
 }
 
 type ToggleableCardType = 'HAND' | 'ACTIVE' | 'AUTOMATED' | 'EVENT';
 
-const typeToDataModel: Record<ToggleableCardType, {key: Exclude<keyof PlayerHomeModel, 'handSortOrder'>, preference: keyof Preferences}> = {
+const typeToDataModel: Record<ToggleableCardType, {key: Exclude<keyof PlayerHomeModel, 'handSortOrder' | 'showBlackMarket'>, preference: keyof Preferences}> = {
   HAND: {key: 'showHand', preference: 'hide_hand'},
   ACTIVE: {key: 'showActiveCards', preference: 'hide_active_cards'},
   AUTOMATED: {key: 'showAutomatedCards', preference: 'hide_automated_cards'},
@@ -383,6 +404,7 @@ export default defineComponent({
       showAutomatedCards: !preferences.hide_automated_cards,
       showEventCards: !preferences.hide_event_cards,
       handSortOrder: undefined,
+      showBlackMarket: false,
     };
   },
   watch: {
@@ -401,6 +423,9 @@ export default defineComponent({
     'game.roguelikeCardInfo'(info) {
       setRoguelikeCardInfo(info);
     },
+    'game.roguelikeBonuses'(bonuses) {
+      setRoguelikeCardEditions(bonuses?.cardEditions);
+    },
   },
   props: {
     playerView: {
@@ -414,6 +439,13 @@ export default defineComponent({
     },
     game(): GameModel {
       return this.playerView.game;
+    },
+    blackMarketRemainingCount(): number {
+      const offers = this.game.roguelikeBonuses?.blackMarket?.offers;
+      if (!offers) {
+        return 0;
+      }
+      return offers.filter((o) => !o.sold).length;
     },
     CardType(): typeof CardType {
       return CardType;
@@ -461,10 +493,12 @@ export default defineComponent({
 
   created() {
     setRoguelikeCardInfo(this.game.roguelikeCardInfo);
+    setRoguelikeCardEditions(this.game.roguelikeBonuses?.cardEditions);
   },
 
   beforeUnmount() {
     setRoguelikeCardInfo(undefined);
+    setRoguelikeCardEditions(undefined);
   },
 
   components: {
@@ -491,6 +525,7 @@ export default defineComponent({
     LuckTooltip,
     ContractCard,
     ContractDraftModal,
+    BlackMarketModal,
   },
   methods: {
     isPlayerActing(playerView: PlayerViewModel) : boolean {

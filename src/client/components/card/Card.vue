@@ -23,6 +23,11 @@
       :title="relicRarityTitle">
       {{ relicRarityLabel }}
     </div>
+    <div v-if="cardEdition"
+      :style="cardEditionBadgeStyle"
+      :title="cardEditionTitle">
+      {{ cardEditionLabel }}
+    </div>
     <div v-if="showRoguelikeProgressBadge"
       :style="roguelikeBadgeStyle"
       :title="roguelikeBadgeTitle">
@@ -64,9 +69,10 @@ import {ClientCard} from '@/common/cards/ClientCard';
 import {Color} from '@/common/Color';
 import {CardRequirementDescriptor} from '@/common/cards/CardRequirementDescriptor';
 import {GameModule} from '@/common/cards/GameModule';
-import {getRoguelikeCardInfo} from '@/client/utils/RoguelikeCardInfo';
+import {getRoguelikeCardEdition, getRoguelikeCardInfo} from '@/client/utils/RoguelikeCardInfo';
 import {RoguelikeCardInfoModel} from '@/common/models/GameModel';
 import {RELIC_RARITY_LABELS, RelicRarity, getCustomCardRarity} from '@/common/roguelike/RunRelics';
+import {CARD_EDITION_META, CardEdition} from '@/common/roguelike/CardEditions';
 
 
 export default defineComponent({
@@ -278,6 +284,40 @@ export default defineComponent({
         return base;
       }
     },
+    cardEdition(): CardEdition | undefined {
+      return getRoguelikeCardEdition(this.card.name);
+    },
+    cardEditionLabel(): string {
+      const ed = this.cardEdition;
+      return ed ? CARD_EDITION_META[ed].shortBadge : '';
+    },
+    cardEditionTitle(): string {
+      const ed = this.cardEdition;
+      if (!ed) {
+        return '';
+      }
+      const meta = CARD_EDITION_META[ed];
+      return `${meta.label} Edition: ${meta.description}`;
+    },
+    cardEditionBadgeStyle(): string {
+      const ed = this.cardEdition;
+      const topOffset = this.customCardRarity ? '10px' : '-9px';
+      const base = `position: absolute; top: ${topOffset}; left: 50%; transform: translateX(-50%); z-index: 15; ` +
+        'padding: 1px 8px; border-radius: 999px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.4px; ' +
+        'white-space: nowrap; pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,0.75); ';
+      switch (ed) {
+      case 'overclocked':
+        return base + 'background: linear-gradient(90deg, #0369a1, #0ea5e9); color: #e0f2fe; border: 1px solid #7dd3fc;';
+      case 'gilded':
+        return base + 'background: linear-gradient(90deg, #b45309, #f59e0b); color: #fffbeb; border: 1px solid #fde047;';
+      case 'terra_charged':
+        return base + 'background: linear-gradient(90deg, #15803d, #22c55e); color: #dcfce7; border: 1px solid #86efac;';
+      case 'echo':
+        return base + 'background: linear-gradient(90deg, #a21caf, #e879f9, #38bdf8); color: #fdf4ff; border: 1px solid #f5d0fe;';
+      default:
+        return base;
+      }
+    },
     upgradeRankCount(): number {
       const badge = this.roguelikeBadge;
       if (!badge) {
@@ -290,6 +330,20 @@ export default defineComponent({
         (badge.mastered ? 1 : 0);
     },
     cardContainerStyle(): string {
+      // Balatro-style holographic glow for cards imbued with a Card Edition
+      const ed = this.cardEdition;
+      if (ed && !this.customCardRarity) {
+        switch (ed) {
+        case 'overclocked':
+          return 'box-shadow: 0 0 0 2.5px #38bdf8, 0 0 16px rgba(56,189,248,0.75); border-radius: 10px;';
+        case 'gilded':
+          return 'box-shadow: 0 0 0 2.5px #fbbf24, 0 0 16px rgba(251,191,36,0.8); border-radius: 10px;';
+        case 'terra_charged':
+          return 'box-shadow: 0 0 0 2.5px #4ade80, 0 0 16px rgba(74,222,128,0.75); border-radius: 10px;';
+        case 'echo':
+          return 'box-shadow: 0 0 0 3px #e879f9, 0 0 20px rgba(232,121,249,0.9), 0 0 8px rgba(56,189,248,0.7); border-radius: 10px;';
+        }
+      }
       // Fortnite-style rarity colors for cards added to the deck by Blueprint Relics
       const rarity = this.customCardRarity;
       if (rarity) {

@@ -66,6 +66,8 @@ export type RoguelikeBonusesModel = {
   autoActionCards?: CardName[];
   activeProtocols?: ReadonlyArray<import('../roguelike/RunProtocols').RunProtocolId>;
   protocolHeat?: number;
+  cardEditions?: Record<string, import('../roguelike/CardEditions').CardEdition>;
+  blackMarket?: import('../roguelike/BlackMarket').BlackMarketState;
 };
 
 // Per-card roguelike progression info, keyed by card name. Used to render

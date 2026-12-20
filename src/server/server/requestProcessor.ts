@@ -36,6 +36,8 @@ import {
   ApiRoguelikeRelicReroll,
   ApiRoguelikeContractChoice,
   ApiRoguelikeAutoAction,
+  ApiRoguelikeMarketBuy,
+  ApiRoguelikeMarketReroll,
 } from '../routes/ApiRoguelikeEvent';
 import {ApiSpectator} from '../routes/ApiSpectator';
 import {ApiStats} from '../routes/ApiStats';
@@ -142,6 +144,8 @@ const handlers: Map<string, IHandler> = new Map(
     [paths.API_ROGUELIKE_RELIC_REROLL, ApiRoguelikeRelicReroll.INSTANCE],
     [paths.API_ROGUELIKE_CONTRACT_CHOICE, ApiRoguelikeContractChoice.INSTANCE],
     [paths.API_ROGUELIKE_AUTO_ACTION, ApiRoguelikeAutoAction.INSTANCE],
+    [paths.API_ROGUELIKE_MARKET_BUY, ApiRoguelikeMarketBuy.INSTANCE],
+    [paths.API_ROGUELIKE_MARKET_REROLL, ApiRoguelikeMarketReroll.INSTANCE],
     [paths.API_STATS, ApiStats.INSTANCE],
     [paths.API_SPECTATOR, ApiSpectator.INSTANCE],
     [paths.API_WAITING_FOR, ApiWaitingFor.INSTANCE],

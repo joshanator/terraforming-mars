@@ -7,13 +7,17 @@ import {calculateXPReward} from '../../src/common/roguelike/XPReward';
 import {getRelicRerollCost, getRunRelic} from '../../src/common/roguelike/RunRelics';
 import {
   applyRunRelic,
+  buyBlackMarketOffer,
   getPlayerTotalLuck,
   onRoguelikeCardPlayed,
   onRoguelikeGenerationStart,
   onRoguelikeTilePlaced,
   queueRelicDraft,
+  rerollBlackMarket,
   rerollPendingRelicDraft,
 } from '../../src/server/roguelike/RunModifiers';
+import {CardEdition} from '../../src/common/roguelike/CardEditions';
+import {getBlackMarketRerollCost} from '../../src/common/roguelike/BlackMarket';
 import {
   buildRoguelikeGameOptions,
   getRoguelikeCorporationCount,
@@ -278,6 +282,156 @@ describe('Roguelike Depth Mechanics: Mission Protocols, Synergy & Pact Relics, a
       const asc = pm.ascend(profile.id);
       expect(asc.success).to.be.true;
       expect(profile.discoveredProtocols).to.include('protocol_ironman_draft');
+    } finally {
+      pm.deleteProfile(profile.id);
+    }
+  });
+
+  it('applies Balatro-style Card Editions (Overclocked, Gilded, Terra-Charged, Echo)', () => {
+    const pm = ProfileManager.getInstance();
+    const profile = pm.createProfile('EditionPilot');
+    try {
+      const [, player] = testGame(1, {roguelikeProfileId: profile.id, soloTR: true});
+      if (!player.roguelikeData) {
+        throw new Error('Expected roguelikeData');
+      }
+      player.roguelikeData.cardEditions = {};
+
+      // Overclocked: -3 M€ cost
+      const asteroid = newProjectCard(CardName.ASTEROID);
+      expect(asteroid).to.not.be.undefined;
+      if (asteroid) {
+        const baseCost = player.getCardCost(asteroid);
+        player.roguelikeData.cardEditions[asteroid.name] = CardEdition.OVERCLOCKED;
+        expect(player.getCardCost(asteroid)).to.equal(Math.max(0, baseCost - 3));
+      }
+
+      // Gilded: +6 M€ rebate on play
+      const sponsor = newProjectCard(CardName.SPONSORS);
+      expect(sponsor).to.not.be.undefined;
+      if (sponsor) {
+        player.roguelikeData.cardEditions[sponsor.name] = CardEdition.GILDED;
+        const mcBefore = player.megaCredits;
+        onRoguelikeCardPlayed(player, sponsor);
+        expect(player.megaCredits).to.equal(mcBefore + 6);
+      }
+
+      // Terra-Charged: +1 TR on play
+      const mines = newProjectCard(CardName.MINE);
+      expect(mines).to.not.be.undefined;
+      if (mines) {
+        player.roguelikeData.cardEditions[mines.name] = CardEdition.TERRA_CHARGED;
+        const trBefore = player.terraformRating;
+        onRoguelikeCardPlayed(player, mines);
+        expect(player.terraformRating).to.equal(trBefore + 1);
+      }
+
+      // Echo: triggers card play effect TWICE! (MicroMills normally gives +1 heat prod -> +2 with Echo)
+      const microMills = newProjectCard(CardName.MICRO_MILLS);
+      expect(microMills).to.not.be.undefined;
+      if (microMills) {
+        player.roguelikeData.cardEditions[microMills.name] = CardEdition.ECHO;
+        player.cardsInHand.push(microMills);
+        const heatProdBefore = player.production.heat;
+        player.playCard(microMills);
+        expect(player.production.heat).to.equal(heatProdBefore + 2);
+      }
+    } finally {
+      pm.deleteProfile(profile.id);
+    }
+  });
+
+  it('opens the Orbital Black Market at Gen 2+, supports forging, scrapping, relic crates, and escalating rerolls', () => {
+    expect(getBlackMarketRerollCost(0)).to.equal(4);
+    expect(getBlackMarketRerollCost(1)).to.equal(7);
+    expect(getBlackMarketRerollCost(2)).to.equal(10);
+
+    const pm = ProfileManager.getInstance();
+    const profile = pm.createProfile('MarketPilot');
+    try {
+      const [game, player] = testGame(1, {roguelikeProfileId: profile.id, soloTR: true});
+      if (!player.roguelikeData) {
+        throw new Error('Expected roguelikeData');
+      }
+
+      // Gen 1: Black Market is not yet open
+      game.generation = 1;
+      onRoguelikeGenerationStart(game);
+      expect(player.roguelikeData.blackMarket).to.be.undefined;
+
+      // Gen 2: Black Market opens with 4 offers
+      game.generation = 2;
+      onRoguelikeGenerationStart(game);
+      const market = player.roguelikeData.blackMarket;
+      expect(market).to.not.be.undefined;
+      if (!market) {
+        return;
+      }
+      expect(market.offers.length).to.equal(4);
+      expect(market.rerollCost).to.equal(4);
+
+      // Add a card to hand and test Card Forge imbuement
+      const targetCard = newProjectCard(CardName.MICRO_MILLS);
+      expect(targetCard).to.not.be.undefined;
+      if (!targetCard) {
+        return;
+      }
+      player.cardsInHand.push(targetCard);
+
+      // Force forge offer to known cost & verify insufficient M€ rejection
+      const forgeOffer = market.offers.find((o) => o.slot === 'forge');
+      expect(forgeOffer).to.not.be.undefined;
+      if (!forgeOffer) {
+        return;
+      }
+      player.stock.deduct(Resource.MEGACREDITS, player.megaCredits);
+      const brokeRes = buyBlackMarketOffer(game, player, forgeOffer.id, targetCard.name);
+      expect('error' in brokeRes).to.be.true;
+
+      // Give M€ and forge an edition onto targetCard
+      player.stock.add(Resource.MEGACREDITS, 100);
+      const buyForge = buyBlackMarketOffer(game, player, forgeOffer.id, targetCard.name);
+      expect('error' in buyForge).to.be.false;
+      expect(forgeOffer.sold).to.be.true;
+      expect(player.roguelikeData.cardEditions?.[targetCard.name]).to.not.be.undefined;
+
+      // Test Mystery Relic Crate offer queues a Relic Draft
+      const crateOffer = market.offers.find((o) => o.slot === 'crate');
+      expect(crateOffer).to.not.be.undefined;
+      if (crateOffer) {
+        const buyCrate = buyBlackMarketOffer(game, player, crateOffer.id);
+        expect('error' in buyCrate).to.be.false;
+        expect(player.roguelikeData.pendingRelicDraft).to.not.be.undefined;
+      }
+
+      // Test Orbital Scrapper offer (inject a scrap_and_draw offer to test deterministically)
+      market.offers[1] = {
+        id: 'test_scrap',
+        kind: 'scrap_and_draw',
+        slot: 'utility',
+        title: 'Orbital Scrapper',
+        description: 'Discard 1, draw 2',
+        cost: 4,
+        sold: false,
+        requiresHandCard: true,
+      };
+      const handBeforeScrap = player.cardsInHand.length;
+      const scrapRes = buyBlackMarketOffer(game, player, 'test_scrap', targetCard.name);
+      expect('error' in scrapRes).to.be.false;
+      expect(player.cardsInHand.some((c) => c.name === targetCard.name)).to.be.false;
+      expect(player.cardsInHand.length).to.equal(handBeforeScrap - 1 + 2);
+
+      // Test Reroll Market: deducts 4 M€, escalates next cost to 7 M€, replaces offers
+      const mcBeforeReroll = player.megaCredits;
+      const rerollRes = rerollBlackMarket(game, player);
+      expect('error' in rerollRes).to.be.false;
+      if (!('error' in rerollRes)) {
+        expect(rerollRes.costPaid).to.equal(4);
+        expect(player.megaCredits).to.equal(mcBeforeReroll - 4);
+        expect(rerollRes.market.rerollCount).to.equal(1);
+        expect(rerollRes.market.rerollCost).to.equal(7);
+        expect(rerollRes.market.offers.every((o) => !o.sold)).to.be.true;
+      }
     } finally {
       pm.deleteProfile(profile.id);
     }

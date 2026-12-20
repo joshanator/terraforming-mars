@@ -21,6 +21,19 @@ import {
 } from '../../common/roguelike/RunRelics';
 import {computeProtocolEffects} from '../../common/roguelike/RunProtocols';
 import {
+  CARD_EDITION_META,
+  CardEdition,
+  computeCardEditionChance,
+  rollCardEdition,
+} from '../../common/roguelike/CardEditions';
+import {
+  BlackMarketOfferState,
+  BlackMarketState,
+  createBlackMarketState,
+  getBlackMarketRerollCost,
+  rollBlackMarketOffers,
+} from '../../common/roguelike/BlackMarket';
+import {
   BASE_CONTRACT_CHOICES,
   BASE_CONTRACT_SLOTS,
   MAX_CONTRACT_CHOICES,
@@ -275,14 +288,67 @@ export function applyRunRelic(player: IPlayer, relic: RunRelicDef): void {
 }
 
 /**
- * Trigger passive Synergy Relics whenever a solo roguelike player plays a project card.
+ * Roll natural Luck-scaled Balatro Card Editions for newly drawn project cards.
+ */
+export function maybeRollCardEditions(
+  player: IPlayer,
+  cards: ReadonlyArray<ICard>,
+  chanceMultiplier: number = 1,
+): void {
+  if (!player.roguelikeData || !player.game.gameOptions.roguelikeProfileId || cards.length === 0) {
+    return;
+  }
+  const luck = getPlayerTotalLuck(player.game, player);
+  const chance = computeCardEditionChance(luck, chanceMultiplier);
+  const editions = player.roguelikeData.cardEditions ?? {};
+  let changed = false;
+
+  for (const card of cards) {
+    if (card.type === CardType.CORPORATION || card.type === CardType.PRELUDE || card.type === CardType.CEO) {
+      continue;
+    }
+    if (editions[card.name]) {
+      continue;
+    }
+    if (player.game.rng.next() < chance) {
+      const edition = rollCardEdition((max) => player.game.rng.nextInt(max), luck);
+      editions[card.name] = edition;
+      changed = true;
+      const meta = CARD_EDITION_META[edition];
+      player.game.log('${0} ${1} Edition rolled on ${2} (${3})!', (b) =>
+        b.string(meta.icon).string(meta.label).card(card).string(meta.shortBadge),
+      );
+    }
+  }
+
+  if (changed) {
+    player.roguelikeData.cardEditions = editions;
+  }
+}
+
+/**
+ * Trigger Card Editions (Gilded / Terra-Charged) and passive Synergy Relics
+ * whenever a solo roguelike player plays a project card.
  */
 export function onRoguelikeCardPlayed(player: IPlayer, card: ICard): void {
-  const relics = player.roguelikeData?.chosenRelics;
-  if (!relics || relics.length === 0 || !player.roguelikeData) {
+  if (!player.roguelikeData) {
     return;
   }
   if (card.type === CardType.CORPORATION || card.type === CardType.PRELUDE || card.type === CardType.CEO) {
+    return;
+  }
+
+  const edition = player.roguelikeData.cardEditions?.[card.name];
+  if (edition === 'gilded') {
+    player.stock.add(Resource.MEGACREDITS, 6, {log: true});
+    player.game.log('✨ Gilded Edition rebate: ${0} gained +6 M€ from ${1}!', (b) => b.player(player).card(card));
+  } else if (edition === 'terra_charged') {
+    player.increaseTerraformRating(1, {log: true});
+    player.game.log('🌍 Terra-Charged Edition: ${0} gained +1 TR from ${1}!', (b) => b.player(player).card(card));
+  }
+
+  const relics = player.roguelikeData.chosenRelics;
+  if (!relics || relics.length === 0) {
     return;
   }
 
@@ -338,7 +404,8 @@ export function onRoguelikeTilePlaced(player: IPlayer): void {
 }
 
 /**
- * Trigger start-of-generation Synergy Relics and reset per-generation counters.
+ * Trigger start-of-generation Synergy Relics, refresh the Orbital Black Market (Gen 2+),
+ * and reset per-generation counters.
  */
 export function onRoguelikeGenerationStart(game: IGame): void {
   if (!game.isSoloMode() || !game.gameOptions.roguelikeProfileId) {
@@ -350,12 +417,160 @@ export function onRoguelikeGenerationStart(game: IGame): void {
   }
   player.roguelikeData.cardsPlayedThisGen = 0;
 
+  if (game.generation >= 2 && player.roguelikeData.blackMarket?.generation !== game.generation) {
+    const luck = getPlayerTotalLuck(game, player);
+    player.roguelikeData.blackMarket = createBlackMarketState(
+      (max) => game.rng.nextInt(max),
+      game.generation,
+      luck,
+    );
+  }
+
   const relics = player.roguelikeData.chosenRelics ?? [];
   if (relics.includes('relic_syn_chronos_overdrive')) {
     player.increaseTerraformRating(1);
     player.stock.add(Resource.MEGACREDITS, 5, {log: true});
     game.log('⏳ Chronos Overdrive triggered (+1 TR & +5 M€ for Gen ${0})', (b) => b.number(game.generation));
   }
+}
+
+/**
+ * Purchase an item from the current generation's Orbital Black Market.
+ */
+export function buyBlackMarketOffer(
+  game: IGame,
+  player: IPlayer,
+  offerId: string,
+  targetCardName?: string,
+): {offer: BlackMarketOfferState; market: BlackMarketState} | {error: string} {
+  const market = player.roguelikeData?.blackMarket;
+  if (!market || !player.roguelikeData) {
+    return {error: 'Orbital Black Market is not open yet (opens Gen 2)'};
+  }
+  const offer = market.offers.find((o) => o.id === offerId);
+  if (!offer) {
+    return {error: 'Offer not found in current market'};
+  }
+  if (offer.sold) {
+    return {error: 'Offer already sold'};
+  }
+  if (player.megaCredits < offer.cost) {
+    return {error: `Not enough M€ (need ${offer.cost} M€)`};
+  }
+
+  // Validate hand card target before deducting M€
+  let targetCard = undefined;
+  if (offer.requiresHandCard) {
+    if (!targetCardName) {
+      return {error: 'Select a card in your hand first'};
+    }
+    targetCard = player.cardsInHand.find((c) => c.name === targetCardName);
+    if (!targetCard) {
+      return {error: 'Selected card is not in your hand'};
+    }
+  }
+
+  if (offer.kind === 'mystery_relic_crate' && player.roguelikeData.pendingRelicDraft) {
+    return {error: 'Claim your current Relic Draft before opening another crate'};
+  }
+
+  player.stock.deduct(Resource.MEGACREDITS, offer.cost, {log: true});
+  offer.sold = true;
+
+  switch (offer.kind) {
+  case 'forge_overclocked':
+  case 'forge_gilded':
+  case 'forge_terra_charged':
+  case 'forge_echo': {
+    const edition: CardEdition = offer.forgeEdition ?? 'overclocked';
+    if (targetCard) {
+      const editions = player.roguelikeData.cardEditions ?? {};
+      editions[targetCard.name] = edition;
+      player.roguelikeData.cardEditions = editions;
+      const meta = CARD_EDITION_META[edition];
+      game.log('🏪 Black Market Forge: ${0} imbued ${1} with ${2} ${3}!', (b) =>
+        b.player(player).card(targetCard).string(meta.icon).string(meta.label),
+      );
+    }
+    break;
+  }
+  case 'scrap_and_draw': {
+    if (targetCard) {
+      player.discardCardFromHand(targetCard, {log: true});
+    }
+    player.drawCard(2);
+    player.stock.add(Resource.MEGACREDITS, 3, {log: true});
+    game.log('♻️ Orbital Scrapper: ${0} scrapped a card for 2 fresh cards & +3 M€!', (b) => b.player(player));
+    break;
+  }
+  case 'smuggled_blueprints': {
+    const before = player.cardsInHand.length;
+    player.drawCard(2);
+    if (player.cardsInHand.length > before) {
+      maybeRollCardEditions(player, player.cardsInHand.slice(before), 3);
+    }
+    game.log('📦 Smuggled Blueprints: ${0} drew 2 high-edition-odds project cards!', (b) => b.player(player));
+    break;
+  }
+  case 'loaded_dice': {
+    player.roguelikeData.runLuckBonus = (player.roguelikeData.runLuckBonus ?? 0) + 12;
+    game.log('🍀 Loaded Holo-Dice: ${0} gained +12 Luck for this run!', (b) => b.player(player));
+    break;
+  }
+  case 'illegal_thermal_vent': {
+    game.increaseTemperature(player, 1);
+    game.log('🔥 Illegal Thermal Vent: ${0} raised Temperature +1!', (b) => b.player(player));
+    break;
+  }
+  case 'black_market_aquifer': {
+    game.defer(new PlaceOceanTile(player));
+    game.log('🌊 Black-Market Aquifer: ${0} deployed a contraband Ocean!', (b) => b.player(player));
+    break;
+  }
+  case 'syndicate_foundry': {
+    player.production.add(Resource.STEEL, 2, {log: true});
+    player.stock.add(Resource.STEEL, 2, {log: true});
+    break;
+  }
+  case 'smuggler_titanium': {
+    player.production.add(Resource.TITANIUM, 1, {log: true});
+    player.stock.add(Resource.TITANIUM, 3, {log: true});
+    break;
+  }
+  case 'mystery_relic_crate': {
+    queueRelicDraft(game, 'supply_drop');
+    break;
+  }
+  }
+
+  return {offer, market};
+}
+
+/**
+ * Balatro-style M€ reroll for the Orbital Black Market (4, 7, 10, ... M€).
+ */
+export function rerollBlackMarket(
+  game: IGame,
+  player: IPlayer,
+): {market: BlackMarketState; costPaid: number} | {error: string} {
+  const market = player.roguelikeData?.blackMarket;
+  if (!market || !player.roguelikeData) {
+    return {error: 'Orbital Black Market is not open yet (opens Gen 2)'};
+  }
+  const cost = getBlackMarketRerollCost(market.rerollCount);
+  if (player.megaCredits < cost) {
+    return {error: `Not enough M€ to reroll market (need ${cost} M€)`};
+  }
+
+  player.stock.deduct(Resource.MEGACREDITS, cost, {log: true});
+  const nextCount = market.rerollCount + 1;
+  const luck = getPlayerTotalLuck(game, player);
+  market.rerollCount = nextCount;
+  market.rerollCost = getBlackMarketRerollCost(nextCount);
+  market.offers = rollBlackMarketOffers((max) => game.rng.nextInt(max), market.generation, luck, nextCount);
+
+  game.log('🎲 ${0} rerolled the Orbital Black Market for ${1} M€!', (b) => b.player(player).number(cost));
+  return {market, costPaid: cost};
 }
 
 /**

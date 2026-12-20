@@ -10,7 +10,9 @@ import {RunRelicId} from '../../common/roguelike/RunRelics';
 import {RunContractId} from '../../common/roguelike/RunContracts';
 import {ALL_RUN_EVENT_TYPES, RunEventType} from '../../common/roguelike/RunEvents';
 import {
+  buyBlackMarketOffer,
   queueRelicDraft,
+  rerollBlackMarket,
   rerollPendingRelicDraft,
   resolvePendingContractDraft,
   resolvePendingRelicDraft,
@@ -395,6 +397,120 @@ export class ApiRoguelikeDebugEvent extends Handler {
         debugEvents: Boolean(player.roguelikeData.debugEvents),
         pendingEvent: player.roguelikeData.pendingEvent ?? null,
         pendingRelicDraft: player.roguelikeData.pendingRelicDraft ?? null,
+        playerModel: Server.getPlayerModel(player),
+      });
+    } catch (error) {
+      responses.internalServerError(req, res, error);
+    }
+  }
+}
+
+/**
+ * POST /api/roguelike/market-buy
+ * Body: { playerId: string, offerId: string, targetCardName?: string }
+ * Purchases an item from the current generation's Orbital Black Market.
+ */
+export class ApiRoguelikeMarketBuy extends Handler {
+  public static readonly INSTANCE = new ApiRoguelikeMarketBuy();
+
+  public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
+    try {
+      const rawBody = await readBody(req);
+      let parsed: {playerId?: unknown; offerId?: unknown; targetCardName?: unknown};
+      try {
+        parsed = JSON.parse(rawBody) as {playerId?: unknown; offerId?: unknown; targetCardName?: unknown};
+      } catch {
+        responses.badRequest(req, res, 'Invalid JSON body');
+        return;
+      }
+
+      if (typeof parsed.playerId !== 'string' || !isPlayerId(parsed.playerId)) {
+        responses.badRequest(req, res, 'Invalid playerId');
+        return;
+      }
+      if (typeof parsed.offerId !== 'string' || !parsed.offerId) {
+        responses.badRequest(req, res, 'Missing offerId');
+        return;
+      }
+      const targetCardName = typeof parsed.targetCardName === 'string' && parsed.targetCardName ?
+        parsed.targetCardName : undefined;
+
+      const game = await ctx.gameLoader.getGame(parsed.playerId);
+      if (!game) {
+        responses.notFound(req, res, 'Game not found');
+        return;
+      }
+
+      const player = game.getPlayerById(parsed.playerId);
+      const result = buyBlackMarketOffer(game, player, parsed.offerId, targetCardName);
+      if ('error' in result) {
+        responses.badRequest(req, res, result.error);
+        return;
+      }
+
+      if (game.deferredActions.length > 0) {
+        game.deferredActions.runAllFor(player, () => {
+          if (!player.getWaitingFor()) {
+            player.takeAction();
+          }
+        });
+      }
+      game.save();
+      await ProfileManager.getInstance().flush();
+      responses.writeJson(res, {
+        ok: true,
+        offer: result.offer,
+        market: result.market,
+        playerModel: Server.getPlayerModel(player),
+      });
+    } catch (error) {
+      responses.internalServerError(req, res, error);
+    }
+  }
+}
+
+/**
+ * POST /api/roguelike/market-reroll
+ * Body: { playerId: string }
+ * Balatro-style M€ reroll for the Orbital Black Market.
+ */
+export class ApiRoguelikeMarketReroll extends Handler {
+  public static readonly INSTANCE = new ApiRoguelikeMarketReroll();
+
+  public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
+    try {
+      const rawBody = await readBody(req);
+      let parsed: {playerId?: unknown};
+      try {
+        parsed = JSON.parse(rawBody) as {playerId?: unknown};
+      } catch {
+        responses.badRequest(req, res, 'Invalid JSON body');
+        return;
+      }
+
+      if (typeof parsed.playerId !== 'string' || !isPlayerId(parsed.playerId)) {
+        responses.badRequest(req, res, 'Invalid playerId');
+        return;
+      }
+
+      const game = await ctx.gameLoader.getGame(parsed.playerId);
+      if (!game) {
+        responses.notFound(req, res, 'Game not found');
+        return;
+      }
+
+      const player = game.getPlayerById(parsed.playerId);
+      const result = rerollBlackMarket(game, player);
+      if ('error' in result) {
+        responses.badRequest(req, res, result.error);
+        return;
+      }
+
+      game.save();
+      responses.writeJson(res, {
+        ok: true,
+        market: result.market,
+        costPaid: result.costPaid,
         playerModel: Server.getPlayerModel(player),
       });
     } catch (error) {

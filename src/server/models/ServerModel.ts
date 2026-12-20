@@ -232,6 +232,8 @@ export class Server {
       autoActionCards: player?.roguelikeData?.autoActionCards,
       activeProtocols: protocolEffects.activeProtocols.length > 0 ? protocolEffects.activeProtocols : undefined,
       protocolHeat: protocolEffects.totalHeat > 0 ? protocolEffects.totalHeat : undefined,
+      cardEditions: player?.roguelikeData?.cardEditions,
+      blackMarket: player?.roguelikeData?.blackMarket,
     };
   }
 

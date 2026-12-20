@@ -69,6 +69,10 @@ export interface RoguelikePlayerData {
   activeProtocols?: import('./RunProtocols').RunProtocolId[];
   /** Number of project cards played during the current generation (used by Mythic Singularity Prism) */
   cardsPlayedThisGen?: number;
+  /** Balatro-style Card Editions assigned to cards during this run (keyed by CardName) */
+  cardEditions?: Record<string, import('./CardEditions').CardEdition>;
+  /** Current generation's Mid-Run Orbital Black Market shop state */
+  blackMarket?: import('./BlackMarket').BlackMarketState;
 }
 
 /** Summary record of a completed roguelike run stored in profile.runHistory */
