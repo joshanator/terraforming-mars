@@ -26,6 +26,7 @@ import {
   ApiRoguelikeAscend,
   ApiRoguelikeSettings,
   ApiRoguelikeCardUpgrade,
+  ApiRoguelikeTutorialSeen,
 } from '../routes/ApiRoguelike';
 import {ApiRoguelikeStart} from '../routes/ApiRoguelikeStart';
 import {ApiRoguelikeAbort} from '../routes/ApiRoguelikeAbort';
@@ -146,6 +147,7 @@ const handlers: Map<string, IHandler> = new Map(
     [paths.API_ROGUELIKE_AUTO_ACTION, ApiRoguelikeAutoAction.INSTANCE],
     [paths.API_ROGUELIKE_MARKET_BUY, ApiRoguelikeMarketBuy.INSTANCE],
     [paths.API_ROGUELIKE_MARKET_REROLL, ApiRoguelikeMarketReroll.INSTANCE],
+    [paths.API_ROGUELIKE_TUTORIAL_SEEN, ApiRoguelikeTutorialSeen.INSTANCE],
     [paths.API_STATS, ApiStats.INSTANCE],
     [paths.API_SPECTATOR, ApiSpectator.INSTANCE],
     [paths.API_WAITING_FOR, ApiWaitingFor.INSTANCE],

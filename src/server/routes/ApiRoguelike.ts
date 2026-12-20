@@ -12,6 +12,7 @@ import {AscensionNodeId} from '../../common/roguelike/AscensionTree';
 import {RoguelikeProfile, getAvailableAscensionPoints} from '../../common/roguelike/Profile';
 import {getLevel} from '../../common/roguelike/Leveling';
 import {AutoUpgradeStrategy, AUTO_UPGRADE_STRATEGIES} from '../../common/roguelike/CardUpgrade';
+import {ALL_MECHANIC_TUTORIAL_IDS, isMechanicTutorialId} from '../../common/roguelike/MechanicTutorials';
 import {getRoguelikeSettings} from '../roguelike/RoguelikeGameSetup';
 
 const MAX_PROFILE_NAME_LENGTH = 40;
@@ -469,5 +470,50 @@ export class ApiRoguelikeSettings extends Handler {
     }
 
     responses.writeJson(res, settings);
+  }
+}
+
+/**
+ * POST /api/roguelike/tutorial-seen
+ * Body: { profileId: string, tutorialId?: MechanicTutorialId, dismissAll?: boolean }
+ * Marks one or all first-time mechanic tutorials as seen on a profile and flushes to storage.
+ */
+export class ApiRoguelikeTutorialSeen extends Handler {
+  public static readonly INSTANCE = new ApiRoguelikeTutorialSeen();
+
+  private constructor() {
+    super();
+  }
+
+  public override async post(req: Request, res: Response, _ctx: Context): Promise<void> {
+    const body = await parseJsonBody<{profileId?: unknown; tutorialId?: unknown; dismissAll?: unknown}>(req);
+    if (!body || typeof body.profileId !== 'string' || !body.profileId) {
+      responses.badRequest(req, res, 'missing profileId');
+      return;
+    }
+
+    const existing = await authorizeProfileAccess(req, res, body.profileId);
+    if (!existing) {
+      return;
+    }
+
+    let ids: ReadonlyArray<import('../../common/roguelike/MechanicTutorials').MechanicTutorialId>;
+    if (body.dismissAll === true) {
+      ids = ALL_MECHANIC_TUTORIAL_IDS;
+    } else if (isMechanicTutorialId(body.tutorialId)) {
+      ids = [body.tutorialId];
+    } else {
+      responses.badRequest(req, res, 'invalid tutorialId');
+      return;
+    }
+
+    const updated = ProfileManager.getInstance().markTutorialsSeen(body.profileId, ids);
+    if (!updated) {
+      responses.notFound(req, res);
+      return;
+    }
+
+    await ProfileManager.getInstance().flush();
+    responses.writeJson(res, {ok: true, seenTutorials: updated.seenTutorials ?? []});
   }
 }

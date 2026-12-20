@@ -192,6 +192,14 @@
       @updated="onRandomEventResolved"
     />
 
+    <MechanicTutorialModal
+      v-if="activeMechanicTutorialId && game.roguelikeProfileId"
+      :tutorial-id="activeMechanicTutorialId"
+      :profile-id="game.roguelikeProfileId"
+      @dismissed="onTutorialDismissed"
+      @dismissed-all="onTutorialDismissedAll"
+    />
+
     <div v-if="game.phase === 'end'">
       <div class="player-home-block">
         <DynamicTitle title="This game is over!" :color="thisPlayer.color" />
@@ -395,6 +403,8 @@ import LuckTooltip from '@/client/components/roguelike/LuckTooltip.vue';
 import ContractCard from '@/client/components/roguelike/ContractCard.vue';
 import ContractDraftModal from '@/client/components/roguelike/ContractDraftModal.vue';
 import BlackMarketModal from '@/client/components/roguelike/BlackMarketModal.vue';
+import MechanicTutorialModal from '@/client/components/roguelike/MechanicTutorialModal.vue';
+import {ALL_MECHANIC_TUTORIAL_IDS, MechanicTutorialId} from '@/common/roguelike/MechanicTutorials';
 
 type PlayerHomeModel = {
   showHand: boolean;
@@ -404,11 +414,12 @@ type PlayerHomeModel = {
   /** Current sort order of the hand, or undefined before the player picks one and after they reorder by hand. */
   handSortOrder: SortOrder | undefined;
   showBlackMarket: boolean;
+  localDismissedTutorials: MechanicTutorialId[];
 }
 
 type ToggleableCardType = 'HAND' | 'ACTIVE' | 'AUTOMATED' | 'EVENT';
 
-const typeToDataModel: Record<ToggleableCardType, {key: Exclude<keyof PlayerHomeModel, 'handSortOrder' | 'showBlackMarket'>, preference: keyof Preferences}> = {
+const typeToDataModel: Record<ToggleableCardType, {key: Exclude<keyof PlayerHomeModel, 'handSortOrder' | 'showBlackMarket' | 'localDismissedTutorials'>, preference: keyof Preferences}> = {
   HAND: {key: 'showHand', preference: 'hide_hand'},
   ACTIVE: {key: 'showActiveCards', preference: 'hide_active_cards'},
   AUTOMATED: {key: 'showAutomatedCards', preference: 'hide_automated_cards'},
@@ -427,6 +438,7 @@ export default defineComponent({
       showEventCards: !preferences.hide_event_cards,
       handSortOrder: undefined,
       showBlackMarket: false,
+      localDismissedTutorials: [],
     };
   },
   watch: {
@@ -468,6 +480,38 @@ export default defineComponent({
         return 0;
       }
       return offers.filter((o) => !o.sold).length;
+    },
+    activeMechanicTutorialId(): MechanicTutorialId | undefined {
+      const b = this.game.roguelikeBonuses;
+      if (!b || !this.game.roguelikeProfileId || this.game.phase === 'end') {
+        return undefined;
+      }
+      const seen = new Set<MechanicTutorialId>([
+        ...(b.seenTutorials ?? []),
+        ...this.localDismissedTutorials,
+      ]);
+      if (!seen.has('first_run')) {
+        return 'first_run';
+      }
+      if ((b.pendingContractDraft || (b.contracts && b.contracts.length > 0)) && !seen.has('contracts')) {
+        return 'contracts';
+      }
+      if ((b.pendingRelicDraft || (b.chosenRelics && b.chosenRelics.length > 0)) && !seen.has('relics')) {
+        return 'relics';
+      }
+      if (b.pendingEvent && !seen.has('random_event')) {
+        return 'random_event';
+      }
+      if (b.blackMarket && !seen.has('black_market')) {
+        return 'black_market';
+      }
+      if (b.cardEditions && Object.keys(b.cardEditions).length > 0 && !seen.has('card_editions')) {
+        return 'card_editions';
+      }
+      if (b.autoActionEligibleCards && b.autoActionEligibleCards.length > 0 && !seen.has('auto_actions')) {
+        return 'auto_actions';
+      }
+      return undefined;
     },
     CardType(): typeof CardType {
       return CardType;
@@ -548,6 +592,7 @@ export default defineComponent({
     ContractCard,
     ContractDraftModal,
     BlackMarketModal,
+    MechanicTutorialModal,
   },
   methods: {
     isPlayerActing(playerView: PlayerViewModel) : boolean {
@@ -688,6 +733,14 @@ export default defineComponent({
     },
     onRandomEventResolved() {
       vueRoot(this).updatePlayer();
+    },
+    onTutorialDismissed(id: MechanicTutorialId) {
+      if (!this.localDismissedTutorials.includes(id)) {
+        this.localDismissedTutorials.push(id);
+      }
+    },
+    onTutorialDismissedAll() {
+      this.localDismissedTutorials = [...ALL_MECHANIC_TUTORIAL_IDS];
     },
     isAutoActionEligible(cardName: string): boolean {
       const list = this.game.roguelikeBonuses?.autoActionEligibleCards as ReadonlyArray<string> | undefined;

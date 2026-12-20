@@ -30,6 +30,7 @@ export const paths = {
   API_ROGUELIKE_AUTO_ACTION: 'api/roguelike/auto-action',
   API_ROGUELIKE_MARKET_BUY: 'api/roguelike/market-buy',
   API_ROGUELIKE_MARKET_REROLL: 'api/roguelike/market-reroll',
+  API_ROGUELIKE_TUTORIAL_SEEN: 'api/roguelike/tutorial-seen',
   API_SPECTATOR: 'api/spectator',
   API_STATS: 'api/stats',
   API_WAITING_FOR: 'api/waitingfor',

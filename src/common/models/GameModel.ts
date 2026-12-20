@@ -69,6 +69,7 @@ export type RoguelikeBonusesModel = {
   protocolHeat?: number;
   cardEditions?: Record<string, import('../roguelike/CardEditions').CardEdition>;
   blackMarket?: import('../roguelike/BlackMarket').BlackMarketState;
+  seenTutorials?: ReadonlyArray<import('../roguelike/MechanicTutorials').MechanicTutorialId>;
 };
 
 // Per-card roguelike progression info, keyed by card name. Used to render

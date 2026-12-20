@@ -193,6 +193,8 @@ export interface RoguelikeProfile {
   discoveredContracts?: RunContractId[];
   discoveredEvents?: RunEventType[];
   discoveredProtocols?: import('./RunProtocols').RunProtocolId[];
+  /** Mechanic tutorial popups already shown/dismissed on this profile */
+  seenTutorials?: import('./MechanicTutorials').MechanicTutorialId[];
   /** Timestamp of profile creation */
   createdAt: number;
   /** Timestamp of last update */
@@ -226,6 +228,7 @@ export function createProfile(name: string): RoguelikeProfile {
     cardProgress: [],
     stats: createProfileStats(),
     ascensionStats: createProfileStats(),
+    seenTutorials: [],
     createdAt: now,
     updatedAt: now,
   };

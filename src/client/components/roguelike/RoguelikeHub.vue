@@ -225,6 +225,14 @@
         </div>
       </template>
     </div>
+
+    <MechanicTutorialModal
+      v-if="activeHubTutorialId && selectedProfile"
+      :tutorial-id="activeHubTutorialId"
+      :profile-id="selectedProfile.id"
+      @dismissed="onHubTutorialDismissed"
+      @dismissed-all="onHubTutorialDismissedAll"
+    />
   </div>
 </template>
 
@@ -237,6 +245,8 @@ import RoguelikeCardsTab from '@/client/components/roguelike/RoguelikeCardsTab.v
 import RoguelikeAscensionTab from '@/client/components/roguelike/RoguelikeAscensionTab.vue';
 import RoguelikeUnlocksTab from '@/client/components/roguelike/RoguelikeUnlocksTab.vue';
 import RoguelikeStatsTab from '@/client/components/roguelike/RoguelikeStatsTab.vue';
+import MechanicTutorialModal from '@/client/components/roguelike/MechanicTutorialModal.vue';
+import {ALL_MECHANIC_TUTORIAL_IDS, MechanicTutorialId} from '@/common/roguelike/MechanicTutorials';
 import {paths} from '@/common/app/paths';
 import {CardName} from '@/common/cards/CardName';
 import {CardType} from '@/common/cards/CardType';
@@ -341,6 +351,7 @@ export default defineComponent({
     RoguelikeAscensionTab,
     RoguelikeUnlocksTab,
     RoguelikeStatsTab,
+    MechanicTutorialModal,
   },
   data() {
     return {
@@ -414,6 +425,23 @@ export default defineComponent({
       }
       return (this.settings.baseStartingCards ?? ROGUELIKE_BASE_STARTING_CARDS) + (this.settings.netCardDrawBonus ?? 0);
     },
+    activeHubTutorialId(): MechanicTutorialId | undefined {
+      const p = this.selectedProfile;
+      if (!p) {
+        return undefined;
+      }
+      const seen = new Set<MechanicTutorialId>(p.seenTutorials ?? []);
+      if (this.activeTab === 'play' && (p.discoveredProtocols?.length ?? 0) > 0 && !seen.has('mission_protocols')) {
+        return 'mission_protocols';
+      }
+      if ((this.activeTab === 'cards' || this.showUpgradeQueue) && p.cardProgress.length > 0 && !seen.has('card_upgrades')) {
+        return 'card_upgrades';
+      }
+      if (this.activeTab === 'ascension' && !seen.has('ascension')) {
+        return 'ascension';
+      }
+      return undefined;
+    },
   },
   async mounted() {
     const viewport = document.querySelector('meta[name="viewport"]');
@@ -455,6 +483,20 @@ export default defineComponent({
     }
   },
   methods: {
+    onHubTutorialDismissed(id: MechanicTutorialId): void {
+      if (!this.selectedProfile) {
+        return;
+      }
+      const seen = new Set<MechanicTutorialId>(this.selectedProfile.seenTutorials ?? []);
+      seen.add(id);
+      this.selectedProfile.seenTutorials = Array.from(seen);
+    },
+    onHubTutorialDismissedAll(): void {
+      if (!this.selectedProfile) {
+        return;
+      }
+      this.selectedProfile.seenTutorials = [...ALL_MECHANIC_TUTORIAL_IDS];
+    },
     showNotice(message: string): void {
       this.statusNotice = message;
     },

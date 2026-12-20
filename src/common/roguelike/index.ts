@@ -8,6 +8,7 @@ export * from './CardEditions';
 export * from './CardProgress';
 export * from './constants';
 export * from './Leveling';
+export * from './MechanicTutorials';
 export * from './Profile';
 export * from './RunEvents';
 export * from './RunProtocols';

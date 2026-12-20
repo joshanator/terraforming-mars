@@ -20,6 +20,11 @@ import {
 import {CardEdition, getCardEditionWeights} from '../../src/common/roguelike/CardEditions';
 import {getBlackMarketRerollCost} from '../../src/common/roguelike/BlackMarket';
 import {
+  ALL_MECHANIC_TUTORIAL_IDS,
+  getMechanicTutorial,
+  isMechanicTutorialId,
+} from '../../src/common/roguelike/MechanicTutorials';
+import {
   buildRoguelikeGameOptions,
   getRoguelikeCorporationCount,
   getRoguelikeLastGeneration,
@@ -446,6 +451,32 @@ describe('Roguelike Depth Mechanics: Mission Protocols, Synergy & Pact Relics, a
         expect(rerollRes.market.rerollCost).to.equal(7);
         expect(rerollRes.market.offers.every((o) => !o.sold)).to.be.true;
       }
+    } finally {
+      pm.deleteProfile(profile.id);
+    }
+  });
+
+  it('tracks first-time mechanic tutorials per profile and supports dismissing one or all', () => {
+    for (const id of ALL_MECHANIC_TUTORIAL_IDS) {
+      expect(isMechanicTutorialId(id)).to.be.true;
+      const def = getMechanicTutorial(id);
+      expect(def.title.length).to.be.greaterThan(0);
+      expect(def.bullets.length).to.be.greaterThan(0);
+    }
+    expect(isMechanicTutorialId('not_a_tutorial')).to.be.false;
+
+    const pm = ProfileManager.getInstance();
+    const profile = pm.createProfile('TutorialPilot');
+    try {
+      expect(profile.seenTutorials).to.deep.equal([]);
+
+      // Mark one tutorial seen (and deduplicate)
+      pm.markTutorialsSeen(profile.id, ['first_run', 'first_run', 'black_market']);
+      expect(profile.seenTutorials).to.deep.equal(['first_run', 'black_market']);
+
+      // Mark all seen
+      pm.markTutorialsSeen(profile.id, ALL_MECHANIC_TUTORIAL_IDS);
+      expect(profile.seenTutorials?.length).to.equal(ALL_MECHANIC_TUTORIAL_IDS.length);
     } finally {
       pm.deleteProfile(profile.id);
     }

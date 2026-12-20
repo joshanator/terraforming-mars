@@ -1136,6 +1136,31 @@ export class ProfileManager {
     return progress.freeDeckPurchase ?? false;
   }
 
+  /** Record one or more first-time mechanic tutorials as seen on a profile. */
+  public markTutorialsSeen(
+    profileId: string,
+    tutorialIds: ReadonlyArray<import('../../common/roguelike/MechanicTutorials').MechanicTutorialId>,
+  ): RoguelikeProfile | undefined {
+    const profile = this.profiles.get(profileId);
+    if (!profile) {
+      return undefined;
+    }
+    const existing = new Set(profile.seenTutorials ?? []);
+    let changed = false;
+    for (const id of tutorialIds) {
+      if (!existing.has(id)) {
+        existing.add(id);
+        changed = true;
+      }
+    }
+    if (changed || !profile.seenTutorials) {
+      profile.seenTutorials = Array.from(existing);
+      profile.updatedAt = Date.now();
+      this.saveProfile(profile);
+    }
+    return profile;
+  }
+
   private applyCardStartingLevel(profile: RoguelikeProfile, progress: CardProgress): CardProgress {
     const startingLevel = computeAscensionEffects(profile.ascensionTree?.unlockedNodes ?? []).cardStartingLevel;
     return applyCardStartingLevel(progress, startingLevel);
