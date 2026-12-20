@@ -9,13 +9,15 @@
             Select 1 of {{ contractChoices.length }} contracts for this run. Higher rarity contracts grant larger XP bounties — Luck improves your odds!
           </p>
         </div>
-        <div class="contract-draft-luck-badge" title="Your current Luck rating from Upgrades and Ascensions">
-          <span class="contract-draft-luck-icon">🍀</span>
-          <div>
-            <div class="contract-draft-luck-label">LUCK</div>
-            <div class="contract-draft-luck-val">{{ draft.luck }}</div>
+        <LuckTooltip :luck="draft.luck" align="right">
+          <div class="contract-draft-luck-badge">
+            <span class="contract-draft-luck-icon">🍀</span>
+            <div>
+              <div class="contract-draft-luck-label">LUCK</div>
+              <div class="contract-draft-luck-val">{{ draft.luck }}</div>
+            </div>
           </div>
-        </div>
+        </LuckTooltip>
       </div>
 
       <div class="contract-draft-odds-bar">
@@ -137,9 +139,13 @@ import {
 } from '@/common/roguelike/RunContracts';
 import {RELIC_RARITY_LABELS, getRelicRarityWeights} from '@/common/roguelike/RunRelics';
 import {PlayerViewModel} from '@/common/models/PlayerModel';
+import LuckTooltip from '@/client/components/roguelike/LuckTooltip.vue';
 
 export default defineComponent({
   name: 'ContractDraftModal',
+  components: {
+    LuckTooltip,
+  },
   props: {
     draft: {
       type: Object as PropType<PendingContractDraft>,

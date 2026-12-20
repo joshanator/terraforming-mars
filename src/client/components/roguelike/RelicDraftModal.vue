@@ -9,13 +9,15 @@
             Select 1 of 3 relics to permanently empower this run. Higher Luck increases Rare, Epic, Legendary, and Mythic odds.
           </p>
         </div>
-        <div class="relic-draft-luck-badge" title="Your current Luck rating from Upgrades, Ascensions, and Luck Relics">
-          <span class="relic-draft-luck-icon">🍀</span>
-          <div>
-            <div class="relic-draft-luck-label">LUCK</div>
-            <div class="relic-draft-luck-val">{{ draft.luck }}</div>
+        <LuckTooltip :luck="draft.luck" align="right">
+          <div class="relic-draft-luck-badge">
+            <span class="relic-draft-luck-icon">🍀</span>
+            <div>
+              <div class="relic-draft-luck-label">LUCK</div>
+              <div class="relic-draft-luck-val">{{ draft.luck }}</div>
+            </div>
           </div>
-        </div>
+        </LuckTooltip>
       </div>
 
       <div class="relic-draft-odds-bar">
@@ -225,9 +227,13 @@ import {
   getRunRelic,
 } from '@/common/roguelike/RunRelics';
 import {paths} from '@/common/app/paths';
+import LuckTooltip from '@/client/components/roguelike/LuckTooltip.vue';
 
 export default defineComponent({
   name: 'RelicDraftModal',
+  components: {
+    LuckTooltip,
+  },
   props: {
     draft: {
       type: Object as PropType<PendingRelicDraft>,

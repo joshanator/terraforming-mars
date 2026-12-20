@@ -27,12 +27,15 @@
       <span v-if="game.roguelikeBonuses.xpMultiplier > 1" style="color: #8cf;" title="XP multiplier from ascension">x{{ game.roguelikeBonuses.xpMultiplier.toFixed(1) }} XP</span>
       <span v-if="game.roguelikeBonuses.startingUpgradePoints > 0" style="color: #8cf;" title="Bonus upgrade points at the start of each ascension cycle">+{{ game.roguelikeBonuses.startingUpgradePoints }} cycle pt{{ game.roguelikeBonuses.startingUpgradePoints === 1 ? '' : 's' }}</span>
       <span v-if="game.roguelikeBonuses.seed" style="color: #ffd580; font-size: 12px;" title="Deterministic run seed">Seed: {{ game.roguelikeBonuses.seed }}</span>
-      <span
+      <LuckTooltip
         v-if="game.roguelikeBonuses.totalLuck !== undefined"
-        style="color: #86efac; font-size: 12px; font-weight: 600;"
-        title="Luck increases Rare, Epic, and Legendary Relic odds and Mars Defense relic drop chance">
-        🍀 Luck: {{ game.roguelikeBonuses.totalLuck }}
-      </span>
+        :luck="game.roguelikeBonuses.totalLuck"
+        align="center">
+        <span
+          style="color: #86efac; font-size: 12px; font-weight: 600; border-bottom: 1px dotted rgba(134, 239, 172, 0.55);">
+          🍀 Luck: {{ game.roguelikeBonuses.totalLuck }}
+        </span>
+      </LuckTooltip>
       <span
         v-if="game.roguelikeBonuses.eventChance !== undefined"
         :style="game.roguelikeBonuses.debugEvents ? 'color: #d6a4ff; font-size: 12px; font-weight: 600;' : 'color: #9be7ff; font-size: 12px;'"
@@ -347,6 +350,7 @@ import MarsDefenseGame from '@/client/components/roguelike/MarsDefenseGame.vue';
 import AsteroidSweeperGame from '@/client/components/roguelike/AsteroidSweeperGame.vue';
 import SolarFlareGame from '@/client/components/roguelike/SolarFlareGame.vue';
 import RelicDraftModal from '@/client/components/roguelike/RelicDraftModal.vue';
+import LuckTooltip from '@/client/components/roguelike/LuckTooltip.vue';
 import ContractCard from '@/client/components/roguelike/ContractCard.vue';
 import ContractDraftModal from '@/client/components/roguelike/ContractDraftModal.vue';
 
@@ -484,6 +488,7 @@ export default defineComponent({
     AsteroidSweeperGame,
     SolarFlareGame,
     RelicDraftModal,
+    LuckTooltip,
     ContractCard,
     ContractDraftModal,
   },

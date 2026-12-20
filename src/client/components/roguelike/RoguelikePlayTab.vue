@@ -102,7 +102,9 @@
           </div>
           <div class="roguelike-play__highlight">
             <span class="roguelike-play__highlight-label">Starting Luck</span>
-            <strong>🍀 {{ totalLuck }}</strong>
+            <LuckTooltip :luck="totalLuck" align="center">
+              <strong style="border-bottom: 1px dotted rgba(134, 239, 172, 0.55);">🍀 {{ totalLuck }}</strong>
+            </LuckTooltip>
           </div>
           <div v-if="xpMultiplier > 1" :style="bonusStyle(1)">
             XP multiplier: x{{ xpMultiplier.toFixed(2) }}
@@ -258,6 +260,7 @@ import {
   RunProtocolId,
   computeProtocolEffects,
 } from '@/common/roguelike/RunProtocols';
+import LuckTooltip from '@/client/components/roguelike/LuckTooltip.vue';
 
 type PlaySettings = {
   totalGenerations: number;
@@ -296,6 +299,9 @@ type PlaySettings = {
 
 export default defineComponent({
   name: 'RoguelikePlayTab',
+  components: {
+    LuckTooltip,
+  },
   props: {
     settings: {
       type: Object as PropType<PlaySettings | null>,
