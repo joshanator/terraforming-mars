@@ -69,6 +69,7 @@ export type RoguelikeBonusesModel = {
   protocolHeat?: number;
   cardEditions?: Record<string, import('../roguelike/CardEditions').CardEdition>;
   cardSellValueBonus?: Record<string, number>;
+  blackMarketUnlocked?: boolean;
   blackMarket?: import('../roguelike/BlackMarket').BlackMarketState;
   seenTutorials?: ReadonlyArray<import('../roguelike/MechanicTutorials').MechanicTutorialId>;
 };

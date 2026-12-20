@@ -289,6 +289,8 @@ export function formatUpgradeBonusTotal(bonusType: UpgradeBonusType, total: numb
     return `+${total} Supply Drop${total === 1 ? '' : 's'} per run`;
   case UpgradeBonusType.LUCK:
     return `+${total} Luck`;
+  case UpgradeBonusType.UNLOCK_BLACK_MARKET:
+    return total > 0 ? 'Orbital Black Market unlocked' : '';
   case UpgradeBonusType.UNLOCK_ASCENSION:
     return total > 0 ? 'Ascension tree unlocked' : '';
   case UpgradeBonusType.UNLOCK_EXPANSION:
@@ -305,7 +307,11 @@ export function getTileCurrentBonusText(tile: UpgradeDisplayTile, unlockedNodes:
     return undefined;
   }
   const bonusType = tile.levels[0].bonusType;
-  if (bonusType === UpgradeBonusType.UNLOCK_ASCENSION || bonusType === UpgradeBonusType.UNLOCK_EXPANSION) {
+  if (
+    bonusType === UpgradeBonusType.UNLOCK_ASCENSION ||
+    bonusType === UpgradeBonusType.UNLOCK_EXPANSION ||
+    bonusType === UpgradeBonusType.UNLOCK_BLACK_MARKET
+  ) {
     return tile.levels[0].description;
   }
   const total = getTileCurrentBonusValue(tile, unlockedNodes);

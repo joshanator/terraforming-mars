@@ -112,6 +112,20 @@ export function getPlayerContractChoices(game: IGame): number {
   return Math.min(MAX_CONTRACT_CHOICES, BASE_CONTRACT_CHOICES + extra);
 }
 
+/** Whether the profile has unlocked the Mid-Run Orbital Black Market in the Upgrade Tree. */
+export function isBlackMarketUnlocked(game: IGame): boolean {
+  const profileId = game.gameOptions.roguelikeProfileId;
+  const settings = profileId ? getRoguelikeSettings(profileId) : undefined;
+  return Boolean(settings?.upgradeBonuses.blackMarketUnlocked);
+}
+
+/** Whether the profile has unlocked Balatro-style Card Editions in the Ascension Tree. */
+export function areCardEditionsUnlocked(game: IGame): boolean {
+  const profileId = game.gameOptions.roguelikeProfileId;
+  const settings = profileId ? getRoguelikeSettings(profileId) : undefined;
+  return Boolean(settings?.ascension.effects.cardEditionsUnlocked);
+}
+
 /**
  * Apply the selected Relic effect to the solo player.
  */
@@ -307,6 +321,9 @@ export function maybeRollCardEditions(
   if (!player.roguelikeData || !player.game.gameOptions.roguelikeProfileId || cards.length === 0) {
     return;
   }
+  if (!areCardEditionsUnlocked(player.game) && !player.roguelikeData.debugEvents) {
+    return;
+  }
   const luck = getPlayerTotalLuck(player.game, player);
   const chance = computeCardEditionChance(luck, chanceMultiplier);
   const editions = player.roguelikeData.cardEditions ?? {};
@@ -435,10 +452,12 @@ export function openBlackMarketNow(game: IGame): BlackMarketState | undefined {
     return undefined;
   }
   const luck = getPlayerTotalLuck(game, player);
+  const allowEditions = areCardEditionsUnlocked(game) || Boolean(player.roguelikeData.debugEvents);
   const market = createBlackMarketState(
     (max) => game.rng.nextInt(max),
     game.generation,
     luck,
+    allowEditions,
   );
   player.roguelikeData.blackMarket = market;
   game.log('🏪 Orbital Black Market docked for Gen ${0} — open Market in the top bar to browse!', (b) =>
@@ -461,7 +480,11 @@ export function onRoguelikeGenerationStart(game: IGame): void {
   }
   player.roguelikeData.cardsPlayedThisGen = 0;
 
-  if (game.generation >= 2 && player.roguelikeData.blackMarket?.generation !== game.generation) {
+  if (
+    game.generation >= 2 &&
+    isBlackMarketUnlocked(game) &&
+    player.roguelikeData.blackMarket?.generation !== game.generation
+  ) {
     openBlackMarketNow(game);
   }
 
@@ -643,9 +666,10 @@ export function rerollBlackMarket(
   player.stock.deduct(Resource.MEGACREDITS, cost, {log: true});
   const nextCount = market.rerollCount + 1;
   const luck = getPlayerTotalLuck(game, player);
+  const allowEditions = areCardEditionsUnlocked(game) || Boolean(player.roguelikeData.debugEvents);
   market.rerollCount = nextCount;
   market.rerollCost = getBlackMarketRerollCost(nextCount);
-  market.offers = rollBlackMarketOffers((max) => game.rng.nextInt(max), market.generation, luck, nextCount);
+  market.offers = rollBlackMarketOffers((max) => game.rng.nextInt(max), market.generation, luck, nextCount, allowEditions);
 
   game.log('🎲 ${0} rerolled the Orbital Black Market for ${1} M€!', (b) => b.player(player).number(cost));
   return {market, costPaid: cost};

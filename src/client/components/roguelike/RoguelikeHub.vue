@@ -476,7 +476,8 @@ export default defineComponent({
         return undefined;
       }
       const seen = new Set<MechanicTutorialId>(p.seenTutorials ?? []);
-      if (this.activeTab === 'play' && (p.discoveredProtocols?.length ?? 0) > 0 && !seen.has('mission_protocols')) {
+      const protocolsUnlocked = computeAscensionEffects(p.ascensionTree?.unlockedNodes ?? []).missionProtocolsUnlocked;
+      if (this.activeTab === 'play' && protocolsUnlocked && (p.discoveredProtocols?.length ?? 0) > 0 && !seen.has('mission_protocols')) {
         return 'mission_protocols';
       }
       if ((this.activeTab === 'cards' || this.showUpgradeQueue) && p.cardProgress.length > 0 && !seen.has('card_upgrades')) {

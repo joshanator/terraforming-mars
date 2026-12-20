@@ -17,6 +17,7 @@ import {
 import {StrongRandom} from '../../common/utils/Random';
 import {authorizeProfileAccess} from './ApiRoguelike';
 import {sanitizeProtocolIds} from '../../common/roguelike/RunProtocols';
+import {computeAscensionEffects} from '../../common/roguelike/AscensionTree';
 
 const MAX_SEED_LENGTH = 48;
 
@@ -51,9 +52,10 @@ export class ApiRoguelikeStart extends Handler {
       }
 
       const unlockedSet = new Set(profile.discoveredProtocols ?? []);
+      const ascEffects = computeAscensionEffects(profile.ascensionTree?.unlockedNodes ?? []);
       const protocols = debugEvents ?
         requestedProtocols :
-        requestedProtocols.filter((id) => unlockedSet.has(id));
+        (ascEffects.missionProtocolsUnlocked ? requestedProtocols.filter((id) => unlockedSet.has(id)) : []);
 
       const gameId = safeCast(generateRandomId('g'), isGameId);
       const spectatorId = safeCast(generateRandomId('s'), isSpectatorId);

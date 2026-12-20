@@ -52,8 +52,8 @@
           🏪 Market ({{ blackMarketRemainingCount }})
         </button>
         <span
-          v-else
-          title="The Orbital Black Market docks automatically starting at Generation 2 (no unlock required)"
+          v-else-if="game.roguelikeBonuses.blackMarketUnlocked"
+          title="The Orbital Black Market docks automatically starting at Generation 2"
           style="padding: 4px 8px; font-size: 11px; color: #94a3b8; background: rgba(15,23,42,0.45); border: 1px dashed rgba(148,163,184,0.35); border-radius: 5px;">
           🏪 Market (Gen 2)
         </span>

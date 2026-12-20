@@ -399,13 +399,20 @@ describe('Roguelike Depth Mechanics: Mission Protocols, Synergy & Pact Relics, a
         throw new Error('Expected roguelikeData');
       }
 
-      // Gen 1: Black Market is not yet open
-      game.generation = 1;
+      // Without black_market_unlock, Gen 2 does NOT dock the Black Market
+      game.generation = 2;
       onRoguelikeGenerationStart(game);
       expect(player.roguelikeData.blackMarket).to.be.undefined;
 
-      // Gen 2: Black Market opens with 4 offers
-      game.generation = 2;
+      // Unlock Black Market in Upgrade Tree (without Card Editions Ascension -> no Forge slot yet)
+      profile.upgradeTree.unlockedNodes.push('luck_1', 'black_market_unlock');
+      onRoguelikeGenerationStart(game);
+      expect(player.roguelikeData.blackMarket).to.not.be.undefined;
+      expect(player.roguelikeData.blackMarket?.offers.some((o) => o.slot === 'forge')).to.be.false;
+
+      // Unlock Card Editions in Ascension Tree -> Gen 3 Black Market includes the Card Forge slot!
+      profile.ascensionTree.unlockedNodes.push('asc_cycle_1', 'asc_card_editions');
+      game.generation = 3;
       onRoguelikeGenerationStart(game);
       const market = player.roguelikeData.blackMarket;
       expect(market).to.not.be.undefined;

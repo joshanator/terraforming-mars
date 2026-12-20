@@ -45,10 +45,16 @@
       <section class="roguelike-play__section">
         <div class="roguelike-play__protocols-header">
           <h4 class="roguelike-play__section-title">
-            🔥 Mission Protocols ({{ discoveredProtocolsCount }} / {{ allProtocols.length }} Discovered)
+            🔥 Mission Protocols
+            <template v-if="protocolsFeatureUnlocked || debugEvents">
+              ({{ discoveredProtocolsCount }} / {{ allProtocols.length }} Discovered)
+            </template>
           </h4>
           <div class="roguelike-play__protocols-summary">
-            <span v-if="protocolEffects.totalHeat > 0" class="roguelike-play__heat-badge">
+            <span v-if="!protocolsFeatureUnlocked && !debugEvents" class="roguelike-play__heat-hint">
+              🔒 Unlock <strong>Mission Protocols</strong> in the early Ascension Tree to activate Heat risk/reward modifiers
+            </span>
+            <span v-else-if="protocolEffects.totalHeat > 0" class="roguelike-play__heat-badge">
               🔥 Heat {{ protocolEffects.totalHeat }} · ×{{ protocolEffects.xpMultiplier.toFixed(2) }} XP · +{{ protocolEffects.luckBonus }} 🍀 Luck
             </span>
             <span v-else class="roguelike-play__heat-hint">
@@ -56,7 +62,7 @@
             </span>
           </div>
         </div>
-        <div class="roguelike-play__protocols-grid">
+        <div v-if="protocolsFeatureUnlocked || debugEvents" class="roguelike-play__protocols-grid">
           <button
             v-for="p in allProtocols"
             :key="p.id"
@@ -312,6 +318,8 @@ type PlaySettings = {
       luckBonus?: number;
       contractSlotsBonus?: number;
       contractChoicesBonus?: number;
+      cardEditionsUnlocked?: boolean;
+      missionProtocolsUnlocked?: boolean;
     };
   };
 };
@@ -374,10 +382,16 @@ export default defineComponent({
     };
   },
   computed: {
+    protocolsFeatureUnlocked(): boolean {
+      return Boolean(this.settings?.ascension?.effects?.missionProtocolsUnlocked);
+    },
     unlockedProtocolSet(): Set<RunProtocolId> {
       return new Set(this.unlockedProtocols);
     },
     effectiveSelectedProtocols(): RunProtocolId[] {
+      if (!this.protocolsFeatureUnlocked && !this.debugEvents) {
+        return [];
+      }
       return this.selectedProtocols.filter((id) => this.debugEvents || this.unlockedProtocolSet.has(id));
     },
     discoveredProtocolsCount(): number {
@@ -424,6 +438,7 @@ export default defineComponent({
         luckBonus: 0,
         contractSlotsBonus: 0,
         contractChoicesBonus: 0,
+        blackMarketUnlocked: false,
         ascensionUnlocked: false,
       };
     },

@@ -60,6 +60,7 @@ export const UpgradeBonusType = {
   LUCK: 'luck',
   CONTRACT_SLOTS: 'contract_slots',
   CONTRACT_CHOICES: 'contract_choices',
+  UNLOCK_BLACK_MARKET: 'unlock_black_market',
   UNLOCK_ASCENSION: 'unlock_ascension',
   UNLOCK_EXPANSION: 'unlock_expansion',
 } as const;
@@ -1518,6 +1519,18 @@ export const UPGRADE_TREE: ReadonlyArray<UpgradeNode> = [
     chainId: 'contract_choices',
     chainLevel: i + 1,
   })),
+
+  {
+    id: 'black_market_unlock',
+    name: 'Orbital Black Market',
+    description: 'Unlocks the Mid-Run Orbital Black Market shop starting at Generation 2 (spend M€ on Scrapper, Contraband, Relic Crates, and Card Forges)',
+    category: UpgradeCategory.EVENTS,
+    cost: 2,
+    prerequisites: ['luck_1'],
+    bonusType: UpgradeBonusType.UNLOCK_BLACK_MARKET,
+    bonusValue: 1,
+    position: {x: 15, y: 0},
+  },
 
   // ── Ascension (capstone) ────────────────────────────────────────────────
 

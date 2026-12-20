@@ -200,16 +200,33 @@ export function rollBlackMarketOffers(
   generation: number,
   luck: number = 0,
   rerollIndex: number = 0,
+  allowCardEditions: boolean = true,
 ): BlackMarketOfferState[] {
   const offers: BlackMarketOfferState[] = [];
+  const usedKinds = new Set<BlackMarketOfferKind>();
   for (const slot of SLOTS_ORDER) {
-    const candidates = BLACK_MARKET_OFFERS.filter(
-      (o) => o.slot === slot && (o.minLuck ?? 0) <= luck,
-    );
+    let candidates: ReadonlyArray<BlackMarketOfferDef>;
+    if (slot === 'forge' && !allowCardEditions) {
+      // Before Card Editions are unlocked via Ascension, swap Slot 1 to an extra non-edition utility/contraband offer
+      candidates = BLACK_MARKET_OFFERS.filter(
+        (o) => (o.slot === 'utility' || o.slot === 'contraband') &&
+          o.kind !== 'smuggled_blueprints' &&
+          (o.minLuck ?? 0) <= luck &&
+          !usedKinds.has(o.kind),
+      );
+    } else {
+      candidates = BLACK_MARKET_OFFERS.filter(
+        (o) => o.slot === slot &&
+          (allowCardEditions || o.kind !== 'smuggled_blueprints') &&
+          (o.minLuck ?? 0) <= luck &&
+          !usedKinds.has(o.kind),
+      );
+    }
     if (candidates.length === 0) {
       continue;
     }
     const chosen = candidates[nextInt(candidates.length)];
+    usedKinds.add(chosen.kind);
     offers.push({
       id: `bm_g${generation}_r${rerollIndex}_${chosen.kind}_${nextInt(10000)}`,
       kind: chosen.kind,
@@ -230,11 +247,12 @@ export function createBlackMarketState(
   nextInt: (max: number) => number,
   generation: number,
   luck: number = 0,
+  allowCardEditions: boolean = true,
 ): BlackMarketState {
   return {
     generation,
     rerollCount: 0,
     rerollCost: getBlackMarketRerollCost(0),
-    offers: rollBlackMarketOffers(nextInt, generation, luck, 0),
+    offers: rollBlackMarketOffers(nextInt, generation, luck, 0, allowCardEditions),
   };
 }

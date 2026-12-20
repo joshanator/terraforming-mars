@@ -77,6 +77,7 @@ export interface ComputedUpgradeBonuses {
   luckBonus: number;
   contractSlotsBonus: number;
   contractChoicesBonus: number;
+  blackMarketUnlocked: boolean;
   ascensionUnlocked: boolean;
 }
 
@@ -116,6 +117,7 @@ export function calculateUpgradeBonuses(state: UpgradeTreeState): ComputedUpgrad
     luckBonus: 0,
     contractSlotsBonus: 0,
     contractChoicesBonus: 0,
+    blackMarketUnlocked: false,
     ascensionUnlocked: false,
   };
 
@@ -215,6 +217,9 @@ export function calculateUpgradeBonuses(state: UpgradeTreeState): ComputedUpgrad
       break;
     case UpgradeBonusType.CONTRACT_CHOICES:
       bonuses.contractChoicesBonus += node.bonusValue;
+      break;
+    case UpgradeBonusType.UNLOCK_BLACK_MARKET:
+      bonuses.blackMarketUnlocked = true;
       break;
     case UpgradeBonusType.UNLOCK_ASCENSION:
       if (node.bonusValue > 0) {

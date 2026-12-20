@@ -92,6 +92,10 @@ export interface AscensionEffects {
   contractChoicesBonus: number;
   /** Custom high-power project cards permanently added to your roguelike deck. */
   unlockedCustomCards: CardName[];
+  /** Unlocks Balatro-style Card Editions on drawn cards & in the Black Market Forge. */
+  cardEditionsUnlocked: boolean;
+  /** Unlocks opt-in Mission Protocols (Heat risk/reward modifiers). */
+  missionProtocolsUnlocked: boolean;
 }
 
 /** Definition of an ascension tree node. */
@@ -1049,6 +1053,30 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     effects: {contractChoicesBonus: 1},
     position: {x: 3, y: 2},
   },
+
+  // ── Early Ascension Mechanic Unlocks (Tier 1) ───────────────────────────
+  {
+    id: 'asc_mission_protocols',
+    name: 'Mission Protocols',
+    displayName: 'Mission Protocols',
+    description: 'Unlocks opt-in Mission Protocols (Heat risk/reward modifiers that multiply Luck and Run XP)',
+    type: AscensionNodeType.BUFF,
+    cost: 1,
+    prerequisites: ['asc_buff_mc'],
+    effects: {missionProtocolsUnlocked: true},
+    position: {x: 4, y: 1},
+  },
+  {
+    id: 'asc_card_editions',
+    name: 'Holographic Card Editions',
+    displayName: 'Card Editions',
+    description: 'Unlocks glowing Balatro-style Card Editions (⚡ Overclocked, ✨ Gilded, 💎 Vintage, 🌍 Terra-Charged, 🔁 Echo) on drawn cards & in the Black Market Forge',
+    type: AscensionNodeType.BUFF,
+    cost: 1,
+    prerequisites: ['asc_cycle_1'],
+    effects: {cardEditionsUnlocked: true},
+    position: {x: 10, y: 1},
+  },
 ];
 
 /** Get an ascension node by ID. */
@@ -1120,6 +1148,8 @@ export function emptyAscensionEffects(): AscensionEffects {
     contractSlotsBonus: 0,
     contractChoicesBonus: 0,
     unlockedCustomCards: [],
+    cardEditionsUnlocked: false,
+    missionProtocolsUnlocked: false,
   };
 }
 
@@ -1159,6 +1189,8 @@ export function computeAscensionEffects(unlockedNodes: ReadonlyArray<AscensionNo
     totals.luckBonus += node.effects.luckBonus ?? 0;
     totals.contractSlotsBonus += node.effects.contractSlotsBonus ?? 0;
     totals.contractChoicesBonus += node.effects.contractChoicesBonus ?? 0;
+    totals.cardEditionsUnlocked = totals.cardEditionsUnlocked || (node.effects.cardEditionsUnlocked ?? false);
+    totals.missionProtocolsUnlocked = totals.missionProtocolsUnlocked || (node.effects.missionProtocolsUnlocked ?? false);
     if (node.effects.unlockedCustomCards) {
       for (const card of node.effects.unlockedCustomCards) {
         if (!totals.unlockedCustomCards.includes(card)) {

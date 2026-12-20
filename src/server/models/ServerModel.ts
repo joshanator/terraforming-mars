@@ -235,6 +235,7 @@ export class Server {
       protocolHeat: protocolEffects.totalHeat > 0 ? protocolEffects.totalHeat : undefined,
       cardEditions: player?.roguelikeData?.cardEditions,
       cardSellValueBonus: player?.roguelikeData?.cardSellValueBonus,
+      blackMarketUnlocked: settings.upgradeBonuses.blackMarketUnlocked,
       blackMarket: player?.roguelikeData?.blackMarket,
       seenTutorials: ProfileManager.getInstance().getProfile(profileId)?.seenTutorials ?? [],
     };
