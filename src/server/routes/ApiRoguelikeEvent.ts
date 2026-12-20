@@ -379,6 +379,12 @@ export class ApiRoguelikeDebugEvent extends Handler {
 
       if (parsed.action === 'toggle') {
         player.roguelikeData.debugEvents = Boolean(parsed.enabled);
+        if (!player.roguelikeData.debugEvents) {
+          player.roguelikeData.debugMaxLuck = false;
+        }
+      } else if (parsed.action === 'toggle_max_luck') {
+        player.roguelikeData.debugEvents = true;
+        player.roguelikeData.debugMaxLuck = Boolean(parsed.enabled);
       } else if (parsed.action === 'trigger_relic') {
         player.roguelikeData.debugEvents = true;
         queueRelicDraft(game, 'debug');
@@ -395,6 +401,7 @@ export class ApiRoguelikeDebugEvent extends Handler {
       responses.writeJson(res, {
         ok: true,
         debugEvents: Boolean(player.roguelikeData.debugEvents),
+        debugMaxLuck: Boolean(player.roguelikeData.debugMaxLuck),
         pendingEvent: player.roguelikeData.pendingEvent ?? null,
         pendingRelicDraft: player.roguelikeData.pendingRelicDraft ?? null,
         playerModel: Server.getPlayerModel(player),

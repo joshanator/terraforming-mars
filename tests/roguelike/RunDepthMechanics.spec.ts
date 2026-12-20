@@ -6,6 +6,7 @@ import {
 import {calculateXPReward} from '../../src/common/roguelike/XPReward';
 import {getRelicRerollCost, getRunRelic} from '../../src/common/roguelike/RunRelics';
 import {
+  DEBUG_MAX_LUCK,
   applyRunRelic,
   buyBlackMarketOffer,
   getPlayerTotalLuck,
@@ -16,7 +17,7 @@ import {
   rerollBlackMarket,
   rerollPendingRelicDraft,
 } from '../../src/server/roguelike/RunModifiers';
-import {CardEdition} from '../../src/common/roguelike/CardEditions';
+import {CardEdition, getCardEditionWeights} from '../../src/common/roguelike/CardEditions';
 import {getBlackMarketRerollCost} from '../../src/common/roguelike/BlackMarket';
 import {
   buildRoguelikeGameOptions,
@@ -336,6 +337,19 @@ describe('Roguelike Depth Mechanics: Mission Protocols, Synergy & Pact Relics, a
         player.playCard(microMills);
         expect(player.production.heat).to.equal(heatProdBefore + 2);
       }
+
+      // Edition weights scale with Luck and sum to 100
+      const baseWeights = getCardEditionWeights(0);
+      const maxWeights = getCardEditionWeights(DEBUG_MAX_LUCK);
+      expect(baseWeights.overclocked + baseWeights.gilded + baseWeights.terra_charged + baseWeights.echo).to.equal(100);
+      expect(maxWeights.overclocked + maxWeights.gilded + maxWeights.terra_charged + maxWeights.echo).to.equal(100);
+      expect(maxWeights.echo).to.be.greaterThan(baseWeights.echo);
+
+      // Debug Max Luck overrides getPlayerTotalLuck to at least DEBUG_MAX_LUCK (200)
+      player.roguelikeData.debugMaxLuck = false;
+      expect(getPlayerTotalLuck(player.game, player)).to.be.lessThan(DEBUG_MAX_LUCK);
+      player.roguelikeData.debugMaxLuck = true;
+      expect(getPlayerTotalLuck(player.game, player)).to.equal(DEBUG_MAX_LUCK);
     } finally {
       pm.deleteProfile(profile.id);
     }

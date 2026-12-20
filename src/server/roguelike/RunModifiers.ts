@@ -66,6 +66,9 @@ import {getRoguelikeSettings, getUnlockedCustomCards} from './RoguelikeGameSetup
 import {ProfileManager} from './ProfileManager';
 import {newProjectCard} from '../createCard';
 
+/** Debug override value that hits every Luck cap (Mythic relics, Card Editions, Events, Minigames). */
+export const DEBUG_MAX_LUCK = 200;
+
 /** Compute the player's current total Luck (upgrade tree + ascension + protocols + luck relics). */
 export function getPlayerTotalLuck(game: IGame, player: IPlayer): number {
   const profileId = game.gameOptions.roguelikeProfileId;
@@ -76,7 +79,11 @@ export function getPlayerTotalLuck(game: IGame, player: IPlayer): number {
     game.gameOptions.roguelikeProtocols ?? player.roguelikeData?.activeProtocols,
   ).luckBonus;
   const runLuck = player.roguelikeData?.runLuckBonus ?? 0;
-  return Math.max(0, upgradeLuck + ascLuck + protocolLuck + runLuck);
+  const normalTotal = Math.max(0, upgradeLuck + ascLuck + protocolLuck + runLuck);
+  if (player.roguelikeData?.debugMaxLuck) {
+    return Math.max(DEBUG_MAX_LUCK, normalTotal);
+  }
+  return normalTotal;
 }
 
 /** Compute how many Orbital Supply Drops this run gets from base + upgrades + ascension. */

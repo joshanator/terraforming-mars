@@ -83,6 +83,20 @@ export function computeCardEditionChance(luck: number = 0, multiplier: number = 
 }
 
 /**
+ * Compute Card Edition roll weights (summing to 100%) given total Luck.
+ * Low Luck favors Overclocked/Gilded; higher Luck boosts Terra-Charged and Echo.
+ */
+export function getCardEditionWeights(luck: number = 0): Record<CardEdition, number> {
+  const safeLuck = Math.max(0, luck);
+  const t = Math.min(1, safeLuck / 100);
+  const overclocked = Math.round(46 - 14 * t); // 46 -> 32
+  const gilded = Math.round(34 - 6 * t);       // 34 -> 28
+  const terra_charged = Math.round(14 + 10 * t); // 14 -> 24
+  const echo = Math.max(1, 100 - overclocked - gilded - terra_charged); // 6 -> 16
+  return {overclocked, gilded, terra_charged, echo};
+}
+
+/**
  * Roll a Card Edition weighted by Luck.
  * Low Luck favors Overclocked/Gilded; higher Luck boosts Terra-Charged and Echo.
  */
@@ -90,16 +104,11 @@ export function rollCardEdition(
   nextInt: (max: number) => number,
   luck: number = 0,
 ): CardEdition {
-  const safeLuck = Math.max(0, luck);
-  const t = Math.min(1, safeLuck / 100);
-  const wOverclocked = Math.round(46 - 14 * t); // 46 -> 32
-  const wGilded = Math.round(34 - 6 * t);       // 34 -> 28
-  const wTerra = Math.round(14 + 10 * t);       // 14 -> 24
-  const wEcho = Math.round(6 + 10 * t);         //  6 -> 16
-  const total = wOverclocked + wGilded + wTerra + wEcho;
+  const weights = getCardEditionWeights(luck);
+  const total = weights.overclocked + weights.gilded + weights.terra_charged + weights.echo;
   let roll = nextInt(total);
-  if ((roll -= wOverclocked) < 0) return CardEdition.OVERCLOCKED;
-  if ((roll -= wGilded) < 0) return CardEdition.GILDED;
-  if ((roll -= wTerra) < 0) return CardEdition.TERRA_CHARGED;
+  if ((roll -= weights.overclocked) < 0) return CardEdition.OVERCLOCKED;
+  if ((roll -= weights.gilded) < 0) return CardEdition.GILDED;
+  if ((roll -= weights.terra_charged) < 0) return CardEdition.TERRA_CHARGED;
   return CardEdition.ECHO;
 }

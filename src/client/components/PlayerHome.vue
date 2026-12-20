@@ -33,7 +33,7 @@
         align="center">
         <span
           style="color: #86efac; font-size: 12px; font-weight: 600; border-bottom: 1px dotted rgba(134, 239, 172, 0.55);">
-          🍀 Luck: {{ game.roguelikeBonuses.totalLuck }}
+          🍀 Luck: {{ game.roguelikeBonuses.totalLuck }}{{ game.roguelikeBonuses.debugMaxLuck ? ' (MAX)' : '' }}
         </span>
       </LuckTooltip>
       <span
@@ -42,7 +42,7 @@
         title="Per-generation chance to trigger a Random Event (Mars Defense)">
         👾 Events: {{ Math.round(game.roguelikeBonuses.eventChance * 100) }}%{{ game.roguelikeBonuses.debugEvents ? ' (DEBUG)' : '' }}
       </span>
-      <div v-if="game.phase !== 'end'" style="margin-left: auto; display: flex; gap: 6px; align-items: center;">
+      <div v-if="game.phase !== 'end'" style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
         <button
           v-if="game.roguelikeBonuses.blackMarket"
           type="button"
@@ -57,6 +57,14 @@
           title="Debug mode: automatically trigger Mars Defense every generation and allow instant manual triggers"
           :style="game.roguelikeBonuses.debugEvents ? 'padding: 4px 8px; font-size: 11px; background: rgba(160,80,255,0.45); color: #f0dcff; border: 1px solid #b57bff; border-radius: 4px; cursor: pointer;' : 'padding: 4px 8px; font-size: 11px; background: rgba(255,255,255,0.08); color: #bbb; border: 1px solid rgba(255,255,255,0.25); border-radius: 4px; cursor: pointer;'">
           🐛 Debug: {{ game.roguelikeBonuses.debugEvents ? 'ON' : 'OFF' }}
+        </button>
+        <button
+          v-if="game.roguelikeBonuses.debugEvents"
+          type="button"
+          @click="toggleDebugMaxLuck"
+          title="Debug Max Luck: override Luck to 200 to max out Mythic relic, Card Edition, and event drop odds"
+          :style="game.roguelikeBonuses.debugMaxLuck ? 'padding: 4px 8px; font-size: 11px; background: rgba(34,197,94,0.38); color: #dcfce7; border: 1px solid #4ade80; border-radius: 4px; cursor: pointer; font-weight: 700;' : 'padding: 4px 8px; font-size: 11px; background: rgba(34,197,94,0.14); color: #86efac; border: 1px solid rgba(74,222,128,0.45); border-radius: 4px; cursor: pointer; font-weight: 600;'">
+          🍀 Max Luck: {{ game.roguelikeBonuses.debugMaxLuck ? 'ON' : 'OFF' }}
         </button>
         <button
           v-if="game.roguelikeBonuses.debugEvents"
@@ -592,6 +600,21 @@ export default defineComponent({
         }
       } catch (e) {
         console.error('Error toggling debug events:', e);
+      }
+    },
+    async toggleDebugMaxLuck() {
+      const next = !this.game.roguelikeBonuses?.debugMaxLuck;
+      try {
+        const res = await roguelikeFetch(`/${paths.API_ROGUELIKE_DEBUG_EVENT}`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({playerId: this.playerView.id, action: 'toggle_max_luck', enabled: next}),
+        });
+        if (res.ok) {
+          vueRoot(this).updatePlayer();
+        }
+      } catch (e) {
+        console.error('Error toggling debug max luck:', e);
       }
     },
     async triggerDebugEvent(eventType?: string) {

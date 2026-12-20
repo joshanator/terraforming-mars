@@ -36,7 +36,25 @@
         </div>
       </div>
 
-      <div class="luck-tooltip-section-label">Active Luck Bonuses</div>
+      <div class="luck-tooltip-section-label">Card Edition &amp; Market Forge Odds</div>
+      <ul class="luck-tooltip-list">
+        <li>
+          <span>✨ Drawn card Edition chance:</span>
+          <strong>{{ cardEditionPct }}%</strong>
+        </li>
+        <li>
+          <span>📦 Smuggled Blueprints (3×):</span>
+          <strong>{{ smuggledEditionPct }}%</strong>
+        </li>
+      </ul>
+      <div class="luck-tooltip-odds">
+        <span class="luck-pill luck-pill--rare">⚡ Overclock {{ editionWeights.overclocked }}%</span>
+        <span class="luck-pill luck-pill--legendary">✨ Gilded {{ editionWeights.gilded }}%</span>
+        <span class="luck-pill luck-pill--uncommon">🌍 Terra {{ editionWeights.terra_charged }}%</span>
+        <span class="luck-pill luck-pill--epic">🔁 Echo {{ editionWeights.echo }}%</span>
+      </div>
+
+      <div class="luck-tooltip-section-label">Event &amp; Minigame Odds</div>
       <ul class="luck-tooltip-list">
         <li>
           <span>👾 Minigame frequency:</span>
@@ -53,7 +71,7 @@
       </ul>
 
       <div class="luck-tooltip-footer">
-        Sources: Upgrades · Ascensions · Mission Protocols · Luck Relics
+        Sources: Upgrades · Ascensions · Protocols · Relics · Holo-Dice
       </div>
     </div>
   </span>
@@ -66,6 +84,11 @@ import {
   LUCK_EVENT_CHANCE_PER_POINT,
   computeHiddenRelicSpawnChance,
 } from '@/common/roguelike/RunEvents';
+import {
+  CardEdition,
+  computeCardEditionChance,
+  getCardEditionWeights,
+} from '@/common/roguelike/CardEditions';
 
 export default defineComponent({
   name: 'LuckTooltip',
@@ -82,6 +105,15 @@ export default defineComponent({
   computed: {
     odds(): Record<RelicRarity, number> {
       return getRelicRarityWeights(this.luck);
+    },
+    editionWeights(): Record<CardEdition, number> {
+      return getCardEditionWeights(this.luck);
+    },
+    cardEditionPct(): string {
+      return (computeCardEditionChance(this.luck, 1) * 100).toFixed(1);
+    },
+    smuggledEditionPct(): string {
+      return (computeCardEditionChance(this.luck, 3) * 100).toFixed(1);
     },
     eventBonusPct(): string {
       return (Math.max(0, this.luck) * LUCK_EVENT_CHANCE_PER_POINT * 100).toFixed(1);

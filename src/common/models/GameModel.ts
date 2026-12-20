@@ -58,6 +58,7 @@ export type RoguelikeBonusesModel = {
   eventRewardMultiplier?: number;
   completedEventsCount?: number;
   debugEvents?: boolean;
+  debugMaxLuck?: boolean;
   totalLuck?: number;
   supplyDropsPerRun?: number;
   contractSlotsPerRun?: number;

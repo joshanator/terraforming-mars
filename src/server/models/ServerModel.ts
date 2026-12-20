@@ -224,6 +224,7 @@ export class Server {
       ),
       completedEventsCount: player?.roguelikeData?.completedEvents?.length ?? 0,
       debugEvents: Boolean(player?.roguelikeData?.debugEvents),
+      debugMaxLuck: Boolean(player?.roguelikeData?.debugMaxLuck),
       totalLuck: player ? getPlayerTotalLuck(game, player) : 0,
       supplyDropsPerRun: getPlayerSupplyDropCount(game),
       contractSlotsPerRun: getPlayerContractSlots(game),

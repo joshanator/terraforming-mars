@@ -57,6 +57,8 @@ export interface RoguelikePlayerData {
   completedEvents?: CompletedRunEvent[];
   /** Debug mode: auto-trigger random events every generation & expose manual trigger */
   debugEvents?: boolean;
+  /** Debug mode: override Luck to maximum (200) to test max rarity & edition odds */
+  debugMaxLuck?: boolean;
   /** Currently active 1-of-3 relic draft awaiting selection in RelicDraftModal */
   pendingRelicDraft?: PendingRelicDraft;
   /** Currently active contract draft awaiting selection in ContractDraftModal */
