@@ -49,16 +49,16 @@ export function getEarnedAscensionPoints(cycleXP: number): number {
 
 /** Tunable constants for the permanent XP multiplier from your best ascension haul. */
 export const HIGHEST_ASCENSION_RECORD_XP = {
-  /** Scales bonus as coefficient × points × ln(points). */
-  CURVE_COEFFICIENT: 0.1,
+  /** Scales bonus sublinearly as coefficient × ln(points) (no cap, no runaway explosion). */
+  CURVE_COEFFICIENT: 0.55,
 } as const;
 
-/** Bonus multiplier from an x·ln(x) curve (no cap). */
+/** Bonus multiplier from a logarithmic curve (no cap, smooth across deep ascensions). */
 export function getAscensionRecordXPBonus(points: number): number {
-  if (points <= 0) {
+  if (points <= 1) {
     return 0;
   }
-  return HIGHEST_ASCENSION_RECORD_XP.CURVE_COEFFICIENT * points * Math.log(points);
+  return HIGHEST_ASCENSION_RECORD_XP.CURVE_COEFFICIENT * Math.log(points);
 }
 
 /** Permanent XP multiplier from the most ascension points earned in a single ascend. */

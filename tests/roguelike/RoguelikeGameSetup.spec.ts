@@ -136,7 +136,7 @@ describe('RoguelikeGameSetup', () => {
     (ProfileManager.getInstance() as unknown as {profiles: Map<string, unknown>}).profiles.set(profile.id, profile);
 
     const settings = getRoguelikeSettings(profile.id)!;
-    expect(settings.ascension.highestAscensionRecordXPMultiplier).eq(1.14);
+    expect(settings.ascension.highestAscensionRecordXPMultiplier).eq(1.38);
   });
 });
 

@@ -841,9 +841,12 @@ export function autoInvestProfile(profileId: string, persona: PlaytestPersona): 
     }
   }
 
-  // 3. Ascend once meaningful ascension points (>= 3) are pending
+  // 3. Ascend once meaningful ascension points are pending (scaling haul target each cycle
+  //    so deeper ascensions save up for 10-28 AP expansions, blueprints, and capstones)
   const profileForAsc = pm.getProfile(profileId);
-  if (profileForAsc && canAscend(profileForAsc) && getPendingAscensionPoints(profileForAsc) >= 3) {
+  const currentAscCount = profileForAsc?.ascensionCount ?? 0;
+  const targetAscHaul = Math.min(24, 3 + currentAscCount * 2);
+  if (profileForAsc && canAscend(profileForAsc) && getPendingAscensionPoints(profileForAsc) >= targetAscHaul) {
     pm.ascend(profileId);
   }
 
@@ -865,11 +868,24 @@ export function autoInvestProfile(profileId: string, persona: PlaytestPersona): 
       if (n.id === 'asc_freebie') {
         return 500;
       }
+      if (n.effects.unlockedCustomCards && n.effects.unlockedCustomCards.length > 0) {
+        return 260;
+      }
+      if (
+        n.effects.coloniesExpansionUnlocked ||
+        n.effects.venusExpansionUnlocked ||
+        n.effects.moonExpansionUnlocked ||
+        n.effects.turmoilExpansionUnlocked ||
+        n.effects.aresExpansionUnlocked ||
+        n.effects.pathfindersExpansionUnlocked
+      ) {
+        return 245;
+      }
       if (n.effects.upgradePointsBonus) {
         return 250;
       }
       if (n.effects.generationBonus && n.effects.generationBonus > 0) {
-        return 220;
+        return 235;
       }
       if (n.effects.preludeSlotsBonus) {
         return 200;
@@ -883,7 +899,7 @@ export function autoInvestProfile(profileId: string, persona: PlaytestPersona): 
       if (n.type === 'buff') {
         return 150 - n.cost;
       }
-      return 80 - n.cost;
+      return 95 - n.cost;
     };
     candidates.sort((a, b) => scoreAsc(b) - scoreAsc(a));
     const res = pm.unlockAscensionNode(profileId, candidates[0].id);
