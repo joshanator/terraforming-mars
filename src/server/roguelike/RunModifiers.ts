@@ -23,8 +23,10 @@ import {computeProtocolEffects} from '../../common/roguelike/RunProtocols';
 import {
   CARD_EDITION_META,
   CardEdition,
+  VINTAGE_SELL_GROWTH_PER_GEN,
   computeCardEditionChance,
   rollCardEdition,
+  rollVintageSellValueBonus,
 } from '../../common/roguelike/CardEditions';
 import {
   BlackMarketOfferState,
@@ -322,9 +324,19 @@ export function maybeRollCardEditions(
       editions[card.name] = edition;
       changed = true;
       const meta = CARD_EDITION_META[edition];
-      player.game.log('${0} ${1} Edition rolled on ${2} (${3})!', (b) =>
-        b.string(meta.icon).string(meta.label).card(card).string(meta.shortBadge),
-      );
+      if (edition === CardEdition.VINTAGE) {
+        const sellBonus = rollVintageSellValueBonus((max) => player.game.rng.nextInt(max), luck);
+        const bonusMap = player.roguelikeData.cardSellValueBonus ?? {};
+        bonusMap[card.name] = sellBonus;
+        player.roguelikeData.cardSellValueBonus = bonusMap;
+        player.game.log('${0} ${1} Edition rolled on ${2} (Sell value: ${3} M€, +2 M€/gen in hand)!', (b) =>
+          b.string(meta.icon).string(meta.label).card(card).number(sellBonus + 1),
+        );
+      } else {
+        player.game.log('${0} ${1} Edition rolled on ${2} (${3})!', (b) =>
+          b.string(meta.icon).string(meta.label).card(card).string(meta.shortBadge),
+        );
+      }
     }
   }
 
@@ -453,6 +465,25 @@ export function onRoguelikeGenerationStart(game: IGame): void {
     openBlackMarketNow(game);
   }
 
+  // Balatro Egg-style appreciation: Vintage cards held in hand gain +2 M€ sell value each generation
+  const editions = player.roguelikeData.cardEditions;
+  if (editions && game.generation >= 2) {
+    let appreciatedCount = 0;
+    const bonusMap = player.roguelikeData.cardSellValueBonus ?? {};
+    for (const card of player.cardsInHand) {
+      if (editions[card.name] === CardEdition.VINTAGE) {
+        bonusMap[card.name] = (bonusMap[card.name] ?? 3) + VINTAGE_SELL_GROWTH_PER_GEN;
+        appreciatedCount++;
+      }
+    }
+    if (appreciatedCount > 0) {
+      player.roguelikeData.cardSellValueBonus = bonusMap;
+      game.log('💎 ${0} Vintage card(s) in hand appreciated (+${1} M€ sell value)!', (b) =>
+        b.number(appreciatedCount).number(VINTAGE_SELL_GROWTH_PER_GEN),
+      );
+    }
+  }
+
   const relics = player.roguelikeData.chosenRelics ?? [];
   if (relics.includes('relic_syn_chronos_overdrive')) {
     player.increaseTerraformRating(1);
@@ -507,6 +538,7 @@ export function buyBlackMarketOffer(
   switch (offer.kind) {
   case 'forge_overclocked':
   case 'forge_gilded':
+  case 'forge_vintage':
   case 'forge_terra_charged':
   case 'forge_echo': {
     const edition: CardEdition = offer.forgeEdition ?? 'overclocked';
@@ -515,19 +547,38 @@ export function buyBlackMarketOffer(
       editions[targetCard.name] = edition;
       player.roguelikeData.cardEditions = editions;
       const meta = CARD_EDITION_META[edition];
-      game.log('🏪 Black Market Forge: ${0} imbued ${1} with ${2} ${3}!', (b) =>
-        b.player(player).card(targetCard).string(meta.icon).string(meta.label),
-      );
+      if (edition === CardEdition.VINTAGE) {
+        const luck = getPlayerTotalLuck(game, player);
+        const sellBonus = Math.max(4, rollVintageSellValueBonus((max) => game.rng.nextInt(max), luck));
+        const bonusMap = player.roguelikeData.cardSellValueBonus ?? {};
+        bonusMap[targetCard.name] = sellBonus;
+        player.roguelikeData.cardSellValueBonus = bonusMap;
+        game.log('🏪 Black Market Forge: ${0} imbued ${1} with 💎 Vintage (Sell value: ${2} M€, +2 M€/gen)!', (b) =>
+          b.player(player).card(targetCard).number(sellBonus + 1),
+        );
+      } else {
+        game.log('🏪 Black Market Forge: ${0} imbued ${1} with ${2} ${3}!', (b) =>
+          b.player(player).card(targetCard).string(meta.icon).string(meta.label),
+        );
+      }
     }
     break;
   }
   case 'scrap_and_draw': {
+    let vintageBonus = 0;
     if (targetCard) {
+      vintageBonus = player.roguelikeData.cardSellValueBonus?.[targetCard.name] ?? 0;
       player.discardCardFromHand(targetCard, {log: true});
     }
     player.drawCard(2);
-    player.stock.add(Resource.MEGACREDITS, 3, {log: true});
-    game.log('♻️ Orbital Scrapper: ${0} scrapped a card for 2 fresh cards & +3 M€!', (b) => b.player(player));
+    player.stock.add(Resource.MEGACREDITS, 3 + vintageBonus, {log: true});
+    if (vintageBonus > 0) {
+      game.log('♻️ Orbital Scrapper: ${0} scrapped a 💎 Vintage card for 2 fresh cards & +${1} M€!', (b) =>
+        b.player(player).number(3 + vintageBonus),
+      );
+    } else {
+      game.log('♻️ Orbital Scrapper: ${0} scrapped a card for 2 fresh cards & +3 M€!', (b) => b.player(player));
+    }
     break;
   }
   case 'smuggled_blueprints': {

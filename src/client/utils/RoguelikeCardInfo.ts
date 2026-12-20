@@ -11,6 +11,7 @@ import {CardEdition} from '@/common/roguelike/CardEditions';
  */
 const cardInfo = shallowRef<Record<string, RoguelikeCardInfoModel> | undefined>(undefined);
 const cardEditions = shallowRef<Record<string, CardEdition> | undefined>(undefined);
+const cardSellValueBonus = shallowRef<Record<string, number> | undefined>(undefined);
 
 export function setRoguelikeCardInfo(info: Record<string, RoguelikeCardInfoModel> | undefined): void {
   cardInfo.value = info;
@@ -30,4 +31,12 @@ export function setRoguelikeCardEditions(editions: Record<string, CardEdition> |
 
 export function getRoguelikeCardEdition(cardName: string): CardEdition | undefined {
   return cardEditions.value?.[cardName];
+}
+
+export function setRoguelikeCardSellValueBonus(bonuses: Record<string, number> | undefined): void {
+  cardSellValueBonus.value = bonuses;
+}
+
+export function getRoguelikeCardSellValueBonus(cardName: string): number {
+  return cardSellValueBonus.value?.[cardName] ?? 0;
 }

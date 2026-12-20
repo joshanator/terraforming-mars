@@ -69,7 +69,7 @@ import {ClientCard} from '@/common/cards/ClientCard';
 import {Color} from '@/common/Color';
 import {CardRequirementDescriptor} from '@/common/cards/CardRequirementDescriptor';
 import {GameModule} from '@/common/cards/GameModule';
-import {getRoguelikeCardEdition, getRoguelikeCardInfo} from '@/client/utils/RoguelikeCardInfo';
+import {getRoguelikeCardEdition, getRoguelikeCardInfo, getRoguelikeCardSellValueBonus} from '@/client/utils/RoguelikeCardInfo';
 import {RoguelikeCardInfoModel} from '@/common/models/GameModel';
 import {RELIC_RARITY_LABELS, RelicRarity, getCustomCardRarity} from '@/common/roguelike/RunRelics';
 import {CARD_EDITION_META, CardEdition} from '@/common/roguelike/CardEditions';
@@ -287,14 +287,28 @@ export default defineComponent({
     cardEdition(): CardEdition | undefined {
       return getRoguelikeCardEdition(this.card.name);
     },
+    cardSellValueBonus(): number {
+      return getRoguelikeCardSellValueBonus(this.card.name);
+    },
     cardEditionLabel(): string {
       const ed = this.cardEdition;
-      return ed ? CARD_EDITION_META[ed].shortBadge : '';
+      if (!ed) {
+        return '';
+      }
+      if (ed === 'vintage') {
+        const totalSell = 1 + this.cardSellValueBonus;
+        return `💎 SELL ${totalSell} M€`;
+      }
+      return CARD_EDITION_META[ed].shortBadge;
     },
     cardEditionTitle(): string {
       const ed = this.cardEdition;
       if (!ed) {
         return '';
+      }
+      if (ed === 'vintage') {
+        const bonus = this.cardSellValueBonus;
+        return `Vintage Edition: Sells for ${1 + bonus} M€ via Sell Patents or Orbital Scrapper (+${bonus} M€ bonus, grows +2 M€ each generation held in hand!)`;
       }
       const meta = CARD_EDITION_META[ed];
       return `${meta.label} Edition: ${meta.description}`;
@@ -310,6 +324,8 @@ export default defineComponent({
         return base + 'background: linear-gradient(90deg, #0369a1, #0ea5e9); color: #e0f2fe; border: 1px solid #7dd3fc;';
       case 'gilded':
         return base + 'background: linear-gradient(90deg, #b45309, #f59e0b); color: #fffbeb; border: 1px solid #fde047;';
+      case 'vintage':
+        return base + 'background: linear-gradient(90deg, #0f766e, #14b8a6); color: #ccfbf1; border: 1px solid #5eead4;';
       case 'terra_charged':
         return base + 'background: linear-gradient(90deg, #15803d, #22c55e); color: #dcfce7; border: 1px solid #86efac;';
       case 'echo':
@@ -338,6 +354,8 @@ export default defineComponent({
           return 'box-shadow: 0 0 0 2.5px #38bdf8, 0 0 16px rgba(56,189,248,0.75); border-radius: 10px;';
         case 'gilded':
           return 'box-shadow: 0 0 0 2.5px #fbbf24, 0 0 16px rgba(251,191,36,0.8); border-radius: 10px;';
+        case 'vintage':
+          return 'box-shadow: 0 0 0 2.5px #2dd4bf, 0 0 16px rgba(45,212,191,0.8); border-radius: 10px;';
         case 'terra_charged':
           return 'box-shadow: 0 0 0 2.5px #4ade80, 0 0 16px rgba(74,222,128,0.75); border-radius: 10px;';
         case 'echo':

@@ -73,6 +73,8 @@ export interface RoguelikePlayerData {
   cardsPlayedThisGen?: number;
   /** Balatro-style Card Editions assigned to cards during this run (keyed by CardName) */
   cardEditions?: Record<string, import('./CardEditions').CardEdition>;
+  /** Variable bonus sell value (+M€ above base 1 M€) for Vintage-edition cards */
+  cardSellValueBonus?: Record<string, number>;
   /** Current generation's Mid-Run Orbital Black Market shop state */
   blackMarket?: import('./BlackMarket').BlackMarketState;
 }

@@ -68,6 +68,7 @@ export type RoguelikeBonusesModel = {
   activeProtocols?: ReadonlyArray<import('../roguelike/RunProtocols').RunProtocolId>;
   protocolHeat?: number;
   cardEditions?: Record<string, import('../roguelike/CardEditions').CardEdition>;
+  cardSellValueBonus?: Record<string, number>;
   blackMarket?: import('../roguelike/BlackMarket').BlackMarketState;
   seenTutorials?: ReadonlyArray<import('../roguelike/MechanicTutorials').MechanicTutorialId>;
 };

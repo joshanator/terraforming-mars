@@ -234,6 +234,7 @@ export class Server {
       activeProtocols: protocolEffects.activeProtocols.length > 0 ? protocolEffects.activeProtocols : undefined,
       protocolHeat: protocolEffects.totalHeat > 0 ? protocolEffects.totalHeat : undefined,
       cardEditions: player?.roguelikeData?.cardEditions,
+      cardSellValueBonus: player?.roguelikeData?.cardSellValueBonus,
       blackMarket: player?.roguelikeData?.blackMarket,
       seenTutorials: ProfileManager.getInstance().getProfile(profileId)?.seenTutorials ?? [],
     };

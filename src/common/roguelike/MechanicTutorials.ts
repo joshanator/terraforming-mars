@@ -115,6 +115,7 @@ export const MECHANIC_TUTORIALS: Record<MechanicTutorialId, MechanicTutorialDef>
     bullets: [
       '⚡ Overclocked: Costs 3 M€ less to play.',
       '✨ Gilded: Pays back +6 M€ immediately when played.',
+      '💎 Vintage: Sells for variable high M€ via Sell Patents or Orbital Scrapper — and appreciates +2 M€ each generation held in hand!',
       '🌍 Terra-Charged: Grants +1 TR immediately when played.',
       '🔁 Echo: Triggers the card\'s play effect TWICE!',
     ],

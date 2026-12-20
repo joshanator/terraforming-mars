@@ -17,7 +17,8 @@ import {
   rerollBlackMarket,
   rerollPendingRelicDraft,
 } from '../../src/server/roguelike/RunModifiers';
-import {CardEdition, getCardEditionWeights} from '../../src/common/roguelike/CardEditions';
+import {CardEdition, getCardEditionWeights, rollVintageSellValueBonus} from '../../src/common/roguelike/CardEditions';
+import {SellPatentsStandardProject} from '../../src/server/cards/base/standardProjects/SellPatentsStandardProject';
 import {getBlackMarketRerollCost} from '../../src/common/roguelike/BlackMarket';
 import {
   ALL_MECHANIC_TUTORIAL_IDS,
@@ -346,9 +347,34 @@ describe('Roguelike Depth Mechanics: Mission Protocols, Synergy & Pact Relics, a
       // Edition weights scale with Luck and sum to 100
       const baseWeights = getCardEditionWeights(0);
       const maxWeights = getCardEditionWeights(DEBUG_MAX_LUCK);
-      expect(baseWeights.overclocked + baseWeights.gilded + baseWeights.terra_charged + baseWeights.echo).to.equal(100);
-      expect(maxWeights.overclocked + maxWeights.gilded + maxWeights.terra_charged + maxWeights.echo).to.equal(100);
+      expect(baseWeights.overclocked + baseWeights.gilded + baseWeights.vintage + baseWeights.terra_charged + baseWeights.echo).to.equal(100);
+      expect(maxWeights.overclocked + maxWeights.gilded + maxWeights.vintage + maxWeights.terra_charged + maxWeights.echo).to.equal(100);
       expect(maxWeights.echo).to.be.greaterThan(baseWeights.echo);
+
+      // Vintage: variable Luck-scaled sell value, appreciates +2 M€/gen in hand, and pays out via Sell Patents
+      const lowRoll = rollVintageSellValueBonus(() => 0, 0);
+      const highRoll = rollVintageSellValueBonus((max) => max - 1, 100);
+      expect(lowRoll).to.equal(3);
+      expect(highRoll).to.equal(12);
+
+      const vintageCard = newProjectCard(CardName.BUSHES);
+      expect(vintageCard).to.not.be.undefined;
+      if (vintageCard) {
+        player.roguelikeData.cardEditions[vintageCard.name] = CardEdition.VINTAGE;
+        player.roguelikeData.cardSellValueBonus = {[vintageCard.name]: 5};
+        player.cardsInHand.push(vintageCard);
+
+        // Holding into Gen 2 appreciates sell value by +2 M€ (5 -> 7 bonus, 8 M€ total sell)
+        player.game.generation = 2;
+        onRoguelikeGenerationStart(player.game);
+        expect(player.roguelikeData.cardSellValueBonus[vintageCard.name]).to.equal(7);
+
+        // Selling via Sell Patents pays base 1 M€ + 7 M€ Vintage bonus = +8 M€
+        const mcBeforeSell = player.megaCredits;
+        const sellInput = new SellPatentsStandardProject().action(player);
+        sellInput.cb([vintageCard]);
+        expect(player.megaCredits).to.equal(mcBeforeSell + 8);
+      }
 
       // Debug Max Luck overrides getPlayerTotalLuck to at least DEBUG_MAX_LUCK (200)
       player.roguelikeData.debugMaxLuck = false;

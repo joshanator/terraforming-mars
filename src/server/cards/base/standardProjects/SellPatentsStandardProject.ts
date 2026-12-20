@@ -36,10 +36,25 @@ export class SellPatentsStandardProject extends StandardProjectCard {
       player.cardsInHand,
       {max: player.cardsInHand.length, played: false})
       .andThen((cards) => {
-        player.megaCredits += cards.length;
+        const sellBonusMap = player.roguelikeData?.cardSellValueBonus;
+        let vintageBonus = 0;
+        for (const card of cards) {
+          const bonus = sellBonusMap?.[card.name] ?? 0;
+          if (bonus > 0) {
+            vintageBonus += bonus;
+          }
+        }
+        const totalMC = cards.length + vintageBonus;
+        player.megaCredits += totalMC;
         cards.forEach((card) => player.discardCardFromHand(card));
         this.projectPlayed(player);
-        player.game.log('${0} sold ${1} patents', (b) => b.player(player).number(cards.length));
+        if (vintageBonus > 0) {
+          player.game.log('${0} sold ${1} patents for ${2} M€ (+${3} M€ 💎 Vintage bonus)', (b) =>
+            b.player(player).number(cards.length).number(totalMC).number(vintageBonus),
+          );
+        } else {
+          player.game.log('${0} sold ${1} patents', (b) => b.player(player).number(cards.length));
+        }
         return undefined;
       });
   }

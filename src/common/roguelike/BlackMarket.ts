@@ -14,6 +14,7 @@ import {CardEdition} from './CardEditions';
 export type BlackMarketOfferKind =
   | 'forge_overclocked'
   | 'forge_gilded'
+  | 'forge_vintage'
   | 'forge_terra_charged'
   | 'forge_echo'
   | 'scrap_and_draw'
@@ -83,6 +84,16 @@ export const BLACK_MARKET_OFFERS: ReadonlyArray<BlackMarketOfferDef> = [
     description: 'Imbue 1 card in hand with ✨ Gilded (+6 M€ rebate on play).',
     requiresHandCard: true,
     forgeEdition: CardEdition.GILDED,
+  },
+  {
+    kind: 'forge_vintage',
+    slot: 'forge',
+    name: 'Vintage Appraisal Seal',
+    icon: '💎',
+    cost: 6,
+    description: 'Imbue 1 card in hand with 💎 Vintage (variable high sell value + grows +2 M€ each gen held!).',
+    requiresHandCard: true,
+    forgeEdition: CardEdition.VINTAGE,
   },
   {
     kind: 'forge_terra_charged',

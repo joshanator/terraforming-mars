@@ -50,6 +50,7 @@
       <div class="luck-tooltip-odds">
         <span class="luck-pill luck-pill--rare">⚡ Overclock {{ editionWeights.overclocked }}%</span>
         <span class="luck-pill luck-pill--legendary">✨ Gilded {{ editionWeights.gilded }}%</span>
+        <span class="luck-pill luck-pill--uncommon">💎 Vintage {{ editionWeights.vintage }}%</span>
         <span class="luck-pill luck-pill--uncommon">🌍 Terra {{ editionWeights.terra_charged }}%</span>
         <span class="luck-pill luck-pill--epic">🔁 Echo {{ editionWeights.echo }}%</span>
       </div>

@@ -390,7 +390,7 @@ import {sortActiveCards} from '@/client/utils/ActiveCardsSortingOrder';
 import {CardModel} from '@/common/models/CardModel';
 import {getCardOrThrow} from '../cards/ClientCardManifest';
 import {HomeMixin} from '@/client/mixins/HomeMixin';
-import {setRoguelikeCardEditions, setRoguelikeCardInfo} from '@/client/utils/RoguelikeCardInfo';
+import {setRoguelikeCardEditions, setRoguelikeCardInfo, setRoguelikeCardSellValueBonus} from '@/client/utils/RoguelikeCardInfo';
 import {roguelikeFetch} from '@/client/utils/firebaseAuth';
 import {setDocumentTitle} from '@/client/utils/documentTitle';
 import {vueRoot} from '@/client/components/vueRoot';
@@ -459,6 +459,7 @@ export default defineComponent({
     },
     'game.roguelikeBonuses'(bonuses) {
       setRoguelikeCardEditions(bonuses?.cardEditions);
+      setRoguelikeCardSellValueBonus(bonuses?.cardSellValueBonus);
     },
   },
   props: {
@@ -560,11 +561,13 @@ export default defineComponent({
   created() {
     setRoguelikeCardInfo(this.game.roguelikeCardInfo);
     setRoguelikeCardEditions(this.game.roguelikeBonuses?.cardEditions);
+    setRoguelikeCardSellValueBonus(this.game.roguelikeBonuses?.cardSellValueBonus);
   },
 
   beforeUnmount() {
     setRoguelikeCardInfo(undefined);
     setRoguelikeCardEditions(undefined);
+    setRoguelikeCardSellValueBonus(undefined);
   },
 
   components: {
