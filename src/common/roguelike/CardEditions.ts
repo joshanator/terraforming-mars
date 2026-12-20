@@ -78,14 +78,14 @@ export const ALL_CARD_EDITIONS: ReadonlyArray<CardEdition> = [
   CardEdition.VINTAGE,
 ];
 
-/** Base chance (3%) for a newly drawn project card to roll a Card Edition. */
-export const BASE_CARD_EDITION_CHANCE = 0.03;
+/** Base chance (2%) for a newly drawn project card to roll a Card Edition. */
+export const BASE_CARD_EDITION_CHANCE = 0.02;
 
-/** Additional edition chance per point of Luck (+0.15% per Luck). */
-export const LUCK_CARD_EDITION_CHANCE_PER_POINT = 0.0015;
+/** Additional edition chance per point of Luck (+0.10% per Luck). */
+export const LUCK_CARD_EDITION_CHANCE_PER_POINT = 0.001;
 
-/** Maximum natural card edition roll chance (22%). */
-export const MAX_CARD_EDITION_CHANCE = 0.22;
+/** Maximum natural card edition roll chance (14%). */
+export const MAX_CARD_EDITION_CHANCE = 0.14;
 
 /** Per-generation appreciation for Vintage cards held in hand (Balatro Egg-style). */
 export const VINTAGE_SELL_GROWTH_PER_GEN = 2;

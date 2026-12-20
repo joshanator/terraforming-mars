@@ -95,6 +95,12 @@ function runCareer(persona: PlaytestPersona, numRuns: number, seedBase: number):
     if (ascAfter > ascBefore && firstAscensionRun === null) {
       firstAscensionRun = i + 1;
     }
+    if ((i + 1) % 50 === 0) {
+      const pNow = pm.getProfile(profile.id);
+      process.stderr.write(
+        `[${persona}] run ${i + 1}/${numRuns} | Asc ${pNow?.ascensionCount ?? 0} | AP ${pNow?.ascensionPoints ?? 0} | Nodes ${pNow?.ascensionTree.unlockedNodes.length ?? 0} | Lvl ${getLevel(pNow?.totalXP ?? 0)}\n`,
+      );
+    }
   }
 
   const finalProfile = pm.getProfile(profile.id)!;

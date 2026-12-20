@@ -535,6 +535,11 @@ export function buyBlackMarketOffer(
   if (offer.sold) {
     return {error: 'Offer already sold'};
   }
+  const maxPurchases = market.maxPurchasesPerGen ?? 2;
+  const purchasesSoFar = market.purchasesThisGen ?? 0;
+  if (purchasesSoFar >= maxPurchases) {
+    return {error: `Black Market limit reached (${maxPurchases} purchases per generation)`};
+  }
   if (player.megaCredits < offer.cost) {
     return {error: `Not enough M€ (need ${offer.cost} M€)`};
   }
@@ -557,6 +562,7 @@ export function buyBlackMarketOffer(
 
   player.stock.deduct(Resource.MEGACREDITS, offer.cost, {log: true});
   offer.sold = true;
+  market.purchasesThisGen = purchasesSoFar + 1;
 
   switch (offer.kind) {
   case 'forge_overclocked':

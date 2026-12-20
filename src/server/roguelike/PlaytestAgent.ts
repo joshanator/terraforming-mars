@@ -804,7 +804,7 @@ export function simulateSingleRun(options: {
   protocols?: ReadonlyArray<RunProtocolId>;
 }): SimulatedRunResult {
   const persona = options.persona ?? 'balanced';
-  const maxSteps = options.maxSteps ?? 1500;
+  const maxSteps = options.maxSteps ?? 3000;
   const pm = ProfileManager.getInstance();
   const profileBefore = pm.getProfile(options.profileId);
   if (!profileBefore) {
@@ -874,7 +874,8 @@ export function simulateSingleRun(options: {
     if (player.roguelikeData?.pendingRelicDraft) {
       let draft = player.roguelikeData.pendingRelicDraft;
       const allCommon = draft.choices.every((id) => getRunRelic(id)?.rarity === 'common');
-      if (allCommon && draft.rerollCount === 0 && player.megaCredits >= draft.rerollCost + 14) {
+      const rerollCost = draft.rerollCost ?? 6;
+      if (allCommon && (draft.rerollCount ?? 0) === 0 && player.megaCredits >= rerollCost + 14) {
         const rerolled = rerollPendingRelicDraft(game, player, draft.id);
         if (!('error' in rerolled)) {
           draft = rerolled.draft;

@@ -60,8 +60,13 @@ export interface BlackMarketState {
   generation: number;
   rerollCount: number;
   rerollCost: number;
+  purchasesThisGen?: number;
+  maxPurchasesPerGen?: number;
   offers: BlackMarketOfferState[];
 }
+
+/** Maximum number of Black Market items a player may purchase per generation. */
+export const MAX_BLACK_MARKET_PURCHASES_PER_GEN = 2;
 
 export const BLACK_MARKET_OFFERS: ReadonlyArray<BlackMarketOfferDef> = [
   // Slot 1: Card Forge (Balatro Edition Imbuers)
@@ -100,7 +105,7 @@ export const BLACK_MARKET_OFFERS: ReadonlyArray<BlackMarketOfferDef> = [
     slot: 'forge',
     name: 'Terra-Core Injector',
     icon: '🌍',
-    cost: 12,
+    cost: 14,
     description: 'Imbue 1 card in hand with 🌍 Terra-Charged (+1 TR on play).',
     requiresHandCard: true,
     forgeEdition: CardEdition.TERRA_CHARGED,
@@ -110,7 +115,7 @@ export const BLACK_MARKET_OFFERS: ReadonlyArray<BlackMarketOfferDef> = [
     slot: 'forge',
     name: 'Quantum Echo Matrix',
     icon: '🔁',
-    cost: 15,
+    cost: 18,
     description: 'Imbue 1 card in hand with 🔁 Echo (plays its effect TWICE!).',
     requiresHandCard: true,
     forgeEdition: CardEdition.ECHO,
@@ -149,7 +154,7 @@ export const BLACK_MARKET_OFFERS: ReadonlyArray<BlackMarketOfferDef> = [
     slot: 'contraband',
     name: 'Illegal Thermal Vent',
     icon: '🔥',
-    cost: 10,
+    cost: 12,
     description: 'Immediately raise Temperature +1 step (cheaper than Asteroid!).',
   },
   {
@@ -157,7 +162,7 @@ export const BLACK_MARKET_OFFERS: ReadonlyArray<BlackMarketOfferDef> = [
     slot: 'contraband',
     name: 'Black-Market Aquifer',
     icon: '🌊',
-    cost: 13,
+    cost: 15,
     description: 'Immediately place 1 Ocean tile (cheaper than Aquifer!).',
   },
   {
@@ -183,13 +188,13 @@ export const BLACK_MARKET_OFFERS: ReadonlyArray<BlackMarketOfferDef> = [
     slot: 'crate',
     name: 'Mystery Relic Crate',
     icon: '🎁',
-    cost: 14,
+    cost: 18,
     description: 'Open a 1-of-3 Orbital Relic Draft right now (scales with Luck!).',
   },
 ];
 
 export function getBlackMarketRerollCost(rerollCount: number = 0): number {
-  return 4 + Math.max(0, Math.floor(rerollCount)) * 3;
+  return 6 + Math.max(0, Math.floor(rerollCount)) * 4;
 }
 
 const SLOTS_ORDER: ReadonlyArray<BlackMarketSlot> = ['forge', 'utility', 'contraband', 'crate'];
@@ -253,6 +258,8 @@ export function createBlackMarketState(
     generation,
     rerollCount: 0,
     rerollCost: getBlackMarketRerollCost(0),
+    purchasesThisGen: 0,
+    maxPurchasesPerGen: MAX_BLACK_MARKET_PURCHASES_PER_GEN,
     offers: rollBlackMarketOffers(nextInt, generation, luck, 0, allowCardEditions),
   };
 }

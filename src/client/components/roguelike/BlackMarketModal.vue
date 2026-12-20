@@ -11,6 +11,10 @@
         </div>
         <div class="bm-header-right">
           <div class="bm-bank">
+            <span class="bm-bank-label">BUYS LEFT</span>
+            <span class="bm-bank-val">{{ purchasesRemaining }} / {{ market.maxPurchasesPerGen ?? 2 }}</span>
+          </div>
+          <div class="bm-bank">
             <span class="bm-bank-label">TREASURY</span>
             <span class="bm-bank-val">{{ playerMc }} M€</span>
           </div>
@@ -67,11 +71,12 @@
           <button
             type="button"
             class="bm-buy-btn"
-            :disabled="offer.sold || submitting || playerMc < offer.cost || (offer.requiresHandCard && handCards.length === 0)"
+            :disabled="offer.sold || submitting || purchasesRemaining <= 0 || playerMc < offer.cost || (offer.requiresHandCard && handCards.length === 0)"
             @click="startPurchase(offer)"
           >
             {{
               offer.sold ? 'SOLD OUT' :
+              purchasesRemaining <= 0 ? 'GEN LIMIT REACHED' :
               (offer.requiresHandCard && handCards.length === 0) ? 'NO CARDS IN HAND' :
               playerMc < offer.cost ? `NEED ${offer.cost} M€` :
               offer.requiresHandCard ? `PICK CARD (${offer.cost} M€)` : `BUY (${offer.cost} M€)`
@@ -84,12 +89,12 @@
         <button
           type="button"
           class="bm-reroll-btn"
-          :disabled="submitting || playerMc < market.rerollCost"
+          :disabled="submitting || purchasesRemaining <= 0 || playerMc < market.rerollCost"
           @click="rerollMarket"
         >
           🎲 {{ rerolling ? 'REROLLING...' : `REROLL MARKET (${market.rerollCost} M€)` }}
         </button>
-        <span class="bm-footer-hint">Fresh stock arrives automatically every Generation!</span>
+        <span class="bm-footer-hint">Up to {{ market.maxPurchasesPerGen ?? 2 }} buys per Generation — fresh stock arrives next Generation!</span>
       </div>
 
       <div v-if="errorMsg" class="bm-error">{{ errorMsg }}</div>
@@ -137,6 +142,13 @@ export default defineComponent({
       errorMsg: '',
     };
   },
+  computed: {
+    purchasesRemaining(): number {
+      const max = this.market.maxPurchasesPerGen ?? 2;
+      const used = this.market.purchasesThisGen ?? 0;
+      return Math.max(0, max - used);
+    },
+  },
   methods: {
     slotLabel(slot: BlackMarketSlot): string {
       switch (slot) {
@@ -157,7 +169,7 @@ export default defineComponent({
       return CARD_EDITION_META[ed]?.shortBadge ?? ed;
     },
     startPurchase(offer: BlackMarketOfferState): void {
-      if (offer.sold || this.submitting || this.playerMc < offer.cost) {
+      if (offer.sold || this.submitting || this.purchasesRemaining <= 0 || this.playerMc < offer.cost) {
         return;
       }
       this.errorMsg = '';

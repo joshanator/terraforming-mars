@@ -387,9 +387,9 @@ describe('Roguelike Depth Mechanics: Mission Protocols, Synergy & Pact Relics, a
   });
 
   it('opens the Orbital Black Market at Gen 2+, supports forging, scrapping, relic crates, and escalating rerolls', () => {
-    expect(getBlackMarketRerollCost(0)).to.equal(4);
-    expect(getBlackMarketRerollCost(1)).to.equal(7);
-    expect(getBlackMarketRerollCost(2)).to.equal(10);
+    expect(getBlackMarketRerollCost(0)).to.equal(6);
+    expect(getBlackMarketRerollCost(1)).to.equal(10);
+    expect(getBlackMarketRerollCost(2)).to.equal(14);
 
     const pm = ProfileManager.getInstance();
     const profile = pm.createProfile('MarketPilot');
@@ -420,7 +420,7 @@ describe('Roguelike Depth Mechanics: Mission Protocols, Synergy & Pact Relics, a
         return;
       }
       expect(market.offers.length).to.equal(4);
-      expect(market.rerollCost).to.equal(4);
+      expect(market.rerollCost).to.equal(6);
 
       // Add a card to hand and test Card Forge imbuement
       const targetCard = newProjectCard(CardName.MICRO_MILLS);
@@ -440,14 +440,14 @@ describe('Roguelike Depth Mechanics: Mission Protocols, Synergy & Pact Relics, a
       const brokeRes = buyBlackMarketOffer(game, player, forgeOffer.id, targetCard.name);
       expect('error' in brokeRes).to.be.true;
 
-      // Give M€ and forge an edition onto targetCard
+      // Give M€ and forge an edition onto targetCard (Purchase #1 of 2)
       player.stock.add(Resource.MEGACREDITS, 100);
       const buyForge = buyBlackMarketOffer(game, player, forgeOffer.id, targetCard.name);
       expect('error' in buyForge).to.be.false;
       expect(forgeOffer.sold).to.be.true;
       expect(player.roguelikeData.cardEditions?.[targetCard.name]).to.not.be.undefined;
 
-      // Test Mystery Relic Crate offer queues a Relic Draft
+      // Test Mystery Relic Crate offer queues a Relic Draft (Purchase #2 of 2)
       const crateOffer = market.offers.find((o) => o.slot === 'crate');
       expect(crateOffer).to.not.be.undefined;
       if (crateOffer) {
@@ -456,33 +456,55 @@ describe('Roguelike Depth Mechanics: Mission Protocols, Synergy & Pact Relics, a
         expect(player.roguelikeData.pendingRelicDraft).to.not.be.undefined;
       }
 
-      // Test Orbital Scrapper offer (inject a scrap_and_draw offer to test deterministically)
+      // 3rd purchase in same generation is blocked by 2-per-gen cap
       market.offers[1] = {
         id: 'test_scrap',
         kind: 'scrap_and_draw',
         slot: 'utility',
-        title: 'Orbital Scrapper',
+        name: 'Orbital Scrapper',
+        icon: '♻️',
         description: 'Discard 1, draw 2',
-        cost: 4,
+        cost: 5,
         sold: false,
         requiresHandCard: true,
       };
-      const handBeforeScrap = player.cardsInHand.length;
-      const scrapRes = buyBlackMarketOffer(game, player, 'test_scrap', targetCard.name);
-      expect('error' in scrapRes).to.be.false;
-      expect(player.cardsInHand.some((c) => c.name === targetCard.name)).to.be.false;
-      expect(player.cardsInHand.length).to.equal(handBeforeScrap - 1 + 2);
+      const cappedRes = buyBlackMarketOffer(game, player, 'test_scrap', targetCard.name);
+      expect('error' in cappedRes).to.be.true;
 
-      // Test Reroll Market: deducts 4 M€, escalates next cost to 7 M€, replaces offers
-      const mcBeforeReroll = player.megaCredits;
-      const rerollRes = rerollBlackMarket(game, player);
-      expect('error' in rerollRes).to.be.false;
-      if (!('error' in rerollRes)) {
-        expect(rerollRes.costPaid).to.equal(4);
-        expect(player.megaCredits).to.equal(mcBeforeReroll - 4);
-        expect(rerollRes.market.rerollCount).to.equal(1);
-        expect(rerollRes.market.rerollCost).to.equal(7);
-        expect(rerollRes.market.offers.every((o) => !o.sold)).to.be.true;
+      // Next generation resets the cap and allows Orbital Scrapper
+      game.generation = 4;
+      onRoguelikeGenerationStart(game);
+      const gen4Market = player.roguelikeData.blackMarket;
+      expect(gen4Market).to.not.be.undefined;
+      if (gen4Market) {
+        gen4Market.offers[1] = {
+          id: 'test_scrap_g4',
+          kind: 'scrap_and_draw',
+          slot: 'utility',
+          name: 'Orbital Scrapper',
+          icon: '♻️',
+          description: 'Discard 1, draw 2',
+          cost: 5,
+          sold: false,
+          requiresHandCard: true,
+        };
+        const handBeforeScrap = player.cardsInHand.length;
+        const scrapRes = buyBlackMarketOffer(game, player, 'test_scrap_g4', targetCard.name);
+        expect('error' in scrapRes).to.be.false;
+        expect(player.cardsInHand.some((c) => c.name === targetCard.name)).to.be.false;
+        expect(player.cardsInHand.length).to.equal(handBeforeScrap - 1 + 2);
+
+        // Test Reroll Market: deducts 6 M€, escalates next cost to 10 M€, replaces offers
+        const mcBeforeReroll = player.megaCredits;
+        const rerollRes = rerollBlackMarket(game, player);
+        expect('error' in rerollRes).to.be.false;
+        if (!('error' in rerollRes)) {
+          expect(rerollRes.costPaid).to.equal(6);
+          expect(player.megaCredits).to.equal(mcBeforeReroll - 6);
+          expect(rerollRes.market.rerollCount).to.equal(1);
+          expect(rerollRes.market.rerollCost).to.equal(10);
+          expect(rerollRes.market.offers.every((o) => !o.sold)).to.be.true;
+        }
       }
     } finally {
       pm.deleteProfile(profile.id);
