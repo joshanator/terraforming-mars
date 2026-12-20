@@ -68,6 +68,9 @@ describe('Roguelike Random Events, Relics & Mars Defense', () => {
   it('scales relic rarity weights with Luck, maps supply drop counts, and computes Mars Defense relic drop odds', () => {
     const baseWeights = getRelicRarityWeights(0);
     const luckyWeights = getRelicRarityWeights(80);
+    expect(baseWeights.epic).to.equal(0);
+    expect(baseWeights.legendary).to.equal(0);
+    expect(baseWeights.common).to.equal(78);
     expect(luckyWeights.legendary).to.be.greaterThan(baseWeights.legendary);
     expect(luckyWeights.epic).to.be.greaterThan(baseWeights.epic);
     expect(luckyWeights.common).to.be.lessThan(baseWeights.common);

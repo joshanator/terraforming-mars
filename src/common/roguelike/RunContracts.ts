@@ -317,14 +317,16 @@ export function rollContractChoices(
     }
 
     const presentRarities = Array.from(byRarity.keys());
-    const scaledWeights = presentRarities.map((r) => Math.max(1, Math.round(rarityWeights[r] * 1000)));
+    const positiveRarities = presentRarities.filter((r) => Math.round(rarityWeights[r] * 1000) > 0);
+    const activeRarities = positiveRarities.length > 0 ? positiveRarities : presentRarities;
+    const scaledWeights = activeRarities.map((r) => Math.max(1, Math.round(rarityWeights[r] * 1000)));
     const totalWeight = scaledWeights.reduce((sum, w) => sum + w, 0);
     let roll = nextInt(totalWeight);
-    let pickedRarity = presentRarities[0];
-    for (let idx = 0; idx < presentRarities.length; idx++) {
+    let pickedRarity = activeRarities[0];
+    for (let idx = 0; idx < activeRarities.length; idx++) {
       roll -= scaledWeights[idx];
       if (roll < 0) {
-        pickedRarity = presentRarities[idx];
+        pickedRarity = activeRarities[idx];
         break;
       }
     }

@@ -477,19 +477,20 @@ export function getCustomCardRarity(cardName: CardName): RelicRarity | undefined
 }
 
 /**
- * Compute rarity roll weights given total Luck (0 = base, 100+ = max shift).
- * Base odds heavily favor Common/Uncommon (68% / 24% / 6% / 1.5% / 0.5%) so
- * investing in Luck produces a dramatic progression into Rare, Epic, and Legendary pulls.
+ * Compute rarity roll weights given total Luck (0 = base, 120+ = max shift).
+ * Early runs (0 Luck) are strictly Common/Uncommon/rare-Rare (78% / 20% / 2% / 0% / 0%):
+ *  - Epic unlocks at 15+ Luck and scales convexly up to 18%
+ *  - Legendary unlocks at 35+ Luck and scales convexly up to 7%
  */
 export function getRelicRarityWeights(luck: number = 0): Record<RelicRarity, number> {
-  const t = Math.min(1, Math.max(0, luck) / 100);
-  return {
-    common: Math.round((68 - 54 * t) * 10) / 10,
-    uncommon: 24,
-    rare: Math.round((6 + 26 * t) * 10) / 10,
-    epic: Math.round((1.5 + 18.5 * t) * 10) / 10,
-    legendary: Math.round((0.5 + 9.5 * t) * 10) / 10,
-  };
+  const safeLuck = Math.max(0, luck);
+  const t = Math.min(1, safeLuck / 120);
+  const legendary = safeLuck < 35 ? 0 : Math.round(7.0 * Math.pow(Math.min(1, (safeLuck - 35) / 85), 1.6) * 10) / 10;
+  const epic = safeLuck < 15 ? 0 : Math.round(18.0 * Math.pow(Math.min(1, (safeLuck - 15) / 105), 1.35) * 10) / 10;
+  const rare = Math.round((2.0 + 29.0 * Math.pow(t, 1.15)) * 10) / 10;
+  const uncommon = Math.round((20.0 + 8.0 * t) * 10) / 10;
+  const common = Math.max(0, Math.round((100 - uncommon - rare - epic - legendary) * 10) / 10);
+  return {common, uncommon, rare, epic, legendary};
 }
 
 function rollWeightedRarity(
@@ -498,9 +499,11 @@ function rollWeightedRarity(
   luck: number,
 ): RelicRarity {
   const weights = getRelicRarityWeights(luck);
-  const entries = RELIC_RARITY_ORDER
-    .filter((r) => availableRarities.has(r))
-    .map((r) => ({rarity: r, weight: Math.max(1, Math.round(weights[r] * 10))}));
+  const present = RELIC_RARITY_ORDER.filter((r) => availableRarities.has(r));
+  const weighted = present
+    .map((r) => ({rarity: r, weight: Math.round(weights[r] * 10)}))
+    .filter((e) => e.weight > 0);
+  const entries = weighted.length > 0 ? weighted : present.map((r) => ({rarity: r, weight: 1}));
 
   const total = entries.reduce((sum, e) => sum + e.weight, 0);
   if (total <= 0) {
