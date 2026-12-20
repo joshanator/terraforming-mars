@@ -102,6 +102,9 @@
           <span class="roguelike-play__rarity-pill roguelike-play__rarity-pill--legendary">
             Legendary {{ luckOdds.legendary }}%
           </span>
+          <span class="roguelike-play__rarity-pill roguelike-play__rarity-pill--mythic">
+            Mythic {{ luckOdds.mythic }}%
+          </span>
         </div>
         <div class="roguelike-play__luck-meta">
           <span>Minigame frequency boost: <strong>+{{ luckEventBonusPercent }}% / gen</strong></span>
@@ -353,7 +356,7 @@ export default defineComponent({
     totalLuck(): number {
       return this.bonuses.luckBonus + (this.settings?.ascension?.effects.luckBonus ?? 0);
     },
-    luckOdds(): {common: number; uncommon: number; rare: number; epic: number; legendary: number} {
+    luckOdds(): {common: number; uncommon: number; rare: number; epic: number; legendary: number; mythic: number} {
       return getRelicRarityWeights(this.totalLuck);
     },
     luckEventBonusPercent(): string {
@@ -652,6 +655,12 @@ export default defineComponent({
   background: rgba(251, 191, 36, 0.2);
   border: 1px solid #fbbf24;
   color: #fde68a;
+}
+
+.roguelike-play__rarity-pill--mythic {
+  background: rgba(255, 46, 99, 0.24);
+  border: 1px solid #ff2e63;
+  color: #ffd1e0;
 }
 
 .roguelike-play__luck-meta {

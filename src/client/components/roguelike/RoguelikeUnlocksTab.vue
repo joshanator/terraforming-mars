@@ -614,6 +614,11 @@ export default defineComponent({
   border-color: rgba(245, 158, 11, 0.6);
 }
 
+.rl-unlocks__card-slot--mythic {
+  border-color: rgba(255, 46, 99, 0.78);
+  box-shadow: 0 0 18px rgba(255, 46, 99, 0.28);
+}
+
 .rl-unlocks__card-slot--locked {
   background: rgba(8, 10, 18, 0.8);
   border-style: dashed;
@@ -708,6 +713,11 @@ export default defineComponent({
 
 .rl-unlocks__tile--legendary {
   border-color: rgba(245, 158, 11, 0.78);
+}
+
+.rl-unlocks__tile--mythic {
+  border-color: rgba(255, 46, 99, 0.88);
+  box-shadow: 0 0 16px rgba(255, 46, 99, 0.24);
 }
 
 .rl-unlocks__tile--locked {
@@ -810,6 +820,12 @@ export default defineComponent({
   color: #fef3c7;
   background: rgba(245, 158, 11, 0.3);
   border-color: rgba(251, 191, 36, 0.75);
+}
+
+.rl-unlocks__rarity-pill--mythic {
+  color: #ffd1e0;
+  background: rgba(255, 46, 99, 0.32);
+  border-color: rgba(255, 107, 157, 0.85);
 }
 
 .rl-unlocks__status-pill {

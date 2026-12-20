@@ -6,7 +6,7 @@
           <div class="relic-draft-eyebrow">{{ sourceBanner }}</div>
           <h2 class="relic-draft-title">CHOOSE AN ORBITAL RELIC</h2>
           <p class="relic-draft-subtitle">
-            Select 1 of 3 relics to permanently empower this run. Higher Luck increases Rare, Epic, and Legendary odds.
+            Select 1 of 3 relics to permanently empower this run. Higher Luck increases Rare, Epic, Legendary, and Mythic odds.
           </p>
         </div>
         <div class="relic-draft-luck-badge" title="Your current Luck rating from Upgrades, Ascensions, and Luck Relics">
@@ -25,6 +25,7 @@
         <span class="relic-odds-item relic-odds-item--rare">Rare {{ rarityOdds.rare }}%</span>
         <span class="relic-odds-item relic-odds-item--epic">Epic {{ rarityOdds.epic }}%</span>
         <span class="relic-odds-item relic-odds-item--legendary">Legendary {{ rarityOdds.legendary }}%</span>
+        <span class="relic-odds-item relic-odds-item--mythic">Mythic {{ rarityOdds.mythic }}%</span>
       </div>
 
       <div class="relic-draft-cards">
@@ -237,7 +238,7 @@ export default defineComponent({
         .map((id) => getRunRelic(id))
         .filter((r): r is RunRelicDef => r !== undefined);
     },
-    rarityOdds(): {common: number; uncommon: number; rare: number; epic: number; legendary: number} {
+    rarityOdds(): Record<RelicRarity, number> {
       return getRelicRarityWeights(this.draft.luck);
     },
     sourceBanner(): string {
@@ -430,6 +431,10 @@ export default defineComponent({
   color: #fde68a;
 }
 
+.relic-odds-item--mythic {
+  color: #ff6b9d;
+}
+
 .relic-draft-cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -500,6 +505,12 @@ export default defineComponent({
   box-shadow: 0 14px 44px rgba(251, 191, 36, 0.38);
 }
 
+.relic-card--mythic {
+  border-color: #ff2e63;
+  background: linear-gradient(180deg, rgba(72, 16, 40, 0.97) 0%, rgba(26, 10, 22, 0.99) 100%);
+  box-shadow: 0 16px 52px rgba(255, 46, 99, 0.48);
+}
+
 .relic-card-top {
   width: 100%;
   display: flex;
@@ -546,6 +557,12 @@ export default defineComponent({
   border: 1px solid #fbbf24;
 }
 
+.relic-rarity-pill--mythic {
+  background: rgba(255, 46, 99, 0.28);
+  color: #ffd1e0;
+  border: 1px solid #ff2e63;
+}
+
 .relic-category-tag {
   font-size: 11px;
   color: #9aa7c4;
@@ -581,6 +598,10 @@ export default defineComponent({
 
 .relic-art-frame--legendary {
   color: #fbbf24;
+}
+
+.relic-art-frame--mythic {
+  color: #ff6b9d;
 }
 
 .relic-svg {

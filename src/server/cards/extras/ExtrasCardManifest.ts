@@ -8,9 +8,12 @@ import {
   AetherOceanEngine,
   AtmoCondenserArray,
   BioGenesisVault,
+  ChronoErasureMatrix,
   CryoTerraformingSpire,
+  GenesisWorldEngine,
   HeliosDysonRelay,
   MartianSingularityCore,
+  OmegaRecursionCore,
   OrbitalSolarHarvester,
   QuantumForge,
   SyndicateReplicator,
@@ -35,6 +38,9 @@ export const EXTRAS_CARD_MANIFEST = new ModuleManifest({
     [CardName.CRYO_TERRAFORMING_SPIRE]: {Factory: CryoTerraformingSpire},
     [CardName.SYNDICATE_REPLICATOR]: {Factory: SyndicateReplicator},
     [CardName.HELIOS_DYSON_RELAY]: {Factory: HeliosDysonRelay},
+    [CardName.CHRONO_ERASURE_MATRIX]: {Factory: ChronoErasureMatrix},
+    [CardName.GENESIS_WORLD_ENGINE]: {Factory: GenesisWorldEngine},
+    [CardName.OMEGA_RECURSION_CORE]: {Factory: OmegaRecursionCore},
   },
   corporationCards: {
     // Dutch Open

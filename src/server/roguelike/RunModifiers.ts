@@ -235,6 +235,13 @@ export function applyRunRelic(player: IPlayer, relic: RunRelicDef): void {
     player.production.add(Resource.MEGACREDITS, 2, {log: true});
     player.drawCard(2);
     break;
+
+  // Mythic
+  case 'relic_akashic_archive':
+    player.increaseTerraformRating(4);
+    player.stock.add(Resource.MEGACREDITS, 25, {log: true});
+    player.drawCard(4);
+    break;
   }
 }
 

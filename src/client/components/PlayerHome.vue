@@ -587,6 +587,7 @@ export default defineComponent({
         rare: {bg: 'rgba(56,189,248,0.2)', border: '#38bdf8', color: '#bae6fd'},
         epic: {bg: 'rgba(192,132,252,0.22)', border: '#c084fc', color: '#f3e8ff'},
         legendary: {bg: 'rgba(251,191,36,0.24)', border: '#fbbf24', color: '#fef08a'},
+        mythic: {bg: 'rgba(255,46,99,0.26)', border: '#ff2e63', color: '#ffd1e0'},
       };
       const c = palette[rarity] ?? palette.common;
       return `padding: 2px 8px; background: ${c.bg}; border: 1px solid ${c.border}; border-radius: 999px; font-size: 12px; color: ${c.color};`;

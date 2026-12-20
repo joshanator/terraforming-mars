@@ -246,7 +246,7 @@ export default defineComponent({
       if (!rarity) {
         return '';
       }
-      const prefix = rarity === 'legendary' ? '★ ' : '◆ ';
+      const prefix = rarity === 'mythic' ? '✦ ' : (rarity === 'legendary' ? '★ ' : '◆ ');
       return `${prefix}${RELIC_RARITY_LABELS[rarity].toUpperCase()} RELIC`;
     },
     relicRarityTitle(): string {
@@ -272,6 +272,8 @@ export default defineComponent({
         return base + 'background: #7e22ce; color: #f3e8ff; border: 1px solid #c084fc;';
       case 'legendary':
         return base + 'background: linear-gradient(90deg, #b45309, #f59e0b); color: #fffbeb; border: 1px solid #fde047;';
+      case 'mythic':
+        return base + 'background: linear-gradient(90deg, #be123c, #ff2e63, #f472b6); color: #fff1f5; border: 1px solid #fda4af;';
       default:
         return base;
       }
@@ -302,6 +304,8 @@ export default defineComponent({
           return 'box-shadow: 0 0 0 2.5px #a855f7, 0 0 16px rgba(168,85,247,0.72); border-radius: 10px;';
         case 'legendary':
           return 'box-shadow: 0 0 0 3px #f59e0b, 0 0 18px rgba(245,158,11,0.82); border-radius: 10px;';
+        case 'mythic':
+          return 'box-shadow: 0 0 0 3px #ff2e63, 0 0 22px rgba(255,46,99,0.92); border-radius: 10px;';
         }
       }
       // Visual upgrade hue/glow around upgraded standard cards

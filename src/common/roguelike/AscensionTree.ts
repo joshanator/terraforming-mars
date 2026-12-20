@@ -997,6 +997,36 @@ export const ASCENSION_TREE: ReadonlyArray<AscensionNode> = [
     effects: {unlockedCustomCards: [CardName.HELIOS_DYSON_RELAY]},
     position: {x: 8, y: 4},
   },
+  {
+    id: 'asc_card_chrono_erasure',
+    name: 'Mythic: Chrono-Erasure Matrix',
+    description: 'Permanently add Chrono-Erasure Matrix (8M€, +2 TR, Draw 3, PERMANENTLY REMOVE 1 card from game) to your deck',
+    type: AscensionNodeType.BUFF,
+    cost: 22,
+    prerequisites: ['asc_card_singularity', 'asc_blueprint_1'],
+    effects: {unlockedCustomCards: [CardName.CHRONO_ERASURE_MATRIX]},
+    position: {x: 10, y: 5},
+  },
+  {
+    id: 'asc_card_world_engine',
+    name: 'Mythic: Genesis World-Engine',
+    description: 'Permanently add Genesis World-Engine (20M€, +2 Temp, +2 O2, 2 Oceans, +2 M€/Plant/Heat prod, 3 VP) to your deck',
+    type: AscensionNodeType.BUFF,
+    cost: 24,
+    prerequisites: ['asc_card_dyson', 'asc_pathfinders'],
+    effects: {unlockedCustomCards: [CardName.GENESIS_WORLD_ENGINE]},
+    position: {x: 7, y: 5},
+  },
+  {
+    id: 'asc_card_omega_core',
+    name: 'Mythic: Omega Recursion Core',
+    description: 'Permanently add Omega Recursion Core (16M€, +3 M€/+1 Ti prod, Draw 2, Action: Draw 1, +5 M€, +1 TR) to your deck',
+    type: AscensionNodeType.BUFF,
+    cost: 24,
+    prerequisites: ['asc_card_singularity', 'asc_card_replicator'],
+    effects: {unlockedCustomCards: [CardName.OMEGA_RECURSION_CORE]},
+    position: {x: 9, y: 5},
+  },
 
   // ── Branch 21: Syndicate Charter (Tiers 2-3, Contracts) ─────────────────
   {

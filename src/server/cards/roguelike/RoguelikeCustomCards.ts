@@ -5,6 +5,11 @@ import {ActionCard} from '../ActionCard';
 import {Card} from '../Card';
 import {IProjectCard} from '../IProjectCard';
 import {CardRenderer} from '../render/CardRenderer';
+import {IPlayer} from '../../IPlayer';
+import {SelectCard} from '../../inputs/SelectCard';
+import {SimpleDeferredAction} from '../../deferredActions/DeferredAction';
+import {Priority} from '../../deferredActions/Priority';
+import {ProfileManager} from '../../roguelike/ProfileManager';
 
 export class OrbitalSolarHarvester extends Card implements IProjectCard {
   constructor() {
@@ -251,6 +256,119 @@ export class HeliosDysonRelay extends Card implements IProjectCard {
           b.temperature(2).tr(2);
         }),
         description: 'Increase your energy and heat production 3 steps each. Raise temperature 2 steps and your TR 2 steps.',
+      },
+    });
+  }
+}
+
+export class ChronoErasureMatrix extends Card implements IProjectCard {
+  constructor() {
+    super({
+      name: CardName.CHRONO_ERASURE_MATRIX,
+      type: CardType.EVENT,
+      tags: [Tag.SCIENCE],
+      cost: 8,
+      victoryPoints: 2,
+      behavior: {
+        tr: 2,
+        drawCard: 3,
+      },
+      metadata: {
+        cardNumber: 'RL-11',
+        renderData: CardRenderer.builder((b) => {
+          b.tr(2).cards(3).br;
+          b.text('PERMANENTLY REMOVE 1 CARD FROM GAME');
+        }),
+        description: 'Raise your TR 2 steps and draw 3 cards. Then choose up to 1 card in hand to PERMANENTLY REMOVE from your roguelike deck forever.',
+      },
+    });
+  }
+
+  public override bespokePlay(player: IPlayer) {
+    player.game.defer(new SimpleDeferredAction(player, () => {
+      if (player.cardsInHand.length === 0) {
+        return undefined;
+      }
+      return new SelectCard(
+        'Chrono-Erasure Matrix: Choose a card to PERMANENTLY REMOVE from the game',
+        'Erase Permanently',
+        player.cardsInHand,
+        {min: 0, max: 1},
+      ).andThen((cards) => {
+        if (cards.length === 0) {
+          return undefined;
+        }
+        const target = cards[0];
+        const idx = player.cardsInHand.indexOf(target);
+        if (idx >= 0) {
+          player.cardsInHand.splice(idx, 1);
+        }
+        const profileId = player.game.gameOptions.roguelikeProfileId;
+        if (profileId) {
+          ProfileManager.getInstance().permanentlyEraseCard(profileId, target.name);
+        }
+        player.game.log(
+          '${0} permanently erased ${1} from the game via Chrono-Erasure Matrix!',
+          (b) => b.player(player).card(target),
+        );
+        return undefined;
+      });
+    }), Priority.DISCARD_CARDS);
+    return undefined;
+  }
+}
+
+export class GenesisWorldEngine extends Card implements IProjectCard {
+  constructor() {
+    super({
+      name: CardName.GENESIS_WORLD_ENGINE,
+      type: CardType.AUTOMATED,
+      tags: [Tag.SPACE, Tag.EARTH, Tag.PLANT, Tag.POWER, Tag.WILD],
+      cost: 20,
+      victoryPoints: 3,
+      behavior: {
+        global: {temperature: 2, oxygen: 2},
+        ocean: {count: 2},
+        production: {megacredits: 2, plants: 2, heat: 2},
+      },
+      metadata: {
+        cardNumber: 'RL-12',
+        renderData: CardRenderer.builder((b) => {
+          b.temperature(2).oxygen(2).oceans(2).br;
+          b.production((pb) => pb.megacredits(2).plants(2).heat(2));
+        }),
+        description: 'Raise temperature 2 steps, oxygen 2 steps, and place 2 oceans. Increase your M€, plant, and heat production 2 steps each.',
+      },
+    });
+  }
+}
+
+export class OmegaRecursionCore extends ActionCard implements IProjectCard {
+  constructor() {
+    super({
+      name: CardName.OMEGA_RECURSION_CORE,
+      type: CardType.ACTIVE,
+      tags: [Tag.SCIENCE, Tag.BUILDING, Tag.WILD],
+      cost: 16,
+      victoryPoints: 2,
+      behavior: {
+        production: {megacredits: 3, titanium: 1},
+        drawCard: 2,
+      },
+      action: {
+        drawCard: 1,
+        stock: {megacredits: 5},
+        tr: 1,
+      },
+      metadata: {
+        cardNumber: 'RL-13',
+        renderData: CardRenderer.builder((b) => {
+          b.action('Draw 1 card, gain 5 M€, and raise TR 1 step.', (eb) => {
+            eb.empty().startAction.cards(1).megacredits(5).tr(1);
+          }).br;
+          b.production((pb) => pb.megacredits(3).titanium(1)).cards(2);
+        }),
+        description: 'Increase your M€ production 3 steps and titanium production 1 step. Draw 2 cards.',
       },
     });
   }

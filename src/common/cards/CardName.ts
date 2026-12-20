@@ -1095,4 +1095,7 @@ export enum CardName {
   CRYO_TERRAFORMING_SPIRE = 'Cryo-Terraforming Spire',
   SYNDICATE_REPLICATOR = 'Syndicate Replicator',
   HELIOS_DYSON_RELAY = 'Helios Dyson Relay',
+  CHRONO_ERASURE_MATRIX = 'Chrono-Erasure Matrix',
+  GENESIS_WORLD_ENGINE = 'Genesis World-Engine',
+  OMEGA_RECURSION_CORE = 'Omega Recursion Core',
 }

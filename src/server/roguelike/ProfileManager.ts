@@ -784,6 +784,34 @@ export class ProfileManager {
   }
 
   /**
+   * Permanently erase (self-ban) a card from a profile's roguelike deck without
+   * consuming a wildcard ban slot (used by Mythic Chrono-Erasure Matrix).
+   */
+  public permanentlyEraseCard(profileId: string, cardName: CardName): boolean {
+    const profile = this.profiles.get(profileId);
+    if (!profile) {
+      return false;
+    }
+    let entry = profile.cardProgress.find((cp) => cp.cardName === cardName);
+    if (!entry) {
+      entry = {
+        cardName,
+        progress: createCardProgress(),
+      };
+      profile.cardProgress.push(entry);
+    }
+    entry.progress.upgrades = entry.progress.upgrades ?? {};
+    entry.progress.upgrades.ban_eligibility = 1;
+    entry.progress.canBan = true;
+    const wildcardIdx = profile.upgradeTree.bannedCards.indexOf(cardName);
+    if (wildcardIdx !== -1) {
+      profile.upgradeTree.bannedCards.splice(wildcardIdx, 1);
+    }
+    this.saveProfile(profile);
+    return true;
+  }
+
+  /**
    * All cards that should be removed from a run's deck: wildcard-banned cards
    * plus cards permanently banned via their own upgrade.
    */

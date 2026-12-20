@@ -355,4 +355,80 @@ describe('Roguelike Random Events, Relics & Mars Defense', () => {
       pm.deleteProfile(profile.id);
     }
   });
+
+  it('gates Mythic rarity behind 75+ Luck and supports Mythic relics and Chrono Erasure Matrix permanent card erasure', () => {
+    const w0 = getRelicRarityWeights(0);
+    const w74 = getRelicRarityWeights(74);
+    const w100 = getRelicRarityWeights(100);
+    const w120 = getRelicRarityWeights(120);
+    expect(w0.mythic).to.equal(0);
+    expect(w74.mythic).to.equal(0);
+    expect(w100.mythic).to.be.greaterThan(0);
+    expect(w120.mythic).to.equal(2);
+    for (const w of [w0, w74, w100, w120]) {
+      expect(w.common + w.uncommon + w.rare + w.epic + w.legendary + w.mythic).to.be.closeTo(100, 0.2);
+    }
+
+    // All 3 Mythic custom cards instantiate
+    const chrono = newProjectCard(CardName.CHRONO_ERASURE_MATRIX);
+    const genesis = newProjectCard(CardName.GENESIS_WORLD_ENGINE);
+    const omega = newProjectCard(CardName.OMEGA_RECURSION_CORE);
+    expect(chrono).to.not.be.undefined;
+    expect(genesis).to.not.be.undefined;
+    expect(omega).to.not.be.undefined;
+
+    const pm = ProfileManager.getInstance();
+    const profile = pm.createProfile('MythicTestPilot');
+    try {
+      const [game, player] = testGame(1, {roguelikeProfileId: profile.id, soloTR: true});
+      player.roguelikeData = {
+        startingMCBonus: 0,
+        startingSteelBonus: 0,
+        startingTitaniumBonus: 0,
+        startingPlantsBonus: 0,
+        startingEnergyBonus: 0,
+        startingHeatBonus: 0,
+        productionMegacreditsBonus: 0,
+        productionSteelBonus: 0,
+        productionTitaniumBonus: 0,
+        productionPlantsBonus: 0,
+        productionEnergyBonus: 0,
+        productionHeatBonus: 0,
+        cardCostIncrease: 0,
+      };
+
+      // Akashic Archive Mythic relic grants +4 TR, +25 M€, +25 Luck, Draw 4
+      const trBefore = player.terraformRating;
+      const mcBefore = player.stock.get(Resource.MEGACREDITS);
+      const handBefore = player.cardsInHand.length;
+      const akashic = getRunRelic('relic_akashic_archive');
+      expect(akashic?.rarity).to.equal('mythic');
+      if (akashic) {
+        applyRunRelic(player, akashic);
+      }
+      expect(player.terraformRating).to.equal(trBefore + 4);
+      expect(player.stock.get(Resource.MEGACREDITS)).to.equal(mcBefore + 25);
+      expect(player.roguelikeData.runLuckBonus).to.equal(25);
+      expect(player.cardsInHand.length).to.equal(handBefore + 4);
+
+      // Chrono Erasure Matrix queues a SelectCard that removes the chosen card and permanently bans it
+      const victim = newProjectCard(CardName.MICRO_MILLS);
+      expect(victim).to.not.be.undefined;
+      if (chrono && victim) {
+        player.cardsInHand = [victim];
+        chrono.play(player);
+        expect(game.deferredActions.length).to.be.greaterThan(0);
+        const action = game.deferredActions.pop();
+        const selectCard = action?.execute();
+        expect(selectCard).to.not.be.undefined;
+        if (selectCard && 'cb' in selectCard && typeof selectCard.cb === 'function') {
+          selectCard.cb([victim]);
+        }
+        expect(player.cardsInHand.some((c) => c.name === CardName.MICRO_MILLS)).to.be.false;
+        expect(pm.getEffectiveBannedCards(profile.id)).to.include(CardName.MICRO_MILLS);
+      }
+    } finally {
+      pm.deleteProfile(profile.id);
+    }
+  });
 });

@@ -43,7 +43,11 @@ export type RunRelicId =
   | 'relic_bp_condenser'
   | 'relic_bp_spire'
   | 'relic_bp_replicator'
-  | 'relic_bp_dyson';
+  | 'relic_bp_dyson'
+  | 'relic_akashic_archive'
+  | 'relic_bp_chrono_erasure'
+  | 'relic_bp_world_engine'
+  | 'relic_bp_omega_core';
 
 export type RelicCategory = 'terraforming' | 'economy' | 'bio_energy' | 'science' | 'luck' | 'blueprint';
 
@@ -53,6 +57,7 @@ export const RelicRarity = {
   RARE: 'rare',
   EPIC: 'epic',
   LEGENDARY: 'legendary',
+  MYTHIC: 'mythic',
 } as const;
 export type RelicRarity = typeof RelicRarity[keyof typeof RelicRarity];
 
@@ -62,6 +67,7 @@ export const RELIC_RARITY_ORDER: ReadonlyArray<RelicRarity> = [
   RelicRarity.RARE,
   RelicRarity.EPIC,
   RelicRarity.LEGENDARY,
+  RelicRarity.MYTHIC,
 ];
 
 export const RELIC_RARITY_LABELS: Record<RelicRarity, string> = {
@@ -70,6 +76,7 @@ export const RELIC_RARITY_LABELS: Record<RelicRarity, string> = {
   rare: 'Rare',
   epic: 'Epic',
   legendary: 'Legendary',
+  mythic: 'Mythic',
 };
 
 export interface RunRelicDef {
@@ -457,6 +464,47 @@ export const RUN_RELICS: ReadonlyArray<RunRelicDef> = [
     icon: 'blueprint',
     unlockedCardName: CardName.HELIOS_DYSON_RELAY,
   },
+  // ── Mythic (Ultimate Tier — 75+ Luck) ───────────────────────────────────
+  {
+    id: 'relic_akashic_archive',
+    name: 'Akashic Archive',
+    category: 'science',
+    rarity: RelicRarity.MYTHIC,
+    description: '+4 TR, Draw 4 cards, +25 M€ & +25 Luck',
+    flavor: 'A forbidden quantum codex containing every timeline where Mars thrives.',
+    icon: 'monolith',
+    luckBonus: 25,
+  },
+  {
+    id: 'relic_bp_chrono_erasure',
+    name: 'Mythic: Chrono-Erasure Matrix',
+    category: 'blueprint',
+    rarity: RelicRarity.MYTHIC,
+    description: 'Gain Chrono-Erasure Matrix now & unlock it for this Ascension! Permanently removes a card from the game!',
+    flavor: '8 M€ · +2 TR, Draw 3, PERMANENTLY REMOVE 1 card from deck · 2 VP',
+    icon: 'blueprint',
+    unlockedCardName: CardName.CHRONO_ERASURE_MATRIX,
+  },
+  {
+    id: 'relic_bp_world_engine',
+    name: 'Mythic: Genesis World-Engine',
+    category: 'blueprint',
+    rarity: RelicRarity.MYTHIC,
+    description: 'Gain Genesis World-Engine now & unlock it in your deck for this entire Ascension!',
+    flavor: '20 M€ · +2 Temp, +2 O₂, 2 Oceans, +2 M€/Plant/Heat prod · 3 VP',
+    icon: 'blueprint',
+    unlockedCardName: CardName.GENESIS_WORLD_ENGINE,
+  },
+  {
+    id: 'relic_bp_omega_core',
+    name: 'Mythic: Omega Recursion Core',
+    category: 'blueprint',
+    rarity: RelicRarity.MYTHIC,
+    description: 'Gain Omega Recursion Core now & unlock it in your deck for this entire Ascension!',
+    flavor: '16 M€ · +3 M€/+1 Ti prod, Draw 2 · Free Action: Draw 1, +5 M€, +1 TR · 2 VP',
+    icon: 'blueprint',
+    unlockedCardName: CardName.OMEGA_RECURSION_CORE,
+  },
 ];
 
 const RELIC_MAP = new Map<RunRelicId, RunRelicDef>(RUN_RELICS.map((r) => [r.id, r]));
@@ -478,19 +526,21 @@ export function getCustomCardRarity(cardName: CardName): RelicRarity | undefined
 
 /**
  * Compute rarity roll weights given total Luck (0 = base, 120+ = max shift).
- * Early runs (0 Luck) are strictly Common/Uncommon/rare-Rare (78% / 20% / 2% / 0% / 0%):
+ * Early runs (0 Luck) are strictly Common/Uncommon/rare-Rare (78% / 20% / 2% / 0% / 0% / 0%):
  *  - Epic unlocks at 15+ Luck and scales convexly up to 18%
  *  - Legendary unlocks at 35+ Luck and scales convexly up to 7%
+ *  - Mythic (ultimate tier) unlocks at 75+ Luck and scales convexly up to 2%
  */
 export function getRelicRarityWeights(luck: number = 0): Record<RelicRarity, number> {
   const safeLuck = Math.max(0, luck);
   const t = Math.min(1, safeLuck / 120);
+  const mythic = safeLuck < 75 ? 0 : Math.round(2.0 * Math.pow(Math.min(1, (safeLuck - 75) / 45), 1.8) * 10) / 10;
   const legendary = safeLuck < 35 ? 0 : Math.round(7.0 * Math.pow(Math.min(1, (safeLuck - 35) / 85), 1.6) * 10) / 10;
   const epic = safeLuck < 15 ? 0 : Math.round(18.0 * Math.pow(Math.min(1, (safeLuck - 15) / 105), 1.35) * 10) / 10;
   const rare = Math.round((2.0 + 29.0 * Math.pow(t, 1.15)) * 10) / 10;
   const uncommon = Math.round((20.0 + 8.0 * t) * 10) / 10;
-  const common = Math.max(0, Math.round((100 - uncommon - rare - epic - legendary) * 10) / 10);
-  return {common, uncommon, rare, epic, legendary};
+  const common = Math.max(0, Math.round((100 - uncommon - rare - epic - legendary - mythic) * 10) / 10);
+  return {common, uncommon, rare, epic, legendary, mythic};
 }
 
 function rollWeightedRarity(

@@ -169,6 +169,11 @@ export default defineComponent({
   box-shadow: 0 3px 16px rgba(245, 158, 11, 0.28);
 }
 
+.contract-mini-card--mythic {
+  border-color: rgba(255, 46, 99, 0.92);
+  box-shadow: 0 3px 20px rgba(255, 46, 99, 0.38);
+}
+
 .contract-mini-card--completed {
   border-color: rgba(74, 222, 128, 0.88);
   background: linear-gradient(155deg, rgba(16, 48, 34, 0.94), rgba(10, 28, 22, 0.96));
@@ -219,6 +224,12 @@ export default defineComponent({
   color: #fde68a;
   background: rgba(245, 158, 11, 0.24);
   border-color: rgba(251, 191, 36, 0.65);
+}
+
+.contract-mini-rarity--mythic {
+  color: #ffd1e0;
+  background: rgba(255, 46, 99, 0.26);
+  border-color: rgba(255, 107, 157, 0.75);
 }
 
 .contract-mini-xp {
@@ -273,6 +284,10 @@ export default defineComponent({
 
 .contract-mini-icon--legendary {
   color: #fcd34d;
+}
+
+.contract-mini-icon--mythic {
+  color: #ff6b9d;
 }
 
 .contract-mini-svg {
@@ -340,6 +355,10 @@ export default defineComponent({
 
 .contract-mini-bar-fill--legendary {
   background: linear-gradient(90deg, #f59e0b, #fde047);
+}
+
+.contract-mini-bar-fill--mythic {
+  background: linear-gradient(90deg, #ff2e63, #ff6b9d);
 }
 
 .contract-mini-bar-fill--completed {

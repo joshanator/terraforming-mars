@@ -27,7 +27,8 @@ export type RunContractId =
   | 'contract_industrial_titan'
   | 'contract_forest_world'
   | 'contract_full_terraform'
-  | 'contract_grand_engine';
+  | 'contract_grand_engine'
+  | 'contract_mythic_ascendant';
 
 export type ContractRarity = RelicRarity;
 
@@ -274,6 +275,16 @@ export const RUN_CONTRACTS: ReadonlyArray<RunContractDef> = [
     target: 3,
     xpBonus: 220,
   },
+  // ── Mythic: Ultimate endgame mastery contract ───────────────────────────
+  {
+    id: 'contract_mythic_ascendant',
+    name: 'Ascendant Architect',
+    rarity: 'mythic',
+    icon: 'planet',
+    description: 'Max all 3 Globals & earn 75+ VP',
+    target: 4,
+    xpBonus: 360,
+  },
 ];
 
 const CONTRACT_MAP = new Map<RunContractId, RunContractDef>(RUN_CONTRACTS.map((c) => [c.id, c]));
@@ -409,6 +420,12 @@ export function evaluateContractProgress(
     current = (metrics.temperatureMaxed ? 1 : 0) +
       (metrics.oxygenMaxed ? 1 : 0) +
       (metrics.oceansMaxed ? 1 : 0);
+    break;
+  case 'contract_mythic_ascendant':
+    current = (metrics.temperatureMaxed ? 1 : 0) +
+      (metrics.oxygenMaxed ? 1 : 0) +
+      (metrics.oceansMaxed ? 1 : 0) +
+      (metrics.earnedVP >= 75 ? 1 : 0);
     break;
   }
 

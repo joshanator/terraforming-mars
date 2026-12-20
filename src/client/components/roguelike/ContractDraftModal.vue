@@ -25,6 +25,7 @@
         <span class="contract-odds-item contract-odds-item--rare">Rare {{ rarityOdds.rare }}%</span>
         <span class="contract-odds-item contract-odds-item--epic">Epic {{ rarityOdds.epic }}%</span>
         <span class="contract-odds-item contract-odds-item--legendary">Legendary {{ rarityOdds.legendary }}%</span>
+        <span class="contract-odds-item contract-odds-item--mythic">Mythic {{ rarityOdds.mythic }}%</span>
       </div>
 
       <div class="contract-draft-cards">
@@ -171,7 +172,7 @@ export default defineComponent({
     },
     rarityOdds(): Record<ContractRarity, string> {
       const w = getRelicRarityWeights(this.draft.luck);
-      const total = w.common + w.uncommon + w.rare + w.epic + w.legendary;
+      const total = w.common + w.uncommon + w.rare + w.epic + w.legendary + w.mythic;
       const pct = (v: number) => ((v / total) * 100).toFixed(1);
       return {
         common: pct(w.common),
@@ -179,6 +180,7 @@ export default defineComponent({
         rare: pct(w.rare),
         epic: pct(w.epic),
         legendary: pct(w.legendary),
+        mythic: pct(w.mythic),
       };
     },
   },
@@ -351,6 +353,10 @@ export default defineComponent({
   color: #fde68a;
 }
 
+.contract-odds-item--mythic {
+  color: #ff6b9d;
+}
+
 .contract-draft-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -407,6 +413,12 @@ export default defineComponent({
   box-shadow: 0 12px 34px rgba(245, 158, 11, 0.3);
 }
 
+.contract-draft-card--mythic {
+  border-color: rgba(255, 46, 99, 0.95);
+  background: linear-gradient(160deg, rgba(72, 16, 40, 0.96), rgba(24, 10, 22, 0.99));
+  box-shadow: 0 14px 42px rgba(255, 46, 99, 0.44);
+}
+
 .contract-card-sheen {
   position: absolute;
   inset: 0;
@@ -461,6 +473,12 @@ export default defineComponent({
   border-color: rgba(251, 191, 36, 0.7);
 }
 
+.contract-rarity-pill--mythic {
+  color: #ffd1e0;
+  background: rgba(255, 46, 99, 0.28);
+  border-color: rgba(255, 107, 157, 0.8);
+}
+
 .contract-xp-pill {
   font-size: 12px;
   font-weight: 800;
@@ -505,6 +523,11 @@ export default defineComponent({
 .contract-art-frame--legendary {
   color: #fcd34d;
   background: rgba(245, 158, 11, 0.16);
+}
+
+.contract-art-frame--mythic {
+  color: #ff6b9d;
+  background: rgba(255, 46, 99, 0.18);
 }
 
 .contract-art-svg {
